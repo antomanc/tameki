@@ -36,7 +36,26 @@ class HomeScreenshotTest {
     @Test
     fun fontScale200() = capture("home_font200", dark = false, fontScale = 2f)
 
-    private fun capture(name: String, dark: Boolean, fontScale: Float) {
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun hiddenLight() = capture("home_hidden_light", dark = false, fontScale = 1f, state = hiddenState())
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun hiddenDark() = capture("home_hidden_dark", dark = true, fontScale = 1f, state = hiddenState())
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun hiddenFontScale200() = capture("home_hidden_font200", dark = false, fontScale = 2f, state = hiddenState())
+
+    private fun hiddenState() = sampleHomeState().copy(hideBalancesOnOpen = true, balancesHidden = true)
+
+    private fun capture(
+        name: String,
+        dark: Boolean,
+        fontScale: Float,
+        state: HomeUiState = sampleHomeState(),
+    ) {
         compose.setContent {
             TamekiTheme(darkTheme = dark, dynamicColor = false, motionEnabled = false) {
                 val density = LocalDensity.current
@@ -47,7 +66,7 @@ class HomeScreenshotTest {
                             .background(MaterialTheme.colorScheme.background),
                     ) {
                         HomeScreen(
-                            state = sampleHomeState(),
+                            state = state,
                             onOpenSettings = {},
                             onOpenActivity = {},
                             onOpenInbox = {},

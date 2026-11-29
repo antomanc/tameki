@@ -58,4 +58,7 @@
     </plurals>
     <string name="home_insight_uncategorized">Senza categoria</string>
     <string name="home_accounts">Conti</string>
+    <string name="home_balance_hidden">Saldo nascosto</string>
+    <string name="home_balances_show">Mostra saldi</string>
+    <string name="home_balances_hide">Nascondi saldi</string>
 </resources>

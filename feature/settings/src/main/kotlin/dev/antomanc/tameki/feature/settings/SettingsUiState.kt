@@ -47,6 +47,7 @@ data class SettingsUiState(
     val theme: String = "system",
     val dynamicColor: Boolean = false,
     val lockEnabled: Boolean = false,
+    val hideBalancesOnOpen: Boolean = false,
     val remindersEnabled: Boolean = true,
     val defaultRemindDays: Int = 2,
     val captureEnabled: Boolean = false,

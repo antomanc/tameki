@@ -11,6 +11,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -36,6 +37,8 @@ import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Savings
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -53,7 +56,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -130,6 +137,7 @@ fun HomeRoute(
         },
         onOpenBudget = onOpenBudget,
         onRefreshRates = viewModel::refreshRates,
+        onToggleBalances = viewModel::toggleBalances,
         onOpenTransaction = onOpenTransaction,
         onOpenSubscription = onOpenSubscription,
         onAddTransaction = onAddTransaction,
@@ -154,6 +162,7 @@ fun HomeScreen(
     onOpenSubscription: (Long) -> Unit = { onSeeAllRenewals() },
     onAddTransaction: () -> Unit = {},
     onRefreshRates: () -> Unit = {},
+    onToggleBalances: () -> Unit = {},
 ) {
     val spacing = MaterialTheme.spacing
     Scaffold(
@@ -207,6 +216,7 @@ fun HomeScreen(
                             state = state,
                             onOpenBudget = onOpenBudget,
                             onRefreshRates = onRefreshRates,
+                            onToggleBalances = onToggleBalances,
                             onOpenAccount = onOpenAccount,
                             onOpenInbox = onOpenInbox,
                             onDismissInsight = onDismissInsight,
@@ -244,6 +254,7 @@ fun HomeScreen(
                         state = state,
                         onOpenBudget = onOpenBudget,
                         onRefreshRates = onRefreshRates,
+                        onToggleBalances = onToggleBalances,
                         onOpenAccount = onOpenAccount,
                         onOpenInbox = onOpenInbox,
                         onDismissInsight = onDismissInsight,
@@ -271,6 +282,7 @@ private fun LazyListScope.homeSummaryItems(
     onDismissInsight: () -> Unit,
     onInsightAction: () -> Unit,
     onRefreshRates: () -> Unit,
+    onToggleBalances: () -> Unit,
 ) {
     item(key = "hero") {
         AnimatedVisibility(
@@ -278,13 +290,19 @@ private fun LazyListScope.homeSummaryItems(
             enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
                 expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
         ) {
-            HeroBlock(state = state, onOpenBudget = onOpenBudget, onRefreshRates = onRefreshRates)
+            HeroBlock(
+                state = state,
+                onOpenBudget = onOpenBudget,
+                onRefreshRates = onRefreshRates,
+                onToggleBalances = onToggleBalances,
+            )
         }
     }
     if (state.accountBalances.isNotEmpty()) {
         item(key = "accounts") {
             AccountsBalanceStrip(
                 balances = state.accountBalances,
+                hidden = state.balancesHidden,
                 onOpenAccount = onOpenAccount,
                 modifier = Modifier.animateItem().padding(top = MaterialTheme.spacing.group),
             )
@@ -409,6 +427,7 @@ private fun LazyListScope.homeActivityItems(
 @Composable
 private fun AccountsBalanceStrip(
     balances: List<HomeAccountBalance>,
+    hidden: Boolean,
     onOpenAccount: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -428,6 +447,7 @@ private fun AccountsBalanceStrip(
             balances.forEach { item ->
                 AccountBalanceCard(
                     item = item,
+                    hidden = hidden,
                     onClick = { onOpenAccount(item.account.id) },
                 )
             }
@@ -438,6 +458,7 @@ private fun AccountsBalanceStrip(
 @Composable
 private fun AccountBalanceCard(
     item: HomeAccountBalance,
+    hidden: Boolean,
     onClick: () -> Unit,
 ) {
     Surface(
@@ -471,17 +492,25 @@ private fun AccountBalanceCard(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            AmountText(
-                amount = item.balance,
-                style = MaterialTheme.typography.titleMedium,
-                color = if (item.balance.minor < 0) {
-                    MaterialTheme.colorScheme.error
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-                dimMinorUnits = true,
-                omitZeroMinorUnits = true,
-            )
+            if (hidden) {
+                // Neutral ink: a red mask would still tell an onlooker the account is negative.
+                MaskedFigure(
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            } else {
+                AmountText(
+                    amount = item.balance,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (item.balance.minor < 0) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    dimMinorUnits = true,
+                    omitZeroMinorUnits = true,
+                )
+            }
         }
     }
 }
@@ -495,10 +524,23 @@ private fun accountTypeIcon(type: AccountType) = when (type) {
 }
 
 @Composable
-private fun HeroBlock(state: HomeUiState, onOpenBudget: () -> Unit, onRefreshRates: () -> Unit) {
+private fun HeroBlock(
+    state: HomeUiState,
+    onOpenBudget: () -> Unit,
+    onRefreshRates: () -> Unit,
+    onToggleBalances: () -> Unit,
+) {
     val spacing = MaterialTheme.spacing
     val hero = state.hero ?: return
     val formatter = rememberMoneyFormatter(baseCurrency = state.baseCurrency)
+    val hidden = state.balancesHidden
+    val hiddenLabel = stringResource(R.string.home_balance_hidden)
+    // A masked line keeps its words and swaps each figure; TalkBack hears only "Balance hidden".
+    val maskedSemantics = if (hidden) {
+        Modifier.clearAndSetSemantics { contentDescription = hiddenLabel }
+    } else {
+        Modifier
+    }
     Column(Modifier.fillMaxWidth()) {
         Text(
             text = stringResource(
@@ -511,12 +553,35 @@ private fun HeroBlock(state: HomeUiState, onOpenBudget: () -> Unit, onRefreshRat
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(spacing.tight))
-        AmountText(
-            amount = hero.amount,
-            style = TamekiType.hero,
-            dimMinorUnits = true,
-            omitZeroMinorUnits = true,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f, fill = false)) {
+                if (hidden) {
+                    MaskedFigure(style = TamekiType.hero)
+                } else {
+                    AmountText(
+                        amount = hero.amount,
+                        style = TamekiType.hero,
+                        dimMinorUnits = true,
+                        omitZeroMinorUnits = true,
+                    )
+                }
+            }
+            if (state.hideBalancesOnOpen) {
+                Spacer(Modifier.width(spacing.tight))
+                IconButton(
+                    onClick = onToggleBalances,
+                    modifier = Modifier.testTag("home_balances_toggle"),
+                ) {
+                    Icon(
+                        imageVector = if (hidden) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
+                        contentDescription = stringResource(
+                            if (hidden) R.string.home_balances_show else R.string.home_balances_hide,
+                        ),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
         val reference = hero.budgetLimit ?: hero.incomeThisMonth.takeIf { !it.isZero }
         if (reference != null && hero.mode == HeroMode.AVAILABLE && !reference.isZero) {
             Text(
@@ -526,31 +591,34 @@ private fun HeroBlock(state: HomeUiState, onOpenBudget: () -> Unit, onRefreshRat
                     } else {
                         R.string.home_hero_of_income
                     },
-                    formatter.formatWhole(reference),
+                    if (hidden) BALANCE_MASK else formatter.formatWhole(reference),
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 2.dp),
+                modifier = Modifier.padding(top = 2.dp).then(maskedSemantics),
             )
         }
         if (hero.mode == HeroMode.AVAILABLE && (!hero.spentThisMonth.isZero || !hero.upcomingRecurring.isZero)) {
             Text(
                 text = stringResource(
                     R.string.home_hero_breakdown,
-                    formatter.format(hero.spentThisMonth, omitZeroFraction = true),
-                    formatter.format(hero.upcomingRecurring, omitZeroFraction = true),
+                    if (hidden) BALANCE_MASK else formatter.format(hero.spentThisMonth, omitZeroFraction = true),
+                    if (hidden) BALANCE_MASK else formatter.format(hero.upcomingRecurring, omitZeroFraction = true),
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 2.dp),
+                modifier = Modifier.padding(top = 2.dp).then(maskedSemantics),
             )
         }
-        PartialTotalNotice(
-            unconverted = state.unconverted,
-            formatter = formatter,
-            onRefreshRates = onRefreshRates,
-            modifier = Modifier.padding(top = 4.dp),
-        )
+        // The notice lists the unconverted amounts themselves, so it waits until they are shown.
+        if (!hidden) {
+            PartialTotalNotice(
+                unconverted = state.unconverted,
+                formatter = formatter,
+                onRefreshRates = onRefreshRates,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
         if (hero.mode == HeroMode.SPENT_ONLY) {
             Spacer(Modifier.height(spacing.group))
             FilledTonalButton(onClick = onOpenBudget) {
@@ -560,15 +628,43 @@ private fun HeroBlock(state: HomeUiState, onOpenBudget: () -> Unit, onRefreshRat
         val expected = state.expectedByToday
         if (expected != null) {
             Spacer(Modifier.height(spacing.group))
-            PaceBar(
-                spent = hero.spentThisMonth,
-                expected = expected,
-                budget = hero.budgetLimit,
-            )
+            if (hidden) {
+                // The bar alone shows pace, not money; its labels and spoken amounts stay masked.
+                Box(Modifier.clearAndSetSemantics { }) {
+                    PaceBar(
+                        spent = hero.spentThisMonth,
+                        expected = expected,
+                        budget = hero.budgetLimit,
+                        showLabels = false,
+                    )
+                }
+            } else {
+                PaceBar(
+                    spent = hero.spentThisMonth,
+                    expected = expected,
+                    budget = hero.budgetLimit,
+                )
+            }
         }
         Spacer(Modifier.height(spacing.group))
     }
 }
+
+/** Stands in for a figure while balances are hidden; TalkBack says "Balance hidden". */
+@Composable
+private fun MaskedFigure(style: TextStyle, color: Color = Color.Unspecified) {
+    val description = stringResource(R.string.home_balance_hidden)
+    Text(
+        text = BALANCE_MASK,
+        style = style,
+        color = color,
+        maxLines = 1,
+        modifier = Modifier.clearAndSetSemantics { contentDescription = description },
+    )
+}
+
+/** A glyph run, not words: the same in every language. */
+private const val BALANCE_MASK = "••••"
 
 @Composable
 private fun InboxCard(count: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {

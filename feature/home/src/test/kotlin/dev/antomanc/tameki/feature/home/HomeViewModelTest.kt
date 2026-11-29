@@ -30,6 +30,7 @@ import dev.antomanc.tameki.core.model.repository.DayTotal
 import dev.antomanc.tameki.core.model.repository.InboxRepository
 import dev.antomanc.tameki.core.model.repository.InsightSnoozeRepository
 import dev.antomanc.tameki.core.model.repository.RecurringRepository
+import dev.antomanc.tameki.core.model.privacy.BalanceReveal
 import dev.antomanc.tameki.core.model.repository.SettingsRepository
 import dev.antomanc.tameki.core.model.repository.TransactionFilter
 import dev.antomanc.tameki.core.model.repository.TransactionRepository
@@ -77,6 +78,86 @@ class HomeViewModelTest {
         Dispatchers.resetMain()
     }
 
+    private fun privacyViewModel(hideOnOpen: Boolean, reveal: BalanceReveal) = HomeViewModel(
+        transactions = FakeTransactions(MutableStateFlow(emptyList())),
+        recurrings = FakeRecurrings(),
+        budgets = FakeBudgets(MutableStateFlow(emptyList())),
+        categories = FakeCategories(),
+        accounts = FakeAccounts(listOf(Account(1, "Carta", eur, AccountType.CARD))),
+        inbox = FakeInbox(),
+        snoozes = FakeHomeSnoozes(),
+        settings = FakeSettings(eur, hideBalances = flowOf(hideOnOpen)),
+        exchangeRates = FakeExchangeRates(),
+        clock = clock,
+        balanceReveal = reveal,
+    )
+
+    @Test
+    fun `balances stay visible when the option is off`() = runTest {
+        val vm = privacyViewModel(hideOnOpen = false, reveal = BalanceReveal())
+        vm.uiState.test {
+            dispatcher.scheduler.advanceUntilIdle()
+            val state = expectMostRecentItem()
+            assertThat(state.loading).isFalse()
+            assertThat(state.hideBalancesOnOpen).isFalse()
+            assertThat(state.balancesHidden).isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `balances open hidden when the option is on`() = runTest {
+        val vm = privacyViewModel(hideOnOpen = true, reveal = BalanceReveal())
+        vm.uiState.test {
+            dispatcher.scheduler.advanceUntilIdle()
+            val state = expectMostRecentItem()
+            assertThat(state.loading).isFalse()
+            assertThat(state.hideBalancesOnOpen).isTrue()
+            assertThat(state.balancesHidden).isTrue()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `the eye reveals the balances and masks them again`() = runTest {
+        val vm = privacyViewModel(hideOnOpen = true, reveal = BalanceReveal())
+        vm.uiState.test {
+            dispatcher.scheduler.advanceUntilIdle()
+            assertThat(expectMostRecentItem().balancesHidden).isTrue()
+
+            vm.toggleBalances()
+            dispatcher.scheduler.advanceUntilIdle()
+            val revealed = expectMostRecentItem()
+            assertThat(revealed.balancesHidden).isFalse()
+            // The option stays on, so the eye is still there to hide them again.
+            assertThat(revealed.hideBalancesOnOpen).isTrue()
+
+            vm.toggleBalances()
+            dispatcher.scheduler.advanceUntilIdle()
+            assertThat(expectMostRecentItem().balancesHidden).isTrue()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a reveal survives a new Today screen but not the app going to the background`() = runTest {
+        val reveal = BalanceReveal()
+        privacyViewModel(hideOnOpen = true, reveal = reveal).toggleBalances()
+
+        // Switching tabs builds a fresh ViewModel on the same process-wide holder.
+        val vm = privacyViewModel(hideOnOpen = true, reveal = reveal)
+        vm.uiState.test {
+            dispatcher.scheduler.advanceUntilIdle()
+            assertThat(expectMostRecentItem().balancesHidden).isFalse()
+
+            // What TamekiApp does on ProcessLifecycleOwner ON_STOP.
+            reveal.hide()
+            dispatcher.scheduler.advanceUntilIdle()
+            assertThat(expectMostRecentItem().balancesHidden).isTrue()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     @Test
     fun exposesAvailableHeroFromBudget() = runTest {
         val budgets = MutableStateFlow(
@@ -105,6 +186,7 @@ class HomeViewModelTest {
             settings = FakeSettings(eur),
             exchangeRates = FakeExchangeRates(),
             clock = clock,
+            balanceReveal = BalanceReveal(),
         )
         vm.uiState.test {
             dispatcher.scheduler.advanceUntilIdle()
@@ -164,6 +246,7 @@ class HomeViewModelTest {
             settings = FakeSettings(eur),
             exchangeRates = rates,
             clock = clock,
+            balanceReveal = BalanceReveal(),
         )
         vm.uiState.test {
             dispatcher.scheduler.advanceUntilIdle()
@@ -207,6 +290,7 @@ class HomeViewModelTest {
             settings = FakeSettings(eur),
             exchangeRates = FakeExchangeRates(),
             clock = clock,
+            balanceReveal = BalanceReveal(),
         )
         vm.uiState.test {
             dispatcher.scheduler.advanceUntilIdle()
@@ -242,6 +326,7 @@ class HomeViewModelTest {
                 settings = FakeSettings(eur),
                 exchangeRates = FakeExchangeRates(),
                 clock = clock,
+                balanceReveal = BalanceReveal(),
                 brandCatalog = dev.antomanc.tameki.core.ui.brand.BrandCatalog(
                     listOf(
                         dev.antomanc.tameki.core.ui.brand.Brand(
@@ -303,6 +388,7 @@ class HomeViewModelTest {
             settings = FakeSettings(eur),
             exchangeRates = FakeExchangeRates(),
             clock = clock,
+            balanceReveal = BalanceReveal(),
         )
         vm.uiState.test {
             dispatcher.scheduler.advanceUntilIdle()
@@ -395,7 +481,11 @@ private class FakeHomeSnoozes : InsightSnoozeRepository {
     }
 }
 
-private class FakeSettings(private val currency: CurrencyCode) : SettingsRepository {
+private class FakeSettings(
+    private val currency: CurrencyCode,
+    private val hideBalances: Flow<Boolean> = flowOf(false),
+) : SettingsRepository {
+    override fun observeHideBalancesOnOpen() = hideBalances
     override fun observeBaseCurrency() = flowOf(currency)
     override suspend fun setBaseCurrency(currency: CurrencyCode) = Unit
     override fun observeTheme() = flowOf("system")

@@ -24,6 +24,7 @@ import dev.antomanc.tameki.core.model.money.baseWithRateUpdates
 import dev.antomanc.tameki.core.model.money.ExchangeRates
 import dev.antomanc.tameki.core.model.money.sumConverting
 import dev.antomanc.tameki.core.model.money.toBaseOrNull
+import dev.antomanc.tameki.core.model.privacy.BalanceReveal
 import dev.antomanc.tameki.core.model.recurring.RecurrenceCalculator
 import dev.antomanc.tameki.core.model.repository.AccountRepository
 import dev.antomanc.tameki.core.model.repository.BudgetRepository
@@ -66,6 +67,7 @@ class HomeViewModel(
     private val settings: SettingsRepository,
     private val exchangeRates: ExchangeRates,
     private val clock: Clock,
+    private val balanceReveal: BalanceReveal,
     private val brandCatalog: BrandCatalog = BrandCatalog(emptyList()),
 ) : ViewModel() {
 
@@ -82,7 +84,7 @@ class HomeViewModel(
 
     // The hero never waits for the network: conversions answer from the cache, missing rates load
     // in the background, and the base flow below re-emits when they land.
-    val uiState: StateFlow<HomeUiState> = combine(
+    private val content: Flow<HomeUiState> = combine(
         exchangeRates.baseWithRateUpdates(settings.observeBaseCurrency()),
         combine(
             combine(
@@ -203,6 +205,17 @@ class HomeViewModel(
                 )
             },
         )
+    }
+
+    // Kept apart from [content] so revealing or masking never recomputes the summary.
+    private val privacy: Flow<Pair<Boolean, Boolean>> = combine(
+        settings.observeHideBalancesOnOpen(),
+        balanceReveal.revealed,
+    ) { hideOnOpen, revealed -> hideOnOpen to BalanceReveal.hidden(hideOnOpen, revealed) }
+        .distinctUntilChanged()
+
+    val uiState: StateFlow<HomeUiState> = combine(content, privacy) { state, (hideOnOpen, hidden) ->
+        state.copy(hideBalancesOnOpen = hideOnOpen, balancesHidden = hidden)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -218,6 +231,9 @@ class HomeViewModel(
     fun refreshRates() {
         viewModelScope.launch { runCatchingCancellable { exchangeRates.refreshRemoteRates() } }
     }
+
+    /** The eye beside the hero: reveals or masks every balance on Today together. */
+    fun toggleBalances() = balanceReveal.toggle()
 
     fun dismissInsight() {
         val id = uiState.value.topInsight?.insight?.id ?: return

@@ -34,6 +34,7 @@
     <string name="settings_lang_es">Español</string>
     <string name="settings_lang_system">System</string>
     <string name="settings_biometric_lock">Lock with fingerprint</string>
+    <string name="settings_hide_balances">Hide balances when Tameki opens</string>
     <string name="settings_biometric_on">Lock with fingerprint · On</string>
     <string name="settings_biometric_off">Lock with fingerprint · Off</string>
     <string name="settings_active">On</string>

@@ -35,6 +35,7 @@ class SettingsRepositoryImpl(
         val THEME = stringPreferencesKey("theme")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val LOCK = booleanPreferencesKey("lock_enabled")
+        val HIDE_BALANCES = booleanPreferencesKey("hide_balances_on_open")
         val NOTIF_CAPTURE = booleanPreferencesKey("notification_capture_enabled")
         val NOTIF_ALLOWLIST = stringSetPreferencesKey("notification_allowlist")
         val RECENT_NOTIF_PACKAGES = stringPreferencesKey("recent_notification_packages")
@@ -78,6 +79,13 @@ class SettingsRepositoryImpl(
 
     override suspend fun setLockEnabled(enabled: Boolean) {
         dataStore.edit { it[Keys.LOCK] = enabled }
+    }
+
+    override fun observeHideBalancesOnOpen(): Flow<Boolean> =
+        dataStore.data.map { it[Keys.HIDE_BALANCES] ?: false }
+
+    override suspend fun setHideBalancesOnOpen(enabled: Boolean) {
+        dataStore.edit { it[Keys.HIDE_BALANCES] = enabled }
     }
 
     override fun observeNotificationCaptureEnabled(): Flow<Boolean> =

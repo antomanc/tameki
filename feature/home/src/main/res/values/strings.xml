@@ -58,4 +58,7 @@
     </plurals>
     <string name="home_insight_uncategorized">Uncategorized</string>
     <string name="home_accounts">Accounts</string>
+    <string name="home_balance_hidden">Balance hidden</string>
+    <string name="home_balances_show">Show balances</string>
+    <string name="home_balances_hide">Hide balances</string>
 </resources>

@@ -353,6 +353,7 @@ internal fun SecuritySection(
     padding: PaddingValues,
     state: SettingsUiState,
     onSetLock: (Boolean) -> Unit,
+    onSetHideBalances: (Boolean) -> Unit = {},
 ) {
     val lockAvailable = rememberLockAvailable()
     Column(
@@ -372,6 +373,14 @@ internal fun SecuritySection(
                 else -> stringResource(R.string.settings_inactive)
             },
             enabled = state.lockEnabled || lockAvailable,
+        )
+        SwitchRow(
+            label = stringResource(R.string.settings_hide_balances),
+            checked = state.hideBalancesOnOpen,
+            onChecked = onSetHideBalances,
+            supporting = stringResource(
+                if (state.hideBalancesOnOpen) R.string.settings_active else R.string.settings_inactive,
+            ),
         )
     }
 }

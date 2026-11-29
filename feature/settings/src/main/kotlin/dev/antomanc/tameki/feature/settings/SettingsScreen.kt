@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -102,6 +103,7 @@ fun SettingsScreen(
         onSetTheme = viewModel::setTheme,
         onSetDynamicColor = viewModel::setDynamicColor,
         onSetLock = viewModel::setLock,
+        onSetHideBalances = viewModel::setHideBalances,
         onSetReminders = viewModel::setReminders,
         onSetDefaultRemindDays = viewModel::setDefaultRemindDays,
         onSetCaptureEnabled = viewModel::setCaptureEnabled,
@@ -151,6 +153,7 @@ fun SettingsScreen(
     onSetTheme: (String) -> Unit,
     onSetDynamicColor: (Boolean) -> Unit,
     onSetLock: (Boolean) -> Unit,
+    onSetHideBalances: (Boolean) -> Unit = {},
     onSetReminders: (Boolean) -> Unit,
     onSetDefaultRemindDays: (Int) -> Unit,
     onSetCaptureEnabled: (Boolean) -> Unit,
@@ -274,12 +277,13 @@ fun SettingsScreen(
                         selectedSection = null,
                         onOpen = onOpen,
                         onSetLock = onSetLock,
+                        onSetHideBalances = onSetHideBalances,
                         onOpenAi = onOpenAi,
                     )
                     SettingsSection.GENERAL -> GeneralSection(
                         sectionPadding, state, onSetBaseCurrency, onSetTheme, onSetDynamicColor,
                     )
-                    SettingsSection.SECURITY -> SecuritySection(sectionPadding, state, onSetLock)
+                    SettingsSection.SECURITY -> SecuritySection(sectionPadding, state, onSetLock, onSetHideBalances)
                     SettingsSection.NOTIFICATIONS -> NotificationsSection(
                         sectionPadding, state, onSetReminders, onSetDefaultRemindDays, onSetCaptureEnabled,
                         onOpenCaptureGrant, onRefreshCapture, onSetAllowlistNone, onSetAllowlistDefault,
@@ -328,6 +332,7 @@ fun SettingsScreen(
                             selectedSection = highlightedRoot,
                             onOpen = onOpen,
                             onSetLock = onSetLock,
+                            onSetHideBalances = onSetHideBalances,
                             onOpenAi = onOpenAi,
                         )
                     }
@@ -366,6 +371,7 @@ internal fun RootList(
     selectedSection: SettingsSection? = null,
     onOpen: (SettingsSection) -> Unit,
     onSetLock: (Boolean) -> Unit,
+    onSetHideBalances: (Boolean) -> Unit = {},
     onOpenAi: () -> Unit = {},
 ) {
     val spacing = MaterialTheme.spacing
@@ -426,18 +432,31 @@ internal fun RootList(
             )
         }
         item {
-            Box(Modifier.padding(horizontal = spacing.gutter)) {
+            Column(
+                modifier = Modifier.padding(horizontal = spacing.gutter),
+                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+            ) {
                 SettingsSwitchItem(
                     icon = Icons.Default.Fingerprint,
                     title = stringResource(R.string.settings_biometric_lock),
                     supporting = lockSupporting,
                     checked = state.lockEnabled,
                     onChecked = onSetLock,
-                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
                     // Without an enrolled fingerprint/PIN the lock would protect nothing: never let
                     // the user turn on a lock that cannot ask for authentication. Turning it off
                     // stays available if the credential was removed later.
                     enabled = state.lockEnabled || lockAvailable,
+                )
+                SettingsSwitchItem(
+                    icon = Icons.Default.VisibilityOff,
+                    title = stringResource(R.string.settings_hide_balances),
+                    supporting = stringResource(
+                        if (state.hideBalancesOnOpen) R.string.settings_active else R.string.settings_inactive,
+                    ),
+                    checked = state.hideBalancesOnOpen,
+                    onChecked = onSetHideBalances,
+                    shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
                 )
             }
         }

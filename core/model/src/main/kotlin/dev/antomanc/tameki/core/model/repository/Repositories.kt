@@ -125,6 +125,10 @@ interface SettingsRepository {
     fun observeLockEnabled(): Flow<Boolean>
     suspend fun setLockEnabled(enabled: Boolean)
 
+    /** Today opens with balances masked until the user reveals them. Off by default. */
+    fun observeHideBalancesOnOpen(): Flow<Boolean> = kotlinx.coroutines.flow.flowOf(false)
+    suspend fun setHideBalancesOnOpen(enabled: Boolean) = Unit
+
     fun observeRemindersEnabled(): Flow<Boolean> = kotlinx.coroutines.flow.flowOf(true)
     suspend fun setRemindersEnabled(enabled: Boolean) = Unit
 

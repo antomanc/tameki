@@ -54,4 +54,8 @@ data class HomeUiState(
     val topInsight: HomeInsight? = null,
     val pendingInboxCount: Int = 0,
     val recent: List<HomeTransaction> = emptyList(),
+    /** The Settings option: Today shows the eye that reveals or masks balances. */
+    val hideBalancesOnOpen: Boolean = false,
+    /** Every money figure in the summary is masked right now. */
+    val balancesHidden: Boolean = false,
 )

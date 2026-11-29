@@ -34,6 +34,7 @@
     <string name="settings_lang_es">Español</string>
     <string name="settings_lang_system">Sistema</string>
     <string name="settings_biometric_lock">Blocco con impronta</string>
+    <string name="settings_hide_balances">Nascondi i saldi all\'apertura</string>
     <string name="settings_biometric_on">Blocco con impronta · Attivo</string>
     <string name="settings_biometric_off">Blocco con impronta · Non attivo</string>
     <string name="settings_active">Attivo</string>

@@ -86,6 +86,11 @@ class SettingsViewModel(
             }.collect { }
         }
         viewModelScope.launch {
+            settings.observeHideBalancesOnOpen().collect { hide ->
+                _state.update { it.copy(hideBalancesOnOpen = hide) }
+            }
+        }
+        viewModelScope.launch {
             val installedApps = withContext(Dispatchers.IO) { captureBridge.installedBankingApps() }
             combine(
                 settings.observeNotificationCaptureEnabled(),
@@ -183,6 +188,8 @@ class SettingsViewModel(
     fun setTheme(theme: String) = viewModelScope.launch { settings.setTheme(theme) }
     fun setDynamicColor(enabled: Boolean) = viewModelScope.launch { settings.setDynamicColor(enabled) }
     fun setLock(enabled: Boolean) = viewModelScope.launch { settings.setLockEnabled(enabled) }
+
+    fun setHideBalances(enabled: Boolean) = viewModelScope.launch { settings.setHideBalancesOnOpen(enabled) }
     fun setReminders(enabled: Boolean) = viewModelScope.launch { settingsImpl.setRemindersEnabled(enabled) }
     fun setDefaultRemindDays(days: Int) = viewModelScope.launch { settingsImpl.setDefaultRemindDays(days) }
     fun setSilentAutomation(enabled: Boolean) = viewModelScope.launch {
