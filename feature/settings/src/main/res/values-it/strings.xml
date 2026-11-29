@@ -29,6 +29,8 @@
     <string name="settings_language">Lingua</string>
     <string name="settings_lang_en">English</string>
     <string name="settings_lang_it">Italiano</string>
+    <string name="settings_lang_sr">Српски</string>
+    <string name="settings_lang_hr">Hrvatski</string>
     <string name="settings_lang_system">Sistema</string>
     <string name="settings_biometric_lock">Blocco con impronta</string>
     <string name="settings_biometric_on">Blocco con impronta · Attivo</string>
