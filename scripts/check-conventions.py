@@ -8,9 +8,15 @@ import sys
 root = pathlib.Path(__file__).resolve().parent.parent
 errors = []
 
+
+def project_paths(pattern):
+    # A worktree under .git is a separate checkout with its own module boundaries.
+    return (path for path in root.glob(pattern) if ".git" not in path.relative_to(root).parts)
+
+
 # 1. A string name defined in two modules with different text: at merge one silently replaces the other.
 texts = {}  # name -> {(module, locale dir): text}
-for f in root.glob("*/**/src/main/res/values*/strings.xml"):
+for f in project_paths("*/**/src/main/res/values*/strings.xml"):
     if "build" in f.parts:
         continue
     module = str(f.relative_to(root)).split("/src/")[0]
@@ -37,7 +43,7 @@ ALLOWED = {
 }
 # Both declaration forms: the typesafe accessor (projects.core.model) and the string path (project(":core:model")).
 dep = re.compile(r"\bprojects\.([a-zA-Z.]+)|\bproject\(\s*\"(:[\w:-]+)\"\s*\)")
-for build in sorted(root.glob("**/*.gradle.kts")):
+for build in sorted(project_paths("**/*.gradle.kts")):
     module = str(build.parent.relative_to(root))
     if build.name == "settings.gradle.kts" or module == "." or module.startswith("build-logic") or "build" in build.parent.parts or ".gradle" in build.parts:
         continue
@@ -53,7 +59,7 @@ for build in sorted(root.glob("**/*.gradle.kts")):
             target = accessor.replace(".", "/") if accessor else path.strip(":").replace(":", "/")
             if target != module and not any(fnmatch.fnmatch(target, a) for a in ALLOWED[key]):
                 errors.append(f"{rel}:{n}: {module} must not depend on {target}; the allowed list is in AGENTS.md")
-for f in root.glob("*/**/src/main/kotlin/**/*.kt"):
+for f in project_paths("*/**/src/main/kotlin/**/*.kt"):
     rel = str(f.relative_to(root))
     if "build" in f.parts or rel.startswith("core/data/"):
         continue
@@ -64,7 +70,7 @@ for f in root.glob("*/**/src/main/kotlin/**/*.kt"):
             errors.append(f"{rel}:{n}: DAOs and entities stay inside core/data; read stored data through its repositories")
 
 # 3. No !! anywhere in production code: make the value non-null where it is known instead.
-for f in sorted(root.glob("*/**/src/main/**/*.kt")):
+for f in sorted(project_paths("*/**/src/main/**/*.kt")):
     rel = str(f.relative_to(root))
     if "build" in f.parts:
         continue
@@ -87,7 +93,7 @@ for f in sorted((root / "core/model/src/main").rglob("*.kt")):
 # the system clock changes with today's date and cannot be tested at a fixed time.
 clock_read = re.compile(r"\.now\(\s*\)")
 millis = re.compile(r"\bSystem\.currentTimeMillis\(\)")
-for f in sorted(root.glob("*/**/src/main/**/*.kt")):
+for f in sorted(project_paths("*/**/src/main/**/*.kt")):
     rel = str(f.relative_to(root))
     if "build" in f.parts:
         continue
@@ -102,7 +108,7 @@ for f in sorted(root.glob("*/**/src/main/**/*.kt")):
 # failure and keeps running. runCatchingCancellable rethrows cancellation.
 catching = re.compile(r"\brunCatching\b")
 catching_helper = root / "core/model/src/main/kotlin/dev/antomanc/tameki/core/model/coroutines/RunCatchingCancellable.kt"
-for f in sorted(root.glob("*/**/src/main/**/*.kt")):
+for f in sorted(project_paths("*/**/src/main/**/*.kt")):
     rel = str(f.relative_to(root))
     if "build" in f.parts or f == catching_helper:
         continue
@@ -112,7 +118,7 @@ for f in sorted(root.glob("*/**/src/main/**/*.kt")):
 
 # 7. An inline suppression is an escape hatch: it must say why, on the same line.
 suppression = re.compile(r"@(?:Suppress|SuppressLint)\(")
-for f in sorted(root.glob("*/**/src/main/**/*.kt")):
+for f in sorted(project_paths("*/**/src/main/**/*.kt")):
     rel = str(f.relative_to(root))
     if "build" in f.parts:
         continue
