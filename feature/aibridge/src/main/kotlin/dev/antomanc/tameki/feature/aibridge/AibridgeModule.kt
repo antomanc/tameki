@@ -12,6 +12,7 @@ val aibridgeModule = module {
             accounts = get(),
             categories = get(),
             settings = get(),
+            exchangeRates = get(),
             clock = get(),
             appContext = androidContext(),
         )

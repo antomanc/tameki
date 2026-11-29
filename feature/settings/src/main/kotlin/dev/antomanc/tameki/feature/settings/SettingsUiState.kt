@@ -32,6 +32,9 @@ enum class SettingsSnackbarMessage {
     JSON_EXPORTED,
     EXPORT_FAILED,
     CSV_IMPORTED,
+
+    /** Imported, but some refunds could not be linked again ([SettingsUiState.csvUnlinkedRefunds]). */
+    CSV_IMPORTED_UNLINKED,
     CSV_FAILED,
     RATE_SAVED,
     RATE_INVALID,
@@ -72,6 +75,8 @@ data class SettingsUiState(
     val csvHeaders: List<String> = emptyList(),
     val csvMapping: Map<String, String> = emptyMap(),
     val snackbar: SettingsSnackbarMessage? = null,
+    /** How many refunds the last CSV import left unlinked, for [SettingsSnackbarMessage.CSV_IMPORTED_UNLINKED]. */
+    val csvUnlinkedRefunds: Int = 0,
     val confirmRestore: Boolean = false,
     val versionName: String = "",
     val isDebug: Boolean = false,

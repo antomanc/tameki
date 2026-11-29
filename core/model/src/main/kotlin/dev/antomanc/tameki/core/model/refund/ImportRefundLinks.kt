@@ -24,7 +24,10 @@ enum class ImportLinkIssue {
     /** Only income can refund an expense. */
     NOT_INCOME,
 
-    /** The refund breaks [RefundRules.checkRefund] (another currency, too much, dated before). */
+    /**
+     * The refund breaks [RefundRules.checkRefund] (another currency, too much, dated before), or
+     * the refund or its expense has no date to check that with.
+     */
     INVALID,
 }
 
@@ -43,6 +46,21 @@ data class ImportLinks(
  * their expense keep only the first.
  */
 object ImportRefundLinks {
+    /**
+     * [resolve] over only the rows that will actually be written ([saved], by index in [rows]):
+     * a refund whose expense row is skipped (an unknown account, a blocking problem) loses its
+     * link here, with [ImportLinkIssue.UNKNOWN_TARGET], instead of silently at write time. Rows
+     * left out get no issue of their own. Indices in the result are indices in [rows].
+     */
+    fun resolveSaved(rows: List<ImportRow>, saved: Set<Int>): ImportLinks {
+        val kept = rows.indices.filter { it in saved }
+        val inner = resolve(kept.map(rows::get))
+        return ImportLinks(
+            targets = inner.targets.entries.associate { (refund, expense) -> kept[refund] to kept[expense] },
+            issues = inner.issues.entries.associate { (refund, issue) -> kept[refund] to issue },
+        )
+    }
+
     fun resolve(rows: List<ImportRow>): ImportLinks {
         val byRef = mutableMapOf<String, Int>()
         rows.forEachIndexed { index, row ->
@@ -69,11 +87,18 @@ object ImportRefundLinks {
                 continue
             }
             val amount = row.amount
+            // Both days must be known: a missing one would be filled in later (today, say) and
+            // could put the refund before its expense.
+            val expenseDay = expenseRow.on
+            if (row.on == null || expenseDay == null) {
+                issues[index] = ImportLinkIssue.INVALID
+                continue
+            }
             val expense = Transaction(
                 kind = TransactionKind.EXPENSE,
                 amount = expenseAmount,
                 accountId = 0L,
-                occurredAt = (expenseRow.on ?: LocalDate.MIN).atStartOfDay(),
+                occurredAt = expenseDay.atStartOfDay(),
             )
             val others = Money(linked[target] ?: 0L, expenseAmount.currency)
             if (amount == null || RefundRules.checkRefund(amount, row.on, expense, others) != null) {

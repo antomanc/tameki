@@ -308,6 +308,70 @@ class InsightsViewModelTest {
     }
 
     @Test
+    fun `a foreign split purchase refunded in full frees no margin from nothing`() = runTest {
+        val usd = dev.antomanc.tameki.core.model.CurrencyCode("USD")
+        val global = Budget(id = 1, name = "Mese", limit = money(30000), period = BudgetPeriod.MONTH)
+        val clothes = Budget(id = 2, name = "Abiti", categoryIds = setOf(1), limit = money(10000), period = BudgetPeriod.MONTH)
+        val purchase = expense(1, 8000, LocalDate.of(2026, 11, 3), currency = usd).copy(
+            splits = listOf(
+                dev.antomanc.tameki.core.model.entity.Split(1, money(5000, usd)),
+                dev.antomanc.tameki.core.model.entity.Split(2, money(3000, usd)),
+            ),
+        )
+        val refund = Transaction(
+            id = 2,
+            kind = TransactionKind.INCOME,
+            amount = money(8000, usd),
+            accountId = 1,
+            occurredAt = LocalDateTime.of(2026, 11, 10, 9, 0),
+            refundOf = 1,
+        )
+        val rates = FakeExchangeRates().apply { setManualRate(usd, dev.antomanc.tameki.core.model.CurrencyCode("EUR"), "0.9", LocalDate.of(2026, 11, 1)) }
+        val vm = viewModel(
+            transactions = FakeTransactionRepository(listOf(purchase, refund)),
+            budgets = FakeBudgetRepository(listOf(global, clothes)),
+            categories = FakeCategoryRepository(listOf(category(1, "Abiti", "clothing"), category(2, "Casa", "home"))),
+            exchangeRates = rates,
+        )
+
+        vm.uiState.test {
+            val rows = loaded().budgets.associateBy { it.id }
+            val month = checkNotNull(rows[1])
+            // $80 at 0,90 spent and given back: €300 left, like Today, not €372.
+            assertThat(month.spent).isEqualTo(money(7200))
+            assertThat(month.refunds).isEqualTo(money(7200))
+            assertThat(month.available.minor - month.spent.minor).isEqualTo(30000)
+            val category = checkNotNull(rows[2])
+            assertThat(category.spent).isEqualTo(money(4500))
+            assertThat(category.refunds).isEqualTo(money(4500))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a refund dated after today frees nothing yet`() = runTest {
+        val budget = Budget(id = 1, name = "Mese", limit = money(30000), period = BudgetPeriod.MONTH)
+        val coat = expense(1, 8000, LocalDate.of(2026, 11, 3))
+        val refund = Transaction(
+            id = 2,
+            kind = TransactionKind.INCOME,
+            amount = money(8000),
+            accountId = 1,
+            occurredAt = LocalDateTime.of(2026, 11, 25, 9, 0),
+            refundOf = 1,
+        )
+        val vm = viewModel(
+            transactions = FakeTransactionRepository(listOf(coat, refund)),
+            budgets = FakeBudgetRepository(listOf(budget)),
+        )
+
+        vm.uiState.test {
+            assertThat(loaded().budgets.single().refunds).isEqualTo(money(0))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `budgets carry spent, expected and pace status`() = runTest {
         val budget = Budget(
             id = 1,

@@ -88,7 +88,6 @@
     <string name="activity_refund_chip_linked">Povrat · %1$s</string>
     <string name="activity_refund_picker_empty">Nema nedavnih troškova u %1$s za povezivanje</string>
     <string name="activity_refund_unlink">Nije povrat</string>
-    <string name="activity_refund_selected">Povezano</string>
     <string name="activity_refund_left">ostaje %1$s</string>
     <string name="activity_refund_net_cost">%1$s · vraćeno %2$s · neto trošak %3$s</string>
     <string name="activity_refund_problem_exceeds">Više od troška: za povrat ostaje %1$s</string>
@@ -97,4 +96,6 @@
     <string name="activity_refund_problem_missing">Povezani trošak više ne postoji</string>
     <string name="activity_refund_problem_below">Za ovaj trošak vraćeno je %1$s: iznos ne može biti manji</string>
     <string name="activity_refund_problem_has">Za ovaj trošak vraćeno je %1$s: ostaje trošak u svojoj valuti</string>
+    <string name="activity_refund_chip_dangling">Povrat za izbrisani trošak</string>
+    <string name="activity_refund_problem_after">Povrat ovog troška ima datum %1$s: trošak ne može biti kasnije</string>
 </resources>

@@ -89,6 +89,7 @@ import dev.antomanc.tameki.core.ui.components.PaceBar
 import dev.antomanc.tameki.core.ui.components.RecurringRow
 import dev.antomanc.tameki.core.ui.components.SectionHeader
 import dev.antomanc.tameki.core.ui.components.TransactionRow
+import dev.antomanc.tameki.core.ui.components.refundMeta
 import dev.antomanc.tameki.core.ui.format.rememberMoneyFormatter
 import dev.antomanc.tameki.core.ui.seed.displayName
 import dev.antomanc.tameki.core.ui.theme.TamekiTheme
@@ -421,7 +422,7 @@ private fun LazyListScope.homeActivityItems(
                 amount = row.transaction.amount,
                 categoryKey = row.categoryKey,
                 converted = row.converted,
-                meta = row.meta,
+                meta = refundMeta(row.refund, row.meta),
                 income = row.income,
                 onClick = { onOpenTransaction(row.transaction.id) },
             )

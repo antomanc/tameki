@@ -11,8 +11,11 @@ import dev.antomanc.tameki.core.model.entity.InboxStatus
 import dev.antomanc.tameki.core.model.entity.Receipt
 import dev.antomanc.tameki.core.model.entity.Recurring
 import dev.antomanc.tameki.core.model.entity.Transaction
+import dev.antomanc.tameki.core.model.entity.TransactionKind
 import dev.antomanc.tameki.core.model.entity.TransactionSource
 import dev.antomanc.tameki.core.model.insight.InsightRules
+import dev.antomanc.tameki.core.model.refund.RefundProblem
+import dev.antomanc.tameki.core.model.refund.RefundRules
 import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
@@ -93,6 +96,88 @@ interface TransactionRepository {
 
     /** Undo of [deleteForUndo]: the movement comes back with its id, and its inbox items are tied to it again. */
     suspend fun restore(deleted: DeletedTransaction): Long = upsert(deleted.transaction)
+
+    /**
+     * The stored refunds (INCOME rows with [Transaction.refundOf]) of the expenses [expenseIds].
+     * Room reads them through the `refundOf` index; the default serves test doubles.
+     */
+    suspend fun refundsOf(expenseIds: Collection<Long>): List<Transaction> {
+        if (expenseIds.isEmpty()) return emptyList()
+        val ids = expenseIds.toSet()
+        return observe().first().filter { it.kind == TransactionKind.INCOME && it.refundOf in ids }
+    }
+
+    /**
+     * Writes [transaction] like [upsert] after [RefundRules.checkWrite] passes against what is
+     * stored at that moment: Room runs the check and the write in one transaction, so a refund
+     * linked elsewhere since the sheet opened cannot slip past the rule. The default serves test
+     * doubles.
+     */
+    suspend fun upsertChecked(transaction: Transaction): CheckedWrite {
+        val problem = refundWriteProblem(transaction)
+        return if (problem != null) CheckedWrite.Refused(problem) else CheckedWrite.Written(upsert(transaction))
+    }
+
+    /**
+     * Writes an import in one go: [rows] in order, then each refund at index `i` of
+     * [refundTargets] linked to the row its value names. Room commits all of it or nothing, so an
+     * interrupted import never leaves a refund behind as plain income. Returns the new ids, in
+     * the order of [rows]. The default serves test doubles.
+     */
+    suspend fun importLinked(rows: List<Transaction>, refundTargets: Map<Int, Int>): List<Long> {
+        val ids = rows.map { upsert(it.copy(refundOf = null)) }
+        for ((refund, expense) in refundTargets) {
+            val id = ids.getOrNull(refund) ?: continue
+            val expenseId = ids.getOrNull(expense) ?: continue
+            upsert(rows[refund].copy(id = id, refundOf = expenseId))
+        }
+        return ids
+    }
+}
+
+/** What [TransactionRepository.upsertChecked] did. */
+sealed interface CheckedWrite {
+    data class Written(val id: Long) : CheckedWrite
+
+    /** Nothing was written: what is stored now breaks the refund rule. */
+    data class Refused(val problem: RefundProblem) : CheckedWrite
+}
+
+/**
+ * What [dev.antomanc.tameki.core.model.refund.RefundLedger.credits] needs beside [rows] to read
+ * the refunds among them: the expenses they refund (any date) and every stored refund of those
+ * expenses (earlier ones count toward the cap). Read by id and through the `refundOf` index, so a
+ * screen showing a window of the journal never loads the whole history for its refunds.
+ */
+suspend fun TransactionRepository.refundContext(rows: List<Transaction>): List<Transaction> {
+    val targets = rows.asSequence()
+        .filter { it.kind == TransactionKind.INCOME }
+        .mapNotNull { it.refundOf }
+        .distinct()
+        .toList()
+    if (targets.isEmpty()) return emptyList()
+    val byId = rows.associateBy { it.id }
+    val expenses = targets.mapNotNull { byId[it] ?: get(it) }
+    return (expenses + refundsOf(targets)).distinctBy { it.id }
+}
+
+/** [rows] and their [refundContext], each row once: the journal a ledger over [rows] reads. */
+suspend fun TransactionRepository.withRefundContext(rows: List<Transaction>): List<Transaction> {
+    val extra = refundContext(rows)
+    if (extra.isEmpty()) return rows
+    val ids = rows.mapTo(HashSet()) { it.id }
+    return rows + extra.filter { it.id !in ids }
+}
+
+/** [RefundRules.checkWrite] for [transaction] against what [this] stores now. */
+suspend fun TransactionRepository.refundWriteProblem(transaction: Transaction): RefundProblem? {
+    val previous = transaction.id.takeIf { it != 0L }?.let { get(it) }
+    val link = transaction.refundOf.takeIf { transaction.kind == TransactionKind.INCOME }
+    val target = link?.let { get(it) }
+    val targetRefunds = link?.let { refundsOf(listOf(it)) }.orEmpty()
+    val own = if (transaction.id != 0L) refundsOf(listOf(transaction.id)) else emptyList()
+    if (link == null && own.isEmpty()) return null
+    return RefundRules.checkWrite(transaction, previous, target, targetRefunds, own)
 }
 
 /** A deleted movement and the inbox items that were tied to it, kept for Undo. */

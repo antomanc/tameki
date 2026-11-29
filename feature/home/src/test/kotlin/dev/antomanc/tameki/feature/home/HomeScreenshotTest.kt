@@ -61,6 +61,37 @@ class HomeScreenshotTest {
     @Test
     fun refundsFontScale200() = capture("home_refunds_font200", dark = false, fontScale = 2f, state = refundState())
 
+    @Test
+    fun refundRowLight() = capture("home_refund_row_light", dark = false, fontScale = 1f, state = refundRowState())
+
+    @Test
+    fun refundRowDark() = capture("home_refund_row_dark", dark = true, fontScale = 1f, state = refundRowState())
+
+    @Test
+    fun refundRowFontScale200() = capture("home_refund_row_font200", dark = false, fontScale = 2f, state = refundRowState())
+
+    /** A linked refund among the recent rows reads «Rimborso · Zalando», not as plain income. */
+    private fun refundRowState() = refundState().let { base ->
+        val eur = base.baseCurrency
+        val refund = HomeTransaction(
+            transaction = dev.antomanc.tameki.core.model.entity.Transaction(
+                id = 99,
+                kind = dev.antomanc.tameki.core.model.entity.TransactionKind.INCOME,
+                amount = dev.antomanc.tameki.core.model.Money(8_000, eur),
+                accountId = 1,
+                merchant = "Zalando",
+                occurredAt = java.time.LocalDateTime.of(2026, 11, 18, 9, 10),
+                refundOf = 41,
+            ),
+            title = "Zalando",
+            categoryKey = "other",
+            meta = "Carta · 09:10",
+            income = true,
+            refund = dev.antomanc.tameki.core.ui.components.RefundBadge("Zalando"),
+        )
+        base.copy(recent = listOf(refund) + base.recent)
+    }
+
     /** Q22: €300 budget, €80 refunded for last month's purchase: €380 available, limit still €300. */
     private fun refundState() = sampleHomeState().let { base ->
         val eur = base.baseCurrency

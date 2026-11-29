@@ -169,11 +169,18 @@ object SavingsInsights {
         currency: CurrencyCode,
         rules: InsightRules,
     ): List<Insight> {
-        // A purchase refunded in full did not happen, as far as a habit goes.
-        val expenses = input.transactionsThisMonth.filter {
-            it.kind == TransactionKind.EXPENSE && it.amount.currency == currency &&
-                it.id !in input.fullyRefundedExpenseIds
-        }
+        // A purchase refunded in full did not happen, as far as a habit goes; one refunded in part
+        // counts for what it still costs.
+        val expenses = input.transactionsThisMonth
+            .filter {
+                it.kind == TransactionKind.EXPENSE && it.amount.currency == currency &&
+                    it.id !in input.fullyRefundedExpenseIds
+            }
+            .map { tx ->
+                val refunded = input.refundedByExpense[tx.id]?.takeIf { it.currency == currency } ?: return@map tx
+                tx.copy(amount = Money((tx.amount.minor - refunded.minor).coerceAtLeast(0L), currency), splits = emptyList())
+            }
+            .filter { it.amount.minor > 0L }
         val byKey = expenses.groupBy { tx ->
             tx.merchant?.takeIf { it.isNotBlank() } ?: "category:${tx.categoryId}"
         }

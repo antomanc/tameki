@@ -1,5 +1,7 @@
 package dev.antomanc.tameki.core.model.capture
 
+import dev.antomanc.tameki.core.model.refund.RefundRuleException
+import dev.antomanc.tameki.core.model.repository.refundWriteProblem
 import dev.antomanc.tameki.core.model.entity.InboxStatus
 import dev.antomanc.tameki.core.model.entity.Transaction
 import dev.antomanc.tameki.core.model.repository.InboxRepository
@@ -38,7 +40,8 @@ sealed interface DuplicateAnswerResult {
 interface InboxLedger {
     /**
      * Claims [itemId] (PENDING → ACCEPTED only if still PENDING), books [transaction] and ties
-     * the item to it. A lost claim books nothing.
+     * the item to it. A lost claim books nothing. A refund link that breaks the refund rule
+     * against what is stored now throws [RefundRuleException] and writes nothing.
      */
     suspend fun accept(itemId: Long, transaction: Transaction): InboxAcceptResult
 
@@ -65,6 +68,7 @@ class SequentialInboxLedger(
     private val transactions: TransactionRepository,
 ) : InboxLedger {
     override suspend fun accept(itemId: Long, transaction: Transaction): InboxAcceptResult {
+        transactions.refundWriteProblem(transaction)?.let { throw RefundRuleException(it) }
         if (!inbox.claim(itemId, InboxStatus.PENDING, InboxStatus.ACCEPTED)) return InboxAcceptResult.AlreadyHandled
         val id = transactions.upsert(transaction)
         inbox.link(itemId, id)

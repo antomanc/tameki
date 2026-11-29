@@ -29,7 +29,17 @@ sealed interface RefundProblem {
 
     /** An edit of a refunded expense: it would stop being an expense, or change currency. */
     data class HasRefunds(val refunded: Money) : RefundProblem
+
+    /** An edit of a refunded expense: it would move after its first refund, dated [firstRefund]. */
+    data class AfterRefunds(val firstRefund: LocalDate) : RefundProblem
 }
+
+/**
+ * A write refused by [RefundRules.checkWrite] against what was stored at that moment. Thrown
+ * inside a write transaction so everything in it rolls back (an inbox claim included); nothing
+ * was written.
+ */
+class RefundRuleException(val problem: RefundProblem) : IllegalStateException("Refund rule: $problem")
 
 /** A recent expense the refund picker offers, with what is still refundable on it. */
 data class RefundCandidate(
@@ -68,15 +78,66 @@ object RefundRules {
 
     /**
      * Checks an edit of an expense whose refunds give back [refunded] (raw, stored total). It may
-     * not stop being an expense, change currency, or shrink below what was already refunded.
+     * not stop being an expense, change currency, shrink below what was already refunded, or move
+     * to a day [on] after its earliest refund ([firstRefund]): a refund never comes before its
+     * expense, whichever side is edited.
      */
-    fun checkExpenseEdit(kind: TransactionKind, amount: Money, refunded: Money): RefundProblem? {
+    fun checkExpenseEdit(
+        kind: TransactionKind,
+        amount: Money,
+        refunded: Money,
+        on: LocalDate? = null,
+        firstRefund: LocalDate? = null,
+    ): RefundProblem? {
         if (refunded.minor <= 0L) return null
         if (kind != TransactionKind.EXPENSE || amount.currency != refunded.currency) {
             return RefundProblem.HasRefunds(refunded)
         }
         if (amount.minor < refunded.minor) return RefundProblem.BelowRefunds(refunded)
+        if (on != null && firstRefund != null && on.isAfter(firstRefund)) return RefundProblem.AfterRefunds(firstRefund)
         return null
+    }
+
+    /**
+     * The check a write repeats against what is stored at that moment, inside its transaction:
+     * the sheet validated a snapshot, and another write may have linked a refund since.
+     *
+     * [tx] is what will be written, [previous] the stored row it replaces (null for a new one),
+     * [target] the stored expense [tx] refunds (null when gone), [targetRefunds] the stored refunds
+     * of [target], and [ownRefunds] the stored refunds that point at [tx]. A link to an expense
+     * that was deleted is kept as it was (dangling, it gives nothing back) until the user unlinks
+     * or relinks it; a new link to a missing expense is refused.
+     */
+    fun checkWrite(
+        tx: Transaction,
+        previous: Transaction?,
+        target: Transaction?,
+        targetRefunds: List<Transaction>,
+        ownRefunds: List<Transaction>,
+    ): RefundProblem? {
+        val link = tx.refundOf.takeIf { tx.kind == TransactionKind.INCOME }
+        if (link != null) {
+            if (target == null || target.id != link) {
+                val keptDangling = previous?.refundOf == link && previous.kind == TransactionKind.INCOME
+                if (!keptDangling) return RefundProblem.NotAnExpense
+            } else {
+                val others = Money(
+                    targetRefunds
+                        .filter { it.id != tx.id && it.kind == TransactionKind.INCOME && it.refundOf == target.id }
+                        .filter { it.amount.currency == target.amount.currency }
+                        .sumOf { it.amount.minor },
+                    target.amount.currency,
+                )
+                checkRefund(tx.amount, tx.occurredAt.toLocalDate(), target, others)?.let { return it }
+            }
+        }
+        if (tx.id == 0L) return null
+        val own = ownRefunds.filter { it.kind == TransactionKind.INCOME && it.refundOf == tx.id && it.id != tx.id }
+        if (own.isEmpty()) return null
+        val currency = previous?.amount?.currency ?: tx.amount.currency
+        val refunded = Money(own.filter { it.amount.currency == currency }.sumOf { it.amount.minor }, currency)
+        val first = own.minOf { it.occurredAt.toLocalDate() }
+        return checkExpenseEdit(tx.kind, tx.amount, refunded, tx.occurredAt.toLocalDate(), first)
     }
 
     /** What is still refundable on [expense] after [othersLinked]; never negative. */

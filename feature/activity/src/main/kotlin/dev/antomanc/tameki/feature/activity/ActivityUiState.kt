@@ -1,5 +1,6 @@
 package dev.antomanc.tameki.feature.activity
 
+import dev.antomanc.tameki.core.ui.components.RefundBadge
 import androidx.paging.LoadState
 import dev.antomanc.tameki.core.model.CurrencyCode
 import dev.antomanc.tameki.core.model.Money
@@ -145,6 +146,8 @@ sealed interface ActivityListItem {
         val converted: Money? = null,
         /** Why this stored transfer needs a fix; null for every valid row. */
         val transferProblem: TransferProblem? = null,
+        /** A linked refund: the row reads «Refund · Zalando», not plain income. */
+        val refund: RefundBadge? = null,
     ) : ActivityListItem
 }
 

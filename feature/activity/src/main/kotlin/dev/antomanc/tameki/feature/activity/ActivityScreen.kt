@@ -98,6 +98,7 @@ import dev.antomanc.tameki.core.ui.components.FadingScrollRow
 import dev.antomanc.tameki.core.ui.components.SelectableChip
 import dev.antomanc.tameki.core.ui.components.SectionHeader
 import dev.antomanc.tameki.core.ui.components.TransactionRow
+import dev.antomanc.tameki.core.ui.components.refundMeta
 import dev.antomanc.tameki.core.ui.seed.displayName
 import dev.antomanc.tameki.core.ui.theme.TamekiTheme
 import dev.antomanc.tameki.core.ui.theme.spacing
@@ -623,7 +624,7 @@ private fun SwipeRow(
                 converted = item.converted,
                 modifier = Modifier.fillMaxWidth(),
                 containerColor = MaterialTheme.colorScheme.background,
-                meta = item.meta,
+                meta = refundMeta(item.refund, item.meta),
                 // A broken transfer says what is wrong on its own amber line, the same one the edit
                 // sheet shows under the accounts; tapping the row opens that sheet.
                 supporting = item.transferProblem?.let { problem ->
@@ -1024,6 +1025,38 @@ internal fun sampleActivityItems(): List<ActivityListItem> {
             categoryKey = "coffee",
             meta = "Carta",
             income = false,
+        ),
+    )
+}
+
+/** A day with a linked refund: the row says «Rimborso · Zalando», and one whose expense is gone «Rimborso». */
+internal fun sampleActivityRefundItems(): List<ActivityListItem> {
+    val eur = CurrencyCode("EUR")
+    val refund = Transaction(
+        id = 30,
+        kind = TransactionKind.INCOME,
+        amount = Money(3000, eur),
+        accountId = 1,
+        merchant = "Zalando",
+        occurredAt = LocalDateTime.of(2026, 11, 18, 9, 30),
+        refundOf = 41,
+    )
+    return sampleActivityItems() + listOf(
+        ActivityListItem.Row(
+            transaction = refund,
+            title = "Zalando",
+            categoryKey = "other",
+            meta = "Carta · 09:30",
+            income = true,
+            refund = dev.antomanc.tameki.core.ui.components.RefundBadge("Zalando"),
+        ),
+        ActivityListItem.Row(
+            transaction = refund.copy(id = 31, merchant = "Amazon", refundOf = 7),
+            title = "Amazon",
+            categoryKey = "other",
+            meta = "Carta · 08:15",
+            income = true,
+            refund = dev.antomanc.tameki.core.ui.components.RefundBadge(null),
         ),
     )
 }

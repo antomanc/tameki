@@ -12,6 +12,7 @@ import dev.antomanc.tameki.core.model.entity.TransferRules
 import dev.antomanc.tameki.core.model.money.MoneyParser
 import dev.antomanc.tameki.core.model.refund.ImportLinks
 import dev.antomanc.tameki.core.model.refund.ImportRefundLinks
+import dev.antomanc.tameki.core.model.refund.RefundRules
 import dev.antomanc.tameki.core.model.refund.ImportRow
 import dev.antomanc.tameki.core.model.repository.AccountRepository
 import dev.antomanc.tameki.core.model.repository.CategoryRepository
@@ -159,7 +160,9 @@ class CsvServiceImpl(
         var imported = 0
         var skipped = 0
         val storedIds = mutableMapOf<Int, Long>()
-        val pendingLinks = mutableListOf<Triple<Int, Long, Transaction>>()
+        // Rows skipped as the one stored movement they repeat, by row index.
+        val matched = mutableMapOf<Int, Long>()
+        val written = mutableListOf<Triple<Int, Long, Transaction>>()
         val links = refundLinks(preview, options)
         for ((rowIndex, row) in preview.rows.withIndex()) {
             if (row.problems.isNotEmpty()) continue
@@ -191,19 +194,20 @@ class CsvServiceImpl(
             }
             val occurredAt = LocalDateTime.of(date, LocalTime.NOON)
             val merchant = row.merchant
-            val existing = if (db != null) {
-                db.transactionDao().countExactDuplicate(
-                    occurredAt = occurredAt,
-                    amountMinor = absolute.minor,
-                    currency = absolute.currency.value,
-                    merchant = merchant,
-                    accountId = accountId,
-                )
-            } else {
-                0
-            }
-            if (existing > 0) {
+            // A duplicate is the same movement: same kind too, so a €50 expense and its €50 refund
+            // on one day at one shop are two rows, not one.
+            val existing = db?.transactionDao()?.exactDuplicateIds(
+                occurredAt = occurredAt,
+                kind = kind.name,
+                amountMinor = absolute.minor,
+                currency = absolute.currency.value,
+                merchant = merchant,
+                accountId = accountId,
+            ).orEmpty()
+            if (existing.isNotEmpty()) {
                 skipped++
+                // Already recorded once, unambiguously: a refund in the file can still link to it.
+                if (existing.size == 1) matched[rowIndex] = existing.single()
                 continue
             }
             val tags = row.tags
@@ -212,9 +216,6 @@ class CsvServiceImpl(
                 ?.filter { it.isNotEmpty() }
                 ?.toSet()
                 .orEmpty()
-            // An expense comes before its refund in date order, but not always in the file: the
-            // link is written once both rows exist.
-            val target = links.targets[rowIndex]
             val tx = Transaction(
                 kind = kind,
                 amount = absolute,
@@ -226,21 +227,43 @@ class CsvServiceImpl(
                 tags = tags,
                 occurredAt = occurredAt,
                 source = TransactionSource.CSV_IMPORT,
-                refundOf = target?.let { storedIds[it] },
             )
             val id = transactions.upsert(tx)
             storedIds[rowIndex] = id
-            pendingLinks += Triple(rowIndex, id, tx)
+            written += Triple(rowIndex, id, tx)
             imported++
         }
-        // Refunds listed before their expense: link them now that the expense has its id. A
-        // refund whose expense was skipped (a duplicate already recorded) stays plain income.
-        for ((rowIndex, id, tx) in pendingLinks) {
-            if (tx.refundOf != null) continue
-            val expenseId = links.targets[rowIndex]?.let { storedIds[it] } ?: continue
+        // Links once every row exists (a refund may come before its expense in the file). The
+        // expense is the row this import wrote, or the one stored row it uniquely repeats; a link
+        // to a stored expense is checked against that expense's stored refunds too. A link that
+        // cannot be restored leaves the refund as plain income, and the result counts it.
+        var unlinked = 0
+        for ((rowIndex, id, tx) in written) {
+            val target = links.targets[rowIndex] ?: continue
+            val expenseId = storedIds[target] ?: matched[target]
+            if (expenseId == null) {
+                unlinked++
+                continue
+            }
+            if (target in matched) {
+                val expense = transactions.get(expenseId)
+                val others = transactions.refundsOf(listOf(expenseId))
+                    .filter { expense != null && it.amount.currency == expense.amount.currency }
+                    .sumOf { it.amount.minor }
+                val problem = RefundRules.checkRefund(
+                    tx.amount,
+                    tx.occurredAt.toLocalDate(),
+                    expense,
+                    Money(others, tx.amount.currency),
+                )
+                if (problem != null) {
+                    unlinked++
+                    continue
+                }
+            }
             transactions.upsert(tx.copy(id = id, refundOf = expenseId))
         }
-        return CsvImportResult(imported = imported, skippedDuplicates = skipped)
+        return CsvImportResult(imported = imported, skippedDuplicates = skipped, unlinkedRefunds = unlinked)
     }
 
     internal fun parseFile(

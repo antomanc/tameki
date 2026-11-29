@@ -16,6 +16,9 @@ import dev.antomanc.tameki.core.model.entity.TransactionSource
 import dev.antomanc.tameki.core.model.entity.TransferProblem
 import dev.antomanc.tameki.core.model.entity.TransferRules
 import dev.antomanc.tameki.core.model.recurring.RecurringLifecycle
+import dev.antomanc.tameki.core.model.refund.ImportLinks
+import dev.antomanc.tameki.core.model.refund.ImportRefundLinks
+import dev.antomanc.tameki.core.model.refund.ImportRow
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -194,6 +197,38 @@ object AiDraftMapper {
             occurredAt = occurred,
             source = source,
         )
+    }
+
+    /**
+     * What an import of [resolved] writes: each row's transaction (null = skipped), the refund
+     * links among the rows actually written ([ImportRefundLinks.resolveSaved], on their final
+     * dates), and the refund rows whose link is dropped because their expense will not be
+     * written, by row index with the `refund_of` they named. The preview warns with the same plan
+     * the import writes.
+     */
+    data class ImportPlan(
+        val rows: List<Transaction?>,
+        val links: ImportLinks,
+        val droppedLinks: Map<Int, String>,
+    )
+
+    fun importPlan(resolved: List<ResolvedTransaction>, clock: Clock): ImportPlan {
+        val rows = resolved.map { toTransaction(it, clock) }
+        val saved = rows.indices.filter { rows[it] != null }.toSet()
+        val importRows = resolved.mapIndexed { index, r ->
+            ImportRow(
+                ref = r.draft.ref,
+                refundOfRef = r.draft.refundOfRef,
+                kind = r.draft.kind,
+                amount = r.draft.amount,
+                on = rows[index]?.occurredAt?.toLocalDate(),
+            )
+        }
+        val links = ImportRefundLinks.resolveSaved(importRows, saved)
+        val dropped = links.issues.keys.mapNotNull { index ->
+            resolved[index].draft.refundOfRef?.let { index to it }
+        }.toMap()
+        return ImportPlan(rows, links, dropped)
     }
 
     fun toRecurring(

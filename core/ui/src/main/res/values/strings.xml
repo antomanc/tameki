@@ -78,4 +78,6 @@
         <item quantity="one">Partial total: %1$s not included, no exchange rate yet</item>
         <item quantity="other">Partial total: %1$s not included, no exchange rate yet</item>
     </plurals>
+    <string name="ui_refund_of">Refund · %1$s</string>
+    <string name="ui_refund">Refund</string>
 </resources>

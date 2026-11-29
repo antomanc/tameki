@@ -7,7 +7,9 @@ import dev.antomanc.tameki.core.model.capture.InboxAcceptResult
 import dev.antomanc.tameki.core.model.capture.InboxLedger
 import dev.antomanc.tameki.core.model.entity.InboxStatus
 import dev.antomanc.tameki.core.model.entity.Transaction
+import dev.antomanc.tameki.core.model.refund.RefundRuleException
 import dev.antomanc.tameki.core.model.repository.TransactionRepository
+import dev.antomanc.tameki.core.model.repository.refundWriteProblem
 
 /**
  * [InboxLedger] in one Room transaction per operation: the claim, the movement and the link
@@ -61,6 +63,8 @@ class RoomInboxLedger(
     }
 
     private suspend fun acceptInTransaction(itemId: Long, transaction: Transaction): InboxAcceptResult {
+        // The sheet checked a refund link against a snapshot; this checks what is stored now.
+        transactions.refundWriteProblem(transaction)?.let { throw RefundRuleException(it) }
         if (inbox.compareAndSetStatus(itemId, InboxStatus.PENDING.name, InboxStatus.ACCEPTED.name) != 1) {
             return InboxAcceptResult.AlreadyHandled
         }

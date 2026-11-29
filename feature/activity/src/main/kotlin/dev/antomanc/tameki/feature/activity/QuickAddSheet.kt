@@ -2,6 +2,7 @@ package dev.antomanc.tameki.feature.activity
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -59,6 +60,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import dev.antomanc.tameki.core.ui.seed.displayName
@@ -143,6 +145,7 @@ fun QuickAddSheet(
             candidates = candidates,
             currency = state.currency,
             selectedId = state.refundTarget?.expense?.id,
+            canUnlink = state.refundTarget != null || state.danglingRefundOf != null,
             onSelect = onSelectRefund,
             onClear = onClearRefund,
             onDismiss = onCloseRefundPicker,
@@ -404,7 +407,11 @@ fun QuickAddContent(
 
                 // Right after the account: a refund is mostly «which purchase is this money for».
                 if (state.kind == TransactionKind.INCOME) {
-                    RefundChip(target = state.refundTarget, onClick = onOpenRefundPicker)
+                    RefundChip(
+                        target = state.refundTarget,
+                        dangling = state.danglingRefundOf != null,
+                        onClick = onOpenRefundPicker,
+                    )
                 }
                 // Single smart date chip: shows Today / Yesterday / formatted date; opens quick menu.
                 val dateLabel = when {
@@ -624,9 +631,12 @@ fun QuickAddContent(
 
 private const val MILLIS_PER_DAY = 86_400_000L
 
-/** «Refund of…» until linked, then «Refund · Zalando»: the chip names what it points at. */
+/**
+ * «Refund of…» until linked, then «Refund · Zalando»: the chip names what it points at. A link
+ * whose expense was deleted reads «Refund of a deleted expense» and stays until changed.
+ */
 @Composable
-private fun RefundChip(target: RefundTarget?, onClick: () -> Unit) {
+private fun RefundChip(target: RefundTarget?, dangling: Boolean, onClick: () -> Unit) {
     AssistChip(
         onClick = onClick,
         leadingIcon = {
@@ -636,7 +646,7 @@ private fun RefundChip(target: RefundTarget?, onClick: () -> Unit) {
                 modifier = Modifier.size(AssistChipDefaults.IconSize),
             )
         },
-        colors = if (target != null) {
+        colors = if (target != null || dangling) {
             AssistChipDefaults.assistChipColors(
                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                 labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -647,8 +657,11 @@ private fun RefundChip(target: RefundTarget?, onClick: () -> Unit) {
         },
         label = {
             Text(
-                text = target?.let { stringResource(R.string.activity_refund_chip_linked, it.title) }
-                    ?: stringResource(R.string.activity_refund_chip),
+                text = when {
+                    target != null -> stringResource(R.string.activity_refund_chip_linked, target.title)
+                    dangling -> stringResource(R.string.activity_refund_chip_dangling)
+                    else -> stringResource(R.string.activity_refund_chip)
+                },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -722,6 +735,10 @@ private fun refundProblemText(problem: RefundProblem): String {
             R.string.activity_refund_problem_has,
             formatter.format(problem.refunded, omitZeroFraction = true),
         )
+        is RefundProblem.AfterRefunds -> stringResource(
+            R.string.activity_refund_problem_after,
+            DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).format(problem.firstRefund),
+        )
     }
 }
 
@@ -734,6 +751,7 @@ internal fun RefundPickerDialog(
     candidates: List<RefundCandidateUi>,
     currency: CurrencyCode,
     selectedId: Long?,
+    canUnlink: Boolean = selectedId != null,
     onSelect: (Long) -> Unit,
     onClear: () -> Unit,
     onDismiss: () -> Unit,
@@ -753,11 +771,17 @@ internal fun RefundPickerDialog(
                 LazyColumn(Modifier.heightIn(max = 380.dp)) {
                     items(candidates, key = { it.id }) { c ->
                         val partial = c.refundable != c.amount
+                        // The row carries the selection, so TalkBack reads «selected» on the row
+                        // it focuses; the check is only its picture.
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = MaterialTheme.spacing.touchTarget)
-                                .clickable { onSelect(c.id) }
+                                .selectable(
+                                    selected = c.id == selectedId,
+                                    role = Role.RadioButton,
+                                    onClick = { onSelect(c.id) },
+                                )
                                 .padding(vertical = 8.dp)
                                 .testTag("refund_candidate_${c.id}"),
                             verticalAlignment = Alignment.CenterVertically,
@@ -791,7 +815,7 @@ internal fun RefundPickerDialog(
                             if (c.id == selectedId) {
                                 Icon(
                                     imageVector = Icons.Default.Check,
-                                    contentDescription = stringResource(R.string.activity_refund_selected),
+                                    contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.padding(start = 8.dp).size(20.dp),
                                 )
@@ -802,7 +826,7 @@ internal fun RefundPickerDialog(
             }
         },
         confirmButton = {
-            if (selectedId != null) {
+            if (canUnlink) {
                 TextButton(onClick = onClear) { Text(stringResource(R.string.activity_refund_unlink)) }
             }
         },
@@ -1207,6 +1231,21 @@ internal fun sampleQuickAddNetCost(): QuickAddUiState = sampleQuickAddEmpty().co
     merchant = "Zalando",
     selectedCategoryId = 2,
     linkedRefunds = Money(3000, CurrencyCode("EUR")),
+)
+
+/** A refund whose expense was deleted: the link stays, the chip says so. */
+internal fun sampleQuickAddRefundDangling(): QuickAddUiState = sampleQuickAddEmpty().copy(
+    mode = QuickAddMode.Edit(50),
+    kind = TransactionKind.INCOME,
+    amount = AmountDraft.fromMoney(Money(3000, CurrencyCode("EUR"))),
+    merchant = "Zalando",
+    danglingRefundOf = 41,
+)
+
+/** A refunded expense moved after its first refund: the amber line names that refund's day. */
+internal fun sampleQuickAddAfterRefund(): QuickAddUiState = sampleQuickAddNetCost().copy(
+    date = LocalDate.of(2026, 11, 18),
+    firstRefundOn = LocalDate.of(2026, 11, 12),
 )
 
 internal fun sampleRefundCandidates(): List<RefundCandidateUi> = listOf(

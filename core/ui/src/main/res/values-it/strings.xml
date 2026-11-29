@@ -78,4 +78,6 @@
         <item quantity="one">Totale parziale: %1$s escluso, manca il cambio</item>
         <item quantity="other">Totale parziale: %1$s esclusi, manca il cambio</item>
     </plurals>
+    <string name="ui_refund_of">Rimborso · %1$s</string>
+    <string name="ui_refund">Rimborso</string>
 </resources>

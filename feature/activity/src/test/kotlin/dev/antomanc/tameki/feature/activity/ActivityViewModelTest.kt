@@ -417,6 +417,43 @@ class ActivityViewModelTest {
         assertThat(row.meta).isEqualTo("Carta · ${TimeOfDay.short(tx.occurredAt, Locale.ITALIAN)}")
     }
 
+    @Test
+    fun aLinkedRefundRowNamesTheExpenseItGivesBack() = runTest {
+        val coat = Transaction(
+            id = 41,
+            kind = TransactionKind.EXPENSE,
+            amount = Money(8000, eur),
+            accountId = 1,
+            merchant = "Zalando",
+            occurredAt = LocalDateTime.of(2026, 10, 5, 12, 0),
+        )
+        val refund = Transaction(
+            id = 50,
+            kind = TransactionKind.INCOME,
+            amount = Money(3000, eur),
+            accountId = 1,
+            occurredAt = LocalDateTime.of(2026, 11, 18, 9, 0),
+            refundOf = 41,
+        )
+        val gone = refund.copy(id = 51, refundOf = 7)
+        val plain = refund.copy(id = 52, refundOf = null)
+        val rows = ActivityViewModel.buildItems(
+            transactions = listOf(refund, gone, plain),
+            categories = emptyList(),
+            accounts = listOf(Account(1, "Carta", eur, AccountType.CARD)),
+            totals = emptyList(),
+            today = today,
+            base = eur,
+            rates = FakeExchangeRates(),
+            locale = Locale.ITALIAN,
+            refundTargets = mapOf(41L to coat),
+        ).filterIsInstance<ActivityListItem.Row>().associateBy { it.transaction.id }
+        assertThat(rows.getValue(50).refund).isEqualTo(dev.antomanc.tameki.core.ui.components.RefundBadge("Zalando"))
+        // The expense is gone: still a refund, just without a name.
+        assertThat(rows.getValue(51).refund).isEqualTo(dev.antomanc.tameki.core.ui.components.RefundBadge(null))
+        assertThat(rows.getValue(52).refund).isNull()
+    }
+
     private val repeatedCapture = InboxItem(
         id = 5,
         draft = TransactionDraft(

@@ -192,5 +192,9 @@
     <string name="settings_capture_test_no_merchant">Esercente non rilevato</string>
     <string name="settings_capture_test_ignored">Ignorata (OTP o formato non riconosciuto)</string>
     <string name="settings_capture_test_done">Chiudi</string>
-    <string name="settings_csv_problem_refund_link">Rimborso della riga %1$s non collegato: importato come entrata</string>
+    <string name="settings_csv_problem_refund_link">Rimborso della spesa con id %1$s non collegato: importato come entrata</string>
+    <plurals name="settings_csv_imported_unlinked">
+        <item quantity="one">CSV importato. %1$d rimborso non è stato collegato alla sua spesa: resta un\'entrata</item>
+        <item quantity="other">CSV importato. %1$d rimborsi non sono stati collegati alla loro spesa: restano entrate</item>
+    </plurals>
 </resources>

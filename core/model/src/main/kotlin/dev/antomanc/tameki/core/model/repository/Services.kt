@@ -30,7 +30,9 @@ interface AutoLogger {
     /**
      * Makes the charge of plan [recurringId] already auto-logged on [on], if there is one, the
      * plan's final charge of [amount]: its amount is corrected when the user confirmed a different
-     * one. Returns true when such a charge exists, false when nothing was logged on that day.
+     * one, unless it is split or its linked refunds already give back more than [amount] (an
+     * expense never drops below its refunds; it then keeps its logged amount). Returns true when
+     * such a charge exists, false when nothing was logged on that day.
      */
     suspend fun recordFinalCharge(recurringId: Long, on: LocalDate, amount: Money): Boolean
 }
@@ -164,6 +166,11 @@ data class CsvImportPreview(
 data class CsvImportResult(
     val imported: Int,
     val skippedDuplicates: Int,
+    /**
+     * Refunds imported whose valid `refund_of` could not be restored (their expense was skipped,
+     * or repeats more than one stored row): they are plain income now.
+     */
+    val unlinkedRefunds: Int = 0,
 )
 
 /**

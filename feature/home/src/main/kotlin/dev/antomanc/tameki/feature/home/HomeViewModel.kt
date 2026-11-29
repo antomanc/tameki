@@ -7,6 +7,7 @@ import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.account.AccountBalanceCalculator
 import dev.antomanc.tameki.core.model.budget.AvailableToSpendCalculator
 import dev.antomanc.tameki.core.model.budget.BudgetRefunds
+import dev.antomanc.tameki.core.model.budget.PreviousPeriod
 import dev.antomanc.tameki.core.model.coroutines.CombinedStateFlow
 import dev.antomanc.tameki.core.model.coroutines.runCatchingCancellable
 import dev.antomanc.tameki.core.model.entity.Account
@@ -29,6 +30,7 @@ import dev.antomanc.tameki.core.model.money.ExchangeRates
 import dev.antomanc.tameki.core.model.money.sumConvertingDated
 import dev.antomanc.tameki.core.model.money.recurringToBase
 import dev.antomanc.tameki.core.model.money.toBaseOrNull
+import dev.antomanc.tameki.core.model.money.transactionToBaseOrNull
 import dev.antomanc.tameki.core.model.privacy.BalanceReveal
 import dev.antomanc.tameki.core.model.recurring.RecurrenceCalculator
 import dev.antomanc.tameki.core.model.recurring.asCharged
@@ -43,6 +45,7 @@ import dev.antomanc.tameki.core.model.repository.TransactionFilter
 import dev.antomanc.tameki.core.model.repository.TransactionRepository
 import dev.antomanc.tameki.core.ui.brand.BrandCatalog
 import dev.antomanc.tameki.core.ui.components.RecurringFlag
+import dev.antomanc.tameki.core.ui.components.RefundBadge
 import dev.antomanc.tameki.core.ui.format.RelativeDates
 import dev.antomanc.tameki.core.ui.format.TimeOfDay
 import dev.antomanc.tameki.core.ui.format.TransactionTitle
@@ -136,7 +139,9 @@ class HomeViewModel(
         val normalizedRecurring = normalizeRecurrings(core.recurrings, base, day)
         // Rows keep their original amount; these maps only add the base-currency value beside it.
         // A missing rate stays missing: no row invents a converted figure.
-        val recentConverted = recentTx.mapNotNull { tx ->
+        val shown = recentTx.take(RECENT_ROWS)
+        // Only the rows Today lists: converting the whole history for five rows was wasted work.
+        val recentConverted = shown.mapNotNull { tx ->
             if (tx.amount.currency == base) return@mapNotNull null
             exchangeRates.toBaseOrNull(tx.amount, base, tx.occurredAt.toLocalDate())
                 ?.let { tx.id to it }
@@ -146,11 +151,21 @@ class HomeViewModel(
             exchangeRates.toBaseOrNull(recurring.amount, base, day)?.let { recurring.id to it }
         }.toMap()
         val unconverted = collectUnconverted(monthTx, core.recurrings, base, day)
-        // Refunds read the whole journal: the expense they give back may be from an earlier month.
-        val ledger = RefundLedger.credits(recentTx)
+        // Refunds read the journal Today already holds for the balances: the expense they give
+        // back may be from an earlier month. Nothing dated after today is credited yet.
+        val ledger = RefundLedger.credits(recentTx, asOf = day)
         val credits = exchangeRates.creditsToBase(ledger, base)
         val monthStart = day.withDayOfMonth(1)
         val monthEnd = day.withDayOfMonth(day.lengthOfMonth())
+        // The previous month, for a rollover budget: the same figure Save carries in.
+        val previousStart = monthStart.minusMonths(1)
+        val previousEnd = monthStart.minusDays(1)
+        val previousSpent = normalizeTransactions(
+            recentTx.filter {
+                it.kind == TransactionKind.EXPENSE && it.occurredAt.toLocalDate().let { d -> !d.isBefore(previousStart) && !d.isAfter(previousEnd) }
+            },
+            base,
+        ).fold(Money.zero(base)) { acc, tx -> if (tx.amount.currency == base) acc + tx.amount else acc }
         val hero = AvailableToSpendCalculator.compute(
             budgets = core.budgets,
             transactionsThisMonth = normalizedMonth,
@@ -158,6 +173,10 @@ class HomeViewModel(
             today = day,
             baseCurrency = base,
             refundsThisMonth = BudgetRefunds.inPeriod(credits, emptySet(), monthStart, monthEnd, base),
+            previousMonth = PreviousPeriod(
+                spent = previousSpent,
+                refunds = BudgetRefunds.inPeriod(credits, emptySet(), previousStart, previousEnd, base),
+            ),
         )
         // The pace reads what may be spent: the pool plus the margin refunds freed.
         val pool = (hero.budgetLimit ?: hero.incomeThisMonth.takeIf { !it.isZero })
@@ -174,12 +193,15 @@ class HomeViewModel(
                 refundsThisMonth = credits.filter { !it.on.isBefore(monthStart) && !it.on.isAfter(monthEnd) },
                 refundsTrailingThreeMonths = credits.filter { !it.on.isBefore(trailingStart) && !it.on.isAfter(trailingEnd) },
                 fullyRefundedExpenseIds = ledger.filter { it.closesExpense }.map { it.expense.id }.toSet(),
+                refundedByExpense = credits.groupBy { it.expense.id }
+                    .mapValues { (_, list) -> Money(list.sumOf { it.amount.minor }, base) },
             ),
             day,
         ).filterNot { it.id in core.dismissedInsights }
         val catById = core.categories.associateBy { it.id }
         val recById = core.recurrings.associateBy { it.id }
         val accById = accountList.associateBy { it.id }
+        val byId = recentTx.associateBy { it.id }
         val top = insights.firstOrNull()?.let { insight ->
             InsightPresentation.present(
                 insight = insight,
@@ -201,7 +223,7 @@ class HomeViewModel(
             hasMoreRenewals = renewals.size > 3,
             topInsight = top,
             pendingInboxCount = core.pending.size,
-            recent = recentTx.take(5).map { tx ->
+            recent = shown.map { tx ->
                 val cat = tx.categoryId?.let { catById[it] }
                 HomeTransaction(
                     transaction = tx,
@@ -220,6 +242,21 @@ class HomeViewModel(
                     ).joinToString(" · "),
                     income = tx.kind == TransactionKind.INCOME,
                     converted = recentConverted[tx.id],
+                    // A linked refund says so, and what it gives back: it is not plain income.
+                    refund = tx.refundOf?.takeIf { tx.kind == TransactionKind.INCOME }?.let { target ->
+                        val expense = byId[target]?.takeIf { it.kind == TransactionKind.EXPENSE }
+                        RefundBadge(
+                            expense?.let {
+                                TransactionTitle.of(
+                                    merchant = it.merchant,
+                                    category = it.categoryId?.let(catById::get),
+                                    account = null,
+                                    note = it.note,
+                                    occurredAt = it.occurredAt,
+                                )
+                            },
+                        )
+                    },
                 )
             },
         )
@@ -276,14 +313,11 @@ class HomeViewModel(
         val accounts: List<Account>,
     )
 
+    /** Each movement in [base] on its own day, its splits with it (the Save tab converts the same way). */
     private suspend fun normalizeTransactions(
         list: List<Transaction>,
         base: CurrencyCode,
-    ): List<Transaction> = list.mapNotNull { tx ->
-        val converted = exchangeRates.toBaseOrNull(tx.amount, base, tx.occurredAt.toLocalDate())
-            ?: return@mapNotNull if (tx.amount.currency == base) tx else null
-        if (converted == tx.amount) tx else tx.copy(amount = converted)
-    }
+    ): List<Transaction> = list.mapNotNull { tx -> exchangeRates.transactionToBaseOrNull(tx, base) }
 
     /**
      * The conversion the Save tab uses, so a plan shows the same figures on both screens. A plan
@@ -318,6 +352,10 @@ class HomeViewModel(
     }
 
     private fun recentTransactions(): Flow<List<Transaction>> = transactions.observe(TransactionFilter())
+
+    private companion object {
+        const val RECENT_ROWS = 5
+    }
 
     private fun nextSevenDays(
         list: List<Recurring>,

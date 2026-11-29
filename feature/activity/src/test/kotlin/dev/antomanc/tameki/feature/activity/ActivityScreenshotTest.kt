@@ -278,6 +278,51 @@ class ActivityScreenshotTest {
     @Test
     fun refundPickerFont200() = captureRefundPicker("quickadd_refund_picker_font200", dark = false, fontScale = 2f)
 
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun activityRefundRowLight() =
+        captureActivity("activity_refund_row_light", dark = false, fontScale = 1f, items = sampleActivityRefundItems())
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun activityRefundRowDark() =
+        captureActivity("activity_refund_row_dark", dark = true, fontScale = 1f, items = sampleActivityRefundItems())
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun activityRefundRowFont200() =
+        captureActivity("activity_refund_row_font200", dark = false, fontScale = 2f, items = sampleActivityRefundItems())
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun quickAddRefundDanglingLight() =
+        captureQuickAdd("quickadd_refund_dangling_light", sampleQuickAddRefundDangling(), false, 1f)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun quickAddRefundDanglingDark() =
+        captureQuickAdd("quickadd_refund_dangling_dark", sampleQuickAddRefundDangling(), true, 1f)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun quickAddRefundDanglingFont200() =
+        captureQuickAdd("quickadd_refund_dangling_font200", sampleQuickAddRefundDangling(), false, 2f)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun quickAddAfterRefundLight() =
+        captureQuickAdd("quickadd_after_refund_light", sampleQuickAddAfterRefund(), false, 1f)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun quickAddAfterRefundDark() =
+        captureQuickAdd("quickadd_after_refund_dark", sampleQuickAddAfterRefund(), true, 1f)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun quickAddAfterRefundFont200() =
+        captureQuickAdd("quickadd_after_refund_font200", sampleQuickAddAfterRefund(), false, 2f)
+
     /** The picker is a dialog window: captured as a screen, with the system font scaled like the duplicate one. */
     @OptIn(ExperimentalRoborazziApi::class)
     private fun captureRefundPicker(name: String, dark: Boolean, fontScale: Float) {

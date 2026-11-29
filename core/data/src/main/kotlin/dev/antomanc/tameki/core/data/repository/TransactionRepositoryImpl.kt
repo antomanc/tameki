@@ -16,10 +16,12 @@ import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.entity.Transaction
 import dev.antomanc.tameki.core.model.entity.TransactionKind
 import dev.antomanc.tameki.core.model.repository.CategoryRepository
+import dev.antomanc.tameki.core.model.repository.CheckedWrite
 import dev.antomanc.tameki.core.model.repository.DayTotal
 import dev.antomanc.tameki.core.model.repository.DeletedTransaction
 import dev.antomanc.tameki.core.model.repository.TransactionFilter
 import dev.antomanc.tameki.core.model.repository.TransactionRepository
+import dev.antomanc.tameki.core.model.repository.refundWriteProblem
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -156,9 +158,39 @@ class TransactionRepositoryImpl(
         DeletedTransaction(transaction, linked)
     }
 
+    override suspend fun refundsOf(expenseIds: Collection<Long>): List<Transaction> {
+        if (expenseIds.isEmpty()) return emptyList()
+        // SQLite caps bound parameters; a picker window can name more expenses than that.
+        return expenseIds.distinct().chunked(MAX_BOUND_IDS).flatMap { chunk ->
+            dao.refundsOf(chunk).map { it.toDomain() }
+        }
+    }
+
+    override suspend fun upsertChecked(transaction: Transaction): CheckedWrite = db.withTransaction {
+        when (val problem = refundWriteProblem(transaction)) {
+            null -> CheckedWrite.Written(upsert(transaction))
+            else -> CheckedWrite.Refused(problem)
+        }
+    }
+
+    override suspend fun importLinked(rows: List<Transaction>, refundTargets: Map<Int, Int>): List<Long> =
+        db.withTransaction {
+            val ids = rows.map { upsert(it.copy(refundOf = null)) }
+            for ((refund, expense) in refundTargets) {
+                val id = ids.getOrNull(refund) ?: continue
+                val expenseId = ids.getOrNull(expense) ?: continue
+                upsert(rows[refund].copy(id = id, refundOf = expenseId))
+            }
+            ids
+        }
+
     override suspend fun restore(deleted: DeletedTransaction): Long = db.withTransaction {
         val id = upsert(deleted.transaction)
         if (deleted.inboxItemIds.isNotEmpty()) db.inboxDao().relink(deleted.inboxItemIds.toList(), id)
         id
+    }
+
+    private companion object {
+        const val MAX_BOUND_IDS = 500
     }
 }

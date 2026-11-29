@@ -31,6 +31,8 @@ import dev.antomanc.tameki.core.model.repository.SettingsRepository
 import dev.antomanc.tameki.core.model.repository.TransactionFilter
 import dev.antomanc.tameki.core.model.repository.TransactionRepository
 import dev.antomanc.tameki.core.model.refund.RefundLedger
+import dev.antomanc.tameki.core.model.refund.RefundRuleException
+import dev.antomanc.tameki.core.model.repository.CheckedWrite
 import dev.antomanc.tameki.core.model.refund.RefundRules
 import dev.antomanc.tameki.core.ui.components.TransactionKind
 import dev.antomanc.tameki.core.ui.format.TransactionTitle
@@ -204,17 +206,18 @@ class QuickAddViewModel(
         viewModelScope.launch {
             val tx = transactions.get(transactionId) ?: return@launch
             val ledger = accounts.observeAll(includeArchived = true).first()
-            val journal = transactions.observe(TransactionFilter()).first()
-            // A link whose expense is gone opens unlinked: saving then drops it for good.
-            val target = tx.refundOf
-                ?.let { id -> journal.firstOrNull { it.id == id } ?: transactions.get(id) }
-                ?.takeIf { tx.kind == ModelKind.INCOME && it.kind == ModelKind.EXPENSE }
-                ?.let { refundTarget(it, journal, refundId = tx.id) }
-            val linked = if (tx.kind == ModelKind.EXPENSE) {
-                RefundLedger.linkedTotal(tx, journal).takeIf { it.minor > 0L }
-            } else {
-                null
-            }
+            // Only the rows the link needs, by id and through the refundOf index.
+            val link = tx.refundOf?.takeIf { tx.kind == ModelKind.INCOME }
+            val target = link
+                ?.let { id -> transactions.get(id) }
+                ?.takeIf { it.kind == ModelKind.EXPENSE }
+                ?.let { refundTarget(it, refundId = tx.id) }
+            // A link whose expense is gone stays as it is (it gives nothing back) until the user
+            // unlinks or relinks it: editing only the note must not clear it.
+            val dangling = link.takeIf { target == null }
+            val own = if (tx.kind == ModelKind.EXPENSE) transactions.refundsOf(listOf(tx.id)) else emptyList()
+            val linked = RefundLedger.linkedTotal(tx, own).takeIf { tx.kind == ModelKind.EXPENSE && it.minor > 0L }
+            val firstRefund = own.minOfOrNull { it.occurredAt.toLocalDate() }.takeIf { linked != null }
             editingOriginal = tx
             _state.value = fresh {
                 copy(
@@ -236,7 +239,9 @@ class QuickAddViewModel(
                     splitCount = tx.splits.size,
                     accounts = _state.value.accounts,
                     refundTarget = target,
+                    danglingRefundOf = dangling,
                     linkedRefunds = linked,
+                    firstRefundOn = firstRefund,
                 )
             }
             refreshCategories()
@@ -358,8 +363,13 @@ class QuickAddViewModel(
     fun selectKind(kind: TransactionKind) {
         _state.update {
             // Only income refunds an expense: switching away drops the link.
-            val target = it.refundTarget.takeIf { kind == TransactionKind.INCOME }
-            it.copy(kind = kind, selectedCategoryId = null, refundTarget = target).withTransferCurrency()
+            val income = kind == TransactionKind.INCOME
+            it.copy(
+                kind = kind,
+                selectedCategoryId = null,
+                refundTarget = it.refundTarget.takeIf { income },
+                danglingRefundOf = it.danglingRefundOf.takeIf { income },
+            ).withTransferCurrency()
         }
         refreshCategories()
     }
@@ -501,7 +511,7 @@ class QuickAddViewModel(
             occurredAt = occurred,
             receiptId = s.receiptId,
             recurringId = existing?.recurringId?.takeIf { !dayMoved },
-            refundOf = s.refundTarget?.expense?.id?.takeIf { modelKind == ModelKind.INCOME },
+            refundOf = (s.refundTarget?.expense?.id ?: s.danglingRefundOf).takeIf { modelKind == ModelKind.INCOME },
             source = existing?.source
                 ?: if (mode is QuickAddMode.FromInbox) TransactionSource.NOTIFICATION else TransactionSource.MANUAL,
         )
@@ -543,10 +553,20 @@ class QuickAddViewModel(
                     // in-app confirm) may have booked this capture while the sheet was open.
                     inboxLedger.accept(mode.inboxId, tx)
                 } else {
-                    InboxAcceptResult.Booked(transactions.upsert(tx))
+                    // The refund rule again, inside the write, against what is stored now: the
+                    // form validated a snapshot, and another refund may have been linked since.
+                    when (val checked = transactions.upsertChecked(tx)) {
+                        is CheckedWrite.Written -> InboxAcceptResult.Booked(checked.id)
+                        is CheckedWrite.Refused -> throw RefundRuleException(checked.problem)
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
+            } catch (_: RefundRuleException) {
+                // Nothing was written: the form reloads what is stored and names the reason.
+                refreshRefundSnapshot()
+                _state.update { it.copy(phase = SheetPhase.Editing) }
+                return@launch
             } catch (_: Exception) {
                 // The write failed: give the form back untouched so nothing typed is lost.
                 _state.update { it.copy(phase = SheetPhase.Editing) }
@@ -626,6 +646,13 @@ class QuickAddViewModel(
                 inboxLedger.dismissAsDuplicate(prompt.inboxItemId, prompt.matchId, fallback)
             } catch (e: CancellationException) {
                 throw e
+            } catch (_: RefundRuleException) {
+                // The booking it fell back to breaks the refund rule now: nothing was written,
+                // and the form shows why instead of asking again.
+                clearQuestion()
+                refreshRefundSnapshot()
+                _state.update { it.copy(phase = SheetPhase.Editing) }
+                return@launch
             } catch (_: Exception) {
                 // Nothing was written: the question comes back so the user can answer again.
                 _state.update { it.copy(phase = SheetPhase.Editing, duplicate = prompt) }
@@ -767,15 +794,22 @@ class QuickAddViewModel(
         _state.update { if (it.notice?.token == token) it.copy(notice = null) else it }
     }
 
-    /** «Refund of…»: lists recent expenses in the refund's currency, the same merchant first. */
+    /**
+     * «Refund of…»: lists recent expenses in the refund's currency, the same merchant first. Reads
+     * only the candidate window ([RefundRules.CANDIDATE_DAYS] up to the refund's day) and the
+     * refunds already linked to those expenses, never the whole journal.
+     */
     fun openRefundPicker() {
         viewModelScope.launch {
             val s = _state.value
-            val journal = transactions.observe(TransactionFilter()).first()
-            val categoryList = categories.observeAll().first()
             val day = s.date ?: LocalDate.now(clock)
+            val window = transactions.observe(
+                TransactionFilter(from = day.minusDays(RefundRules.CANDIDATE_DAYS), to = day),
+            ).first().filter { it.kind == ModelKind.EXPENSE && it.amount.currency == s.currency }
+            val linked = transactions.refundsOf(window.map { it.id })
+            val categoryList = categories.observeAll().first()
             val candidates = RefundRules.candidates(
-                transactions = journal,
+                transactions = window + linked,
                 currency = s.currency,
                 merchant = s.merchant,
                 on = day,
@@ -800,18 +834,18 @@ class QuickAddViewModel(
 
     /**
      * Links the income to [expenseId]. An empty amount takes what is still refundable and an
-     * empty merchant the expense's, so a full refund is two taps.
+     * empty merchant the expense's, so a full refund is two taps. A dangling link is replaced.
      */
     fun selectRefundTarget(expenseId: Long) {
         viewModelScope.launch {
-            val journal = transactions.observe(TransactionFilter()).first()
-            val expense = journal.firstOrNull { it.id == expenseId && it.kind == ModelKind.EXPENSE } ?: return@launch
-            val target = refundTarget(expense, journal, refundId = _state.value.editingId)
+            val expense = transactions.get(expenseId)?.takeIf { it.kind == ModelKind.EXPENSE } ?: return@launch
+            val target = refundTarget(expense, refundId = _state.value.editingId)
             _state.update { s ->
                 val fill = s.money().minor == 0L && expense.amount.currency == s.currency
                 val refundable = RefundRules.refundable(expense, target.othersLinked)
                 s.copy(
                     refundTarget = target,
+                    danglingRefundOf = null,
                     refundCandidates = null,
                     amount = if (fill) AmountDraft.fromMoney(refundable) else s.amount,
                     merchant = s.merchant ?: expense.merchant,
@@ -820,18 +854,43 @@ class QuickAddViewModel(
         }
     }
 
-    /** «Not a refund»: the income stays, unlinked. */
+    /** «Not a refund»: the income stays, unlinked (a dangling link is dropped too). */
     fun clearRefundTarget() {
-        _state.update { it.copy(refundTarget = null, refundCandidates = null) }
+        _state.update { it.copy(refundTarget = null, danglingRefundOf = null, refundCandidates = null) }
     }
 
-    private suspend fun refundTarget(expense: Transaction, journal: List<Transaction>, refundId: Long?): RefundTarget {
+    private suspend fun refundTarget(expense: Transaction, refundId: Long?): RefundTarget {
         val categoryList = categories.observeAll().first()
         return RefundTarget(
             expense = expense,
             title = titleOf(expense, categoryList),
-            othersLinked = RefundLedger.linkedTotal(expense, journal, excludingRefundId = refundId),
+            othersLinked = RefundLedger.linkedTotal(expense, transactions.refundsOf(listOf(expense.id)), excludingRefundId = refundId),
         )
+    }
+
+    /**
+     * A save was refused by the refund rule on what is stored now: reload what the form checks
+     * against (the target and its other refunds, or this expense's refunds), so the sheet names
+     * the reason the write saw. A target deleted meanwhile is marked gone.
+     */
+    private suspend fun refreshRefundSnapshot() {
+        val s = _state.value
+        val target = s.refundTarget
+        val refreshed = target?.let { current ->
+            val stored = transactions.get(current.expense.id)?.takeIf { it.kind == ModelKind.EXPENSE }
+            if (stored == null) current.copy(gone = true) else refundTarget(stored, refundId = s.editingId)
+        }
+        val editingId = s.editingId
+        val own = if (editingId != null) transactions.refundsOf(listOf(editingId)) else emptyList()
+        val currency = editingOriginal?.amount?.currency ?: s.currency
+        val linked = Money(own.filter { it.amount.currency == currency }.sumOf { it.amount.minor }, currency)
+        _state.update {
+            it.copy(
+                refundTarget = refreshed,
+                linkedRefunds = linked.takeIf { m -> m.minor > 0L },
+                firstRefundOn = own.minOfOrNull { r -> r.occurredAt.toLocalDate() },
+            )
+        }
     }
 
     private fun titleOf(tx: Transaction, categoryList: List<dev.antomanc.tameki.core.model.entity.Category>): String =

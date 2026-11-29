@@ -86,7 +86,6 @@
     <string name="activity_refund_chip_linked">Rimborso · %1$s</string>
     <string name="activity_refund_picker_empty">Nessuna spesa recente in %1$s da collegare</string>
     <string name="activity_refund_unlink">Non è un rimborso</string>
-    <string name="activity_refund_selected">Collegato</string>
     <string name="activity_refund_left">restano %1$s</string>
     <string name="activity_refund_net_cost">%1$s · rimborsati %2$s · costo netto %3$s</string>
     <string name="activity_refund_problem_exceeds">Supera la spesa: restano %1$s da rimborsare</string>
@@ -95,4 +94,6 @@
     <string name="activity_refund_problem_missing">La spesa collegata non esiste più</string>
     <string name="activity_refund_problem_below">%1$s già rimborsati su questa spesa: l’importo non può scendere sotto</string>
     <string name="activity_refund_problem_has">%1$s già rimborsati su questa spesa: resta una spesa nella sua valuta</string>
+    <string name="activity_refund_chip_dangling">Rimborso di una spesa eliminata</string>
+    <string name="activity_refund_problem_after">Un rimborso di questa spesa è del %1$s: la spesa non può venire dopo</string>
 </resources>

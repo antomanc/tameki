@@ -28,6 +28,10 @@ import androidx.glance.text.TextStyle
 import dev.antomanc.tameki.core.model.CurrencyCode
 import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.budget.BudgetRefunds
+import dev.antomanc.tameki.core.model.budget.PreviousPeriod
+import dev.antomanc.tameki.core.model.entity.TransactionKind
+import dev.antomanc.tameki.core.model.money.transactionToBaseOrNull
+import dev.antomanc.tameki.core.model.repository.withRefundContext
 import dev.antomanc.tameki.core.model.money.creditsToBase
 import dev.antomanc.tameki.core.model.refund.RefundLedger
 import dev.antomanc.tameki.core.model.budget.HeroMode
@@ -81,26 +85,33 @@ class MonthSummaryWidget : GlanceAppWidget(), KoinComponent {
         val month = YearMonth.from(today)
         val settings = get<SettingsRepository>()
         val base = settings.observeBaseCurrency().first()
-        // The whole journal: a refund this month may give back an earlier month's expense.
-        val journal = get<TransactionRepository>().observe(TransactionFilter()).first()
-        val txs = journal.filter { YearMonth.from(it.occurredAt) == month }
+        // This month and the previous one (a rollover budget reads it), plus what their refunds
+        // need: the expenses they give back and those expenses' other refunds, by id and index.
+        val repository = get<TransactionRepository>()
+        val previous = month.minusMonths(1)
+        val rows = repository.observe(TransactionFilter(from = previous.atDay(1), to = month.atEndOfMonth())).first()
+        val txs = rows.filter { YearMonth.from(it.occurredAt) == month }
         val budgets = get<BudgetRepository>().observeAll().first()
         val recurrings = get<RecurringRepository>().observeAll().first()
         val rates = get<ExchangeRates>()
         // The widget must read the same figure as Today, including foreign-currency rows.
-        val normalizedTx = txs.mapNotNull { tx ->
-            val converted = rates.toBaseOrNull(tx.amount, base, tx.occurredAt.toLocalDate())
-                ?: return@mapNotNull tx.takeIf { it.amount.currency == base }
-            if (converted == tx.amount) tx else tx.copy(amount = converted)
-        }
+        val normalizedTx = txs.mapNotNull { tx -> rates.transactionToBaseOrNull(tx, base) }
         val normalizedRecurrings = recurrings.mapNotNull { recurring ->
             val converted = rates.toBaseOrNull(recurring.amount, base, today)
                 ?: return@mapNotNull recurring.takeIf { it.amount.currency == base }
             if (converted == recurring.amount) recurring else recurring.copy(amount = converted)
         }
-        val credits = rates.creditsToBase(RefundLedger.credits(journal), base)
+        val credits = rates.creditsToBase(RefundLedger.credits(repository.withRefundContext(rows), asOf = today), base)
         val refunds = BudgetRefunds.inPeriod(credits, emptySet(), month.atDay(1), month.atEndOfMonth(), base)
-        return MonthSummaryModel.compute(budgets, normalizedTx, normalizedRecurrings, today, base, refunds)
+        val previousSpent = rows
+            .filter { it.kind == TransactionKind.EXPENSE && YearMonth.from(it.occurredAt) == previous }
+            .mapNotNull { rates.transactionToBaseOrNull(it, base) }
+            .fold(Money.zero(base)) { acc, tx -> if (tx.amount.currency == base) acc + tx.amount else acc }
+        val previousPeriod = PreviousPeriod(
+            spent = previousSpent,
+            refunds = BudgetRefunds.inPeriod(credits, emptySet(), previous.atDay(1), previous.atEndOfMonth(), base),
+        )
+        return MonthSummaryModel.compute(budgets, normalizedTx, normalizedRecurrings, today, base, refunds, previousPeriod)
     }
 }
 

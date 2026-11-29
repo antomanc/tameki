@@ -37,6 +37,9 @@ data class AvailableToSpend(
     val refundsThisMonth: Money = Money.zero(amount.currency),
 )
 
+/** The previous period of a global budget, in the base currency: what was spent, and refunded. */
+data class PreviousPeriod(val spent: Money, val refunds: Money)
+
 /**
  * Pure calculator for the Today hero figure.
  *
@@ -60,6 +63,11 @@ data class AvailableToSpend(
  * therefore shows as roughly €428 in a 30-day month and keeps the hero comparable with monthly
  * limits, spending and expected pace.
  *
+ * A monthly global budget with [Budget.rollover] adds what the previous month left unspent
+ * ([BudgetRollover.unspent], from [previousMonth]), the same figure Save shows as its limit. A
+ * weekly one does not: the hero speaks in months, and Save shows the weekly rollover.
+ * Without [previousMonth] nothing rolls over.
+ *
  * When neither a global budget nor income exists, [HeroMode.SPENT_ONLY] returns spent alone.
  * All amounts must already be in [baseCurrency].
  */
@@ -71,6 +79,7 @@ object AvailableToSpendCalculator {
         today: LocalDate,
         baseCurrency: CurrencyCode,
         refundsThisMonth: Money = Money.zero(baseCurrency),
+        previousMonth: PreviousPeriod? = null,
     ): AvailableToSpend {
         require(refundsThisMonth.currency == baseCurrency) { "refunds must be in the base currency" }
         val monthEnd = today.withDayOfMonth(today.lengthOfMonth())
@@ -88,7 +97,7 @@ object AvailableToSpendCalculator {
         } else {
             globalBudgets.fold(Money.zero(baseCurrency)) { acc, budget ->
                 acc + when (budget.period) {
-                    BudgetPeriod.MONTH -> budget.limit
+                    BudgetPeriod.MONTH -> budget.limit + rollover(budget, previousMonth, baseCurrency)
                     BudgetPeriod.WEEK -> weeklyToMonthEquivalent(budget.limit, today)
                 }
             }
@@ -121,6 +130,13 @@ object AvailableToSpendCalculator {
             incomeThisMonth = income,
             refundsThisMonth = refundsThisMonth,
         )
+    }
+
+    /** What a monthly rollover budget carries in, exactly as Save computes it ([BudgetRollover]). */
+    private fun rollover(budget: Budget, previous: PreviousPeriod?, baseCurrency: CurrencyCode): Money {
+        if (!budget.rollover || previous == null) return Money.zero(baseCurrency)
+        if (previous.spent.currency != baseCurrency || previous.refunds.currency != baseCurrency) return Money.zero(baseCurrency)
+        return BudgetRollover.unspent(budget, previous.spent, previous.refunds)
     }
 
     /**

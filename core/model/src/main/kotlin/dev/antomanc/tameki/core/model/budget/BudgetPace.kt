@@ -16,7 +16,8 @@ enum class PaceStatus {
 /**
  * [limit] is the budget's own limit (plus any rollover); [refunds] is what linked refunds gave back
  * in the period. Spending is measured against [available], so a refund frees margin while the
- * limit the user set stays what it is.
+ * limit the user set stays what it is. [projected] is the period's spending net of those refunds,
+ * projected to the period's end, and is compared with [limit].
  */
 data class Pace(
     val spent: Money,
@@ -29,7 +30,11 @@ data class Pace(
 }
 
 /**
- * Linear spend projection for the current budget period.
+ * Linear spend projection for the current budget period, on net spending: what was spent minus
+ * the refunds that arrived ([refunds]), never below zero. A refund is a one-off, not a daily
+ * rate: projecting gross spending would turn an €80 purchase refunded the same day into
+ * €2,400 by the 30th. OVER compares gross spending with [Pace.available] (the same as net
+ * spending with the limit); AT_RISK compares the net projection with the limit.
  * Rollover is applied by adding [previousPeriodUnspent] when [Budget.rollover] is true —
  * callers compute the previous remainder so this stays a pure calendar calculation. [refunds] are
  * the linked refunds that arrived in this period ([BudgetRefunds.inPeriod]); they raise what may be
@@ -67,10 +72,11 @@ object BudgetPace {
         }
         val totalDays = ChronoUnit.DAYS.between(periodStart, periodEnd).toInt() + 1
         val elapsedDays = ChronoUnit.DAYS.between(periodStart, clampedToday).toInt() + 1
+        val netMinor = (spentSoFar.minor - refunds.minor).coerceAtLeast(0L)
         val projectedMinor = if (elapsedDays <= 0) {
-            spentSoFar.minor
+            netMinor
         } else {
-            BigDecimal.valueOf(spentSoFar.minor)
+            BigDecimal.valueOf(netMinor)
                 .multiply(BigDecimal.valueOf(totalDays.toLong()))
                 .divide(BigDecimal.valueOf(elapsedDays.toLong()), 0, RoundingMode.HALF_EVEN)
                 .longValueExact()
@@ -79,7 +85,7 @@ object BudgetPace {
         val available = effectiveLimit.minor + refunds.minor
         val status = when {
             spentSoFar.minor > available -> PaceStatus.OVER
-            projected.minor > available -> PaceStatus.AT_RISK
+            projected.minor > effectiveLimit.minor -> PaceStatus.AT_RISK
             else -> PaceStatus.ON_TRACK
         }
         return Pace(

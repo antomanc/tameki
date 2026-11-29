@@ -133,10 +133,17 @@ fun PasteResultScreen(
     LaunchedEffect(state.parsed) {
         if (state.parsed) textExpanded = false
     }
+    val importFailed = stringResource(R.string.ai_import_failed)
     LaunchedEffect(state.snackbar) {
-        if (state.snackbar == "imported") {
-            snackbar.showSnackbar(imported)
-            onClearSnackbar()
+        when (state.snackbar) {
+            "imported" -> {
+                snackbar.showSnackbar(imported)
+                onClearSnackbar()
+            }
+            "import_failed" -> {
+                snackbar.showSnackbar(importFailed)
+                onClearSnackbar()
+            }
         }
     }
 

@@ -48,3 +48,32 @@ suspend fun ExchangeRates.creditsToBase(
 ): List<dev.antomanc.tameki.core.model.refund.RefundCredit> = credits.mapNotNull { credit ->
     toBaseOrNull(credit.amount, base, credit.on)?.let { credit.withAmount(it) }
 }
+
+/**
+ * [tx] in [base], converted on its own day, its splits with it ([withConvertedAmount]): a total
+ * counted per category must see the same converted money as the total. Null when [tx] is foreign
+ * and no rate is known (the caller lists it as unconverted, never as zero).
+ */
+suspend fun ExchangeRates.transactionToBaseOrNull(
+    tx: dev.antomanc.tameki.core.model.entity.Transaction,
+    base: CurrencyCode,
+): dev.antomanc.tameki.core.model.entity.Transaction? {
+    if (tx.amount.currency == base && tx.splits.all { it.amount.currency == base }) return tx
+    val converted = toBaseOrNull(tx.amount, base, tx.occurredAt.toLocalDate()) ?: return null
+    return tx.withConvertedAmount(converted)
+}
+
+/**
+ * [this] with [converted] as its amount and its splits rescaled to it in the same proportions
+ * ([dev.antomanc.tameki.core.model.entity.SplitAllocator]), so they still add up to the amount.
+ */
+fun dev.antomanc.tameki.core.model.entity.Transaction.withConvertedAmount(
+    converted: Money,
+): dev.antomanc.tameki.core.model.entity.Transaction {
+    if (converted == amount && splits.all { it.amount.currency == converted.currency }) return this
+    val scaled = dev.antomanc.tameki.core.model.entity.SplitAllocator.scaleTo(splits, converted)
+    // A breakdown that cannot be rescaled (a zero total) is dropped rather than left in another
+    // currency, where every per-category sum would skip it.
+    val usable = scaled.takeIf { list -> list.all { it.amount.currency == converted.currency } } ?: emptyList()
+    return copy(amount = converted, splits = usable)
+}

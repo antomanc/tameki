@@ -28,6 +28,8 @@ import java.time.ZoneOffset
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
+import dev.antomanc.tameki.core.model.repository.TransactionFilter
+import kotlinx.coroutines.flow.first
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -230,6 +232,93 @@ class QuickAddViewModelTest {
         vm.save()
         advanceUntilIdle()
         assertThat(transactions.get(50)?.refundOf).isNull()
+    }
+
+    @Test
+    fun aRefundWhoseExpenseWasDeletedKeepsItsLinkThroughANoteEdit() = runTest {
+        val refund = Transaction(
+            id = 50,
+            kind = TransactionKind.INCOME,
+            amount = Money(3_000, eur),
+            accountId = 1,
+            occurredAt = today.minusDays(5).atTime(9, 0),
+            refundOf = 41,
+        )
+        val transactions = FakeTransactionRepository(mutableMapOf(50L to refund))
+        val vm = viewModel(transactions = transactions)
+        advanceUntilIdle()
+        vm.openEdit(50)
+        advanceUntilIdle()
+        assertThat(vm.uiState.value.refundTarget).isNull()
+        assertThat(vm.uiState.value.danglingRefundOf).isEqualTo(41L)
+        assertThat(vm.uiState.value.canSave).isTrue()
+
+        vm.setNote("Reso")
+        vm.save()
+        advanceUntilIdle()
+        assertThat(transactions.get(50)?.refundOf).isEqualTo(41L)
+
+        // Only an explicit «Not a refund» drops it.
+        vm.openEdit(50)
+        advanceUntilIdle()
+        vm.clearRefundTarget()
+        vm.save()
+        advanceUntilIdle()
+        assertThat(transactions.get(50)?.refundOf).isNull()
+    }
+
+    @Test
+    fun saveRechecksTheLinksStoredSinceTheSheetOpened() = runTest {
+        val transactions = FakeTransactionRepository(mutableMapOf(41L to coat))
+        val vm = viewModel(transactions = transactions)
+        advanceUntilIdle()
+        vm.openNew()
+        advanceUntilIdle()
+        vm.selectKind(dev.antomanc.tameki.core.ui.components.TransactionKind.INCOME)
+        "50".forEach(vm::digit)
+        vm.selectRefundTarget(41)
+        advanceUntilIdle()
+        assertThat(vm.uiState.value.canSave).isTrue()
+
+        // Meanwhile another refund of €60 is linked to the same coat.
+        transactions.upsert(
+            Transaction(
+                id = 60,
+                kind = TransactionKind.INCOME,
+                amount = Money(6_000, eur),
+                accountId = 1,
+                occurredAt = today.minusDays(2).atTime(9, 0),
+                refundOf = 41,
+            ),
+        )
+        vm.save()
+        advanceUntilIdle()
+
+        assertThat(transactions.observe(TransactionFilter()).first().map { it.id }).containsExactly(41L, 60L)
+        assertThat(vm.uiState.value.phase).isEqualTo(SheetPhase.Editing)
+        assertThat(vm.uiState.value.refundProblem).isEqualTo(RefundProblem.ExceedsExpense(Money(2_000, eur)))
+    }
+
+    @Test
+    fun aRefundedExpenseCannotMoveAfterItsFirstRefund() = runTest {
+        val refund = Transaction(
+            id = 50,
+            kind = TransactionKind.INCOME,
+            amount = Money(3_000, eur),
+            accountId = 1,
+            occurredAt = today.minusDays(5).atTime(9, 0),
+            refundOf = 41,
+        )
+        val vm = viewModel(transactions = FakeTransactionRepository(mutableMapOf(41L to coat, 50L to refund)))
+        advanceUntilIdle()
+        vm.openEdit(41)
+        advanceUntilIdle()
+
+        vm.setDate(today.minusDays(4))
+        assertThat(vm.uiState.value.refundProblem).isEqualTo(RefundProblem.AfterRefunds(today.minusDays(5)))
+        assertThat(vm.uiState.value.canSave).isFalse()
+        vm.setDate(today.minusDays(5))
+        assertThat(vm.uiState.value.refundProblem).isNull()
     }
 
     @Test

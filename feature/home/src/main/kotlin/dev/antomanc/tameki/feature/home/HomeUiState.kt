@@ -7,6 +7,7 @@ import dev.antomanc.tameki.core.model.budget.AvailableToSpend
 import dev.antomanc.tameki.core.model.entity.Account
 import dev.antomanc.tameki.core.model.entity.Recurring
 import dev.antomanc.tameki.core.model.entity.Transaction
+import dev.antomanc.tameki.core.ui.components.RefundBadge
 import dev.antomanc.tameki.core.model.insight.Insight
 import dev.antomanc.tameki.core.ui.components.RecurringFlag
 
@@ -39,6 +40,8 @@ data class HomeTransaction(
     val income: Boolean,
     /** The same amount in the base currency when foreign; null when no rate is known. */
     val converted: Money? = null,
+    /** A linked refund: shown as «Refund · Zalando», not as plain income. */
+    val refund: RefundBadge? = null,
 )
 
 data class HomeUiState(

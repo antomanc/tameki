@@ -6,6 +6,7 @@ import dev.antomanc.tameki.core.model.CurrencyCode
 import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.budget.BudgetPace
 import dev.antomanc.tameki.core.model.budget.BudgetRefunds
+import dev.antomanc.tameki.core.model.budget.BudgetRollover
 import dev.antomanc.tameki.core.model.budget.Pace
 import dev.antomanc.tameki.core.model.budget.PaceStatus
 import dev.antomanc.tameki.core.model.coroutines.runCatchingCancellable
@@ -29,6 +30,8 @@ import dev.antomanc.tameki.core.model.money.baseWithRateUpdates
 import dev.antomanc.tameki.core.model.money.creditsToBase
 import dev.antomanc.tameki.core.model.refund.RefundCredit
 import dev.antomanc.tameki.core.model.refund.RefundLedger
+import dev.antomanc.tameki.core.model.money.transactionToBaseOrNull
+import dev.antomanc.tameki.core.model.repository.withRefundContext
 import dev.antomanc.tameki.core.model.money.ExchangeRates
 import dev.antomanc.tameki.core.model.money.recurringToBase
 import dev.antomanc.tameki.core.model.money.sumConvertingDated
@@ -272,11 +275,13 @@ class InsightsViewModel(
         }
 
     /**
-     * The refund credits of the whole journal, unconverted: a refund in the window may give back
-     * an expense from before it, and its cap needs that expense.
+     * The refund credits of the refunds in the window, unconverted, up to today: a refund in the
+     * window may give back an expense from before it, and its cap needs that expense and its other
+     * refunds, read by id and through the `refundOf` index rather than the whole journal. A refund
+     * dated after today gives nothing back yet.
      */
-    private val refundCredits: Flow<List<RefundCredit>> = transactions.observe(TransactionFilter())
-        .map { RefundLedger.credits(it) }
+    private val refundCredits: Flow<List<RefundCredit>> = expensesWindow
+        .mapLatest { window -> RefundLedger.credits(transactions.withRefundContext(window), asOf = today) }
         .distinctUntilChanged()
 
     val uiState: StateFlow<InsightsUiState> = combine(
@@ -411,11 +416,9 @@ class InsightsViewModel(
         val day = today
         val monthStart = day.withDayOfMonth(1)
         val monthEnd = day.withDayOfMonth(day.lengthOfMonth())
-        val normalized = allTransactions.mapNotNull { tx ->
-            val converted = exchangeRates.toBaseOrNull(tx.amount, currency, tx.occurredAt.toLocalDate())
-                ?: return@mapNotNull if (tx.amount.currency == currency) tx else null
-            if (converted == tx.amount) tx else tx.copy(amount = converted)
-        }
+        // The parent and its splits converted together: a budget sums splits per category, and a
+        // foreign split left unconverted would be skipped while its refund is credited.
+        val normalized = allTransactions.mapNotNull { tx -> exchangeRates.transactionToBaseOrNull(tx, currency) }
         // Each movement on its own date, exactly as `normalized` above converted it.
         val unconverted = sumConvertingDated(
             allTransactions.map { it.amount to it.occurredAt.toLocalDate() },
@@ -460,6 +463,8 @@ class InsightsViewModel(
                 refundsThisMonth = creditsIn(monthStart, monthEnd),
                 refundsTrailingThreeMonths = creditsIn(trailingStart, monthStart.minusDays(1)),
                 fullyRefundedExpenseIds = ledger.filter { it.closesExpense }.map { it.expense.id }.toSet(),
+                refundedByExpense = credits.groupBy { it.expense.id }
+                    .mapValues { (_, list) -> Money(list.sumOf { it.amount.minor }, currency) },
             ),
             day,
         ).filterNot { it.id in snoozed }
@@ -570,10 +575,7 @@ class InsightsViewModel(
         val previousEnd = start.minusDays(1)
         val previousSpent = sumExpenses(expenses, budget.categoryIds, previousStart, previousEnd, currency)
         val previousRefunds = BudgetRefunds.inPeriod(credits, budget.categoryIds, previousStart, previousEnd, currency)
-        val previousUnspent = Money(
-            (budget.limit.minor + previousRefunds.minor - previousSpent.minor).coerceAtLeast(0L),
-            currency,
-        )
+        val previousUnspent = BudgetRollover.unspent(budget, previousSpent, previousRefunds)
         val pace = BudgetPace.evaluate(
             budget = budget,
             spentSoFar = spent,

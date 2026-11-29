@@ -84,4 +84,23 @@ class RefundInsightsTest {
         // Seven left: below the eight a habit needs.
         assertThat(insights.filterIsInstance<Insight.SmallFrequentSpend>()).isEmpty()
     }
+
+    @Test
+    fun aPartlyRefundedPurchaseCountsForWhatItStillCosts() {
+        val coffees = (1..8).map { expense(it.toLong(), 250, it, 11, merchant = "CoffeeBar") }
+        val journal = coffees + refund(50, 100, of = 1)
+        val credits = RefundLedger.credits(journal)
+        val insights = SavingsInsights.compute(
+            InsightInput(
+                transactionsThisMonth = coffees,
+                fullyRefundedExpenseIds = credits.filter { it.closesExpense }.map { it.expense.id }.toSet(),
+                refundedByExpense = credits.groupBy { it.expense.id }
+                    .mapValues { (_, list) -> Money(list.sumOf { it.amount.minor }, eur) },
+            ),
+            today,
+        )
+        // 8 × €2.50 − €1.00 back: €19.00 a month, not €20.00.
+        val habit = insights.filterIsInstance<Insight.SmallFrequentSpend>().single()
+        assertThat(habit.monthly).isEqualTo(Money(1_900, eur))
+    }
 }

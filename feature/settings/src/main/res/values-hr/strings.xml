@@ -194,5 +194,10 @@
     <string name="settings_csv_problem_transfer_unknown_destination">Nepoznat odredišni račun: %1$s</string>
     <string name="settings_csv_problem_transfer_same_account">Prijenos na isti račun</string>
     <string name="settings_csv_problem_transfer_currency">Prijenos između različitih valuta: %1$s</string>
-    <string name="settings_csv_problem_refund_link">Povrat za redak %1$s nije povezan: uvezeno kao prihod</string>
+    <string name="settings_csv_problem_refund_link">Povrat za trošak s ID-om %1$s nije povezan: uvezeno kao prihod</string>
+    <plurals name="settings_csv_imported_unlinked">
+        <item quantity="one">CSV je uvezen. %1$d povrat nije povezan sa svojim troškom: ostaje prihod</item>
+        <item quantity="few">CSV je uvezen. %1$d povrata nisu povezana sa svojim troškom: ostaju prihodi</item>
+        <item quantity="other">CSV je uvezen. %1$d povrata nije povezano sa svojim troškom: ostaju prihodi</item>
+    </plurals>
 </resources>

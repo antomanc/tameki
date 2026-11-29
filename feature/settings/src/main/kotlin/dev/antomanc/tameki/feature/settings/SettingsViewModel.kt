@@ -426,9 +426,11 @@ class SettingsViewModel(
             return@launch
         }
         csvSource = null
+        val unlinked = result.getOrNull()?.unlinkedRefunds ?: 0
         _state.update {
             it.copy(
-                snackbar = SettingsSnackbarMessage.CSV_IMPORTED,
+                snackbar = if (unlinked > 0) SettingsSnackbarMessage.CSV_IMPORTED_UNLINKED else SettingsSnackbarMessage.CSV_IMPORTED,
+                csvUnlinkedRefunds = unlinked,
                 csvPreview = null,
                 section = SettingsSection.DATA,
             )

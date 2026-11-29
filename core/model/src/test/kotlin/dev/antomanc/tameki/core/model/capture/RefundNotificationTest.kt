@@ -38,4 +38,34 @@ class RefundNotificationTest {
         assertThat(draft?.kind).isEqualTo(TransactionKind.INCOME)
         assertThat(draft?.categoryHint).isNull()
     }
+
+    @Test
+    fun aCardNumberInTheTitleIsNeverTheRefundedAmount() {
+        val draft = PaymentNotificationParser.parse("com.bank", "Carta ****1234", "Rimborsato 12,50 EUR", posted, ZoneOffset.UTC)
+        assertThat(draft?.kind).isEqualTo(TransactionKind.INCOME)
+        assertThat(draft?.amount).isEqualTo(Money(1250, CurrencyCode("EUR")))
+        assertThat(draft?.categoryHint).isEqualTo("refund")
+    }
+
+    @Test
+    fun theRefundPhraseGivesTheAmountInEitherLanguage() {
+        val cases = mapOf(
+            "Stornati 9,99 € sulla carta *5678" to Money(999, CurrencyCode("EUR")),
+            "Refunded \$5.00 from Amazon (card 4321)" to Money(500, CurrencyCode("USD")),
+            "Reversal of 3,20 EUR, carta ****9876" to Money(320, CurrencyCode("EUR")),
+        )
+        for ((text, expected) in cases) {
+            val draft = PaymentNotificationParser.parse("com.bank", "Carta ****1234", text, posted, ZoneOffset.UTC)
+            assertThat(draft?.amount).isEqualTo(expected)
+        }
+    }
+
+    @Test
+    fun theFallbackNeedsACurrencyBesideTheNumber() {
+        // Income with no rule: a bare number (a card, a reference) is not money.
+        assertThat(PaymentNotificationParser.parse("com.bank", "Carta ****1234", "Accredito rif. 445566", posted, ZoneOffset.UTC))
+            .isNull()
+        val draft = PaymentNotificationParser.parse("com.bank", "Carta ****1234", "Credit of 40,00 EUR, card ****1234", posted, ZoneOffset.UTC)
+        assertThat(draft?.amount).isEqualTo(Money(4_000, CurrencyCode("EUR")))
+    }
 }

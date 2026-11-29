@@ -60,6 +60,8 @@ data class RefundTarget(
     val expense: Transaction,
     val title: String,
     val othersLinked: Money,
+    /** The expense was deleted after it was picked: the link cannot be saved as a new one. */
+    val gone: Boolean = false,
 )
 
 /** One expense the «Refund of…» picker offers. */
@@ -129,6 +131,13 @@ data class QuickAddUiState(
      * sheet shows the net cost and keeps the amount at or above it. Zero otherwise.
      */
     val linkedRefunds: Money? = null,
+    /** Editing a refunded expense: the day of its first refund; the expense cannot move after it. */
+    val firstRefundOn: LocalDate? = null,
+    /**
+     * INCOME only: a stored link whose expense was deleted. It is kept as it is (it gives nothing
+     * back) until the user unlinks it or picks another expense, so editing the note keeps it.
+     */
+    val danglingRefundOf: Long? = null,
 ) {
     fun money(): Money = amount.toMoney(currency)
 
@@ -167,6 +176,7 @@ data class QuickAddUiState(
         get() {
             val target = refundTarget
             if (kind == TransactionKind.INCOME && target != null) {
+                if (target.gone) return RefundProblem.NotAnExpense
                 return RefundRules.checkRefund(money(), date, target.expense, target.othersLinked)
             }
             val refunded = linkedRefunds ?: return null
@@ -175,7 +185,7 @@ data class QuickAddUiState(
                 TransactionKind.INCOME -> ModelKind.INCOME
                 TransactionKind.TRANSFER -> ModelKind.TRANSFER
             }
-            return RefundRules.checkExpenseEdit(model, money(), refunded)
+            return RefundRules.checkExpenseEdit(model, money(), refunded, date, firstRefundOn)
         }
 
     /** «€80 · refunded €30 · net cost €50» while editing a refunded expense. */

@@ -81,6 +81,18 @@ object PaymentNotificationParser {
             trailingCurrencyGroup = 3,
             merchantGroup = 4,
         ),
+        // The amount right after the refund phrase: "Rimborsato 12,50 EUR", "Stornati 9,99 €",
+        // "Refunded $5.00 from X", "Reversal of €3.20". Ahead of the generic scrape, so a card
+        // number in the title ("Carta ****1234") is never read as the money.
+        Rule(
+            pattern = Regex(
+                """(?i)(?:rimborsat[oai]|stornat[oai]|refunded|refund\s+of|reversal\s+of|reversed)(?:\s+(?:di|per|of))?\s*(€|\$|£)?\s*(\d[\d.,]*)\s*([A-Z]{3}|€|\$|£)?(?:.*?\b(?:da|from)\s+(.+))?""",
+            ),
+            amountGroup = 2,
+            currencyGroup = 1,
+            trailingCurrencyGroup = 3,
+            merchantGroup = 4,
+        ),
         // Bonifico ricevuto / Accredito / Hai ricevuto 100,00 EUR da X
         Rule(
             pattern = Regex(
@@ -178,27 +190,37 @@ object PaymentNotificationParser {
             }
         }
 
-        // Income without a matching expense rule: try a generic amount scrape.
+        // Income without a matching rule: scrape an amount, but only one written next to a
+        // currency ("12,50 EUR", "€ 12,50"). A bare number is more likely a card, an IBAN tail
+        // or a date than the money.
         if (kind == TransactionKind.INCOME) {
-            val amountMatch = Regex("""(€|\$|£)?\s*([\d.,]+)\s*(€|EUR|\$|USD|£|GBP|[A-Z]{3})?""").find(blob)
-            if (amountMatch != null) {
-                val rawCur = amountMatch.groupValues.getOrNull(1)?.takeIf { it.isNotBlank() }
-                    ?: amountMatch.groupValues.getOrNull(3)?.takeIf { it.isNotBlank() }
-                val currency = resolveCurrency(rawCur, "EUR") ?: CurrencyCode("EUR")
-                val amount = MoneyParser.parse(amountMatch.groupValues[2], currency)
-                if (amount != null) {
-                    return TransactionDraft(
-                        kind = TransactionKind.INCOME,
-                        amount = if (amount.minor < 0) amount.negate() else amount,
-                        categoryHint = categoryHint,
-                        occurredAt = LocalDateTime.ofInstant(postedAt, zone),
-                        note = "from:$packageName",
-                    )
-                }
+            for (match in currencyAmount.findAll(blob)) {
+                val rawCur = match.groupValues[1].ifBlank { match.groupValues[4] }
+                val rawAmount = match.groupValues[2].ifBlank { match.groupValues[3] }
+                val currency = resolveCurrency(rawCur, "EUR") ?: continue
+                val amount = MoneyParser.parse(rawAmount, currency) ?: continue
+                if (amount.minor == 0L) continue
+                return TransactionDraft(
+                    kind = TransactionKind.INCOME,
+                    amount = if (amount.minor < 0) amount.negate() else amount,
+                    categoryHint = categoryHint,
+                    occurredAt = LocalDateTime.ofInstant(postedAt, zone),
+                    note = "from:$packageName",
+                )
             }
         }
         return null
     }
+
+    /**
+     * An amount with its currency beside it, on the same line: a symbol or code before it
+     * (groups 1, 2) or after it (groups 3, 4). Codes are a known list, standing alone ("EUR", not
+     * "EURO"), so an "ATM 50" or "PIN 1234" is not money.
+     */
+    private const val CODES = "EUR|USD|GBP|CHF|JPY|RSD|BAM|HUF|PLN|CZK|SEK|NOK|DKK|RON|BGN|TRY|CAD|AUD"
+    private val currencyAmount = Regex(
+        """(?:(€|\$|£|\b(?:$CODES)\b)[ \t]*(\d[\d.,]*\d|\d))|(?:(\d[\d.,]*\d|\d)[ \t]*(€|\$|£|(?:$CODES)\b))""",
+    )
 
     /** Resolved by [dev.antomanc.tameki.core.model.entity.CategoryMatcher] to the seeded Refund category. */
     const val REFUND_CATEGORY_HINT: String = "refund"

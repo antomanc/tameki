@@ -79,4 +79,6 @@
         <item quantity="few">Djelomičan zbroj: %1$s nisu uračunata, još nema tečaja</item>
         <item quantity="other">Djelomičan zbroj: %1$s nisu uračunata, još nema tečaja</item>
     </plurals>
+    <string name="ui_refund_of">Povrat · %1$s</string>
+    <string name="ui_refund">Povrat</string>
 </resources>

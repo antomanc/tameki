@@ -106,9 +106,16 @@ class AutoLogProcessor(
         db.withTransaction {
             val logged = db.transactionDao().findRecurringCharge(recurringId, chargeTime(on))
                 ?: return@withTransaction false
-            // A split charge keeps its amount: rewriting the total would break its parts.
+            // A split charge keeps its amount: rewriting the total would break its parts. So does
+            // a charge already refunded past the new amount: an expense never costs less than
+            // what its refunds gave back (RefundRules), and those refunds really arrived. The
+            // plan still closes on this charge; the stored amount stays the one the refunds fit.
+            val refunded = db.transactionDao().refundsOf(listOf(logged.id))
+                .filter { it.transaction.currency == logged.currency }
+                .sumOf { it.transaction.amountMinor }
             val corrected = logged.amountMinor != amount.minor &&
                 logged.currency == amount.currency.value &&
+                amount.minor >= refunded &&
                 db.transactionDao().splitsFor(logged.id).isEmpty()
             if (corrected) db.transactionDao().updateAmount(logged.id, amount.minor)
             true

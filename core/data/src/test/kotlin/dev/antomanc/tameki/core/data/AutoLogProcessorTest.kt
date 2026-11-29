@@ -11,6 +11,8 @@ import dev.antomanc.tameki.core.model.entity.CycleUnit
 import dev.antomanc.tameki.core.model.entity.Recurring
 import dev.antomanc.tameki.core.model.entity.RecurringStatus
 import dev.antomanc.tameki.core.model.entity.RecurringType
+import dev.antomanc.tameki.core.model.entity.Transaction
+import dev.antomanc.tameki.core.model.entity.TransactionKind
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -161,6 +163,32 @@ class AutoLogProcessorTest : DbTestRule() {
         assertThat(processor.recordFinalCharge(id, day, Money(85_000L, eur))).isTrue()
         assertThat(transactions.observe().first().single().amount).isEqualTo(Money(85_000L, eur))
         assertThat(processor.recordFinalCharge(id, day.plusDays(1), Money(85_000L, eur))).isFalse()
+    }
+
+    @Test
+    fun aFinalChargeBelowItsRefundsKeepsTheLoggedAmount() = runTest {
+        val accountId = accounts.upsert(Account(name = "Card", currency = eur, type = AccountType.CARD))
+        val day = LocalDate.of(2026, 12, 15)
+        val id = recurring.upsert(plan(accountId, start = LocalDate.of(2026, 1, 15), next = day, anchorDay = 15))
+        val processor = AutoLogProcessor(db)
+        processor.processDue(day)
+        val charge = transactions.observe().first().single()
+        transactions.upsert(
+            Transaction(
+                kind = TransactionKind.INCOME,
+                amount = Money(80_000L, eur),
+                accountId = accountId,
+                occurredAt = day.atTime(18, 0),
+                refundOf = charge.id,
+            ),
+        )
+
+        // €500 confirmed, but €800 already came back: the €800 charge stays, net cost zero.
+        assertThat(processor.recordFinalCharge(id, day, Money(50_000L, eur))).isTrue()
+        assertThat(checkNotNull(transactions.get(charge.id)).amount).isEqualTo(Money(80_000L, eur))
+        // At or above the refunds the correction still applies.
+        assertThat(processor.recordFinalCharge(id, day, Money(85_000L, eur))).isTrue()
+        assertThat(checkNotNull(transactions.get(charge.id)).amount).isEqualTo(Money(85_000L, eur))
     }
 
     private fun plan(accountId: Long?, start: LocalDate, next: LocalDate, anchorDay: Int?) = Recurring(

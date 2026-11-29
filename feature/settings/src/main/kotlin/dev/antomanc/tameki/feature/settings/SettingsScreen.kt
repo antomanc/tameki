@@ -60,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -202,6 +203,11 @@ fun SettingsScreen(
         SettingsSnackbarMessage.JSON_EXPORTED -> stringResource(R.string.settings_json_exported)
         SettingsSnackbarMessage.EXPORT_FAILED -> stringResource(R.string.settings_export_failed)
         SettingsSnackbarMessage.CSV_IMPORTED -> stringResource(R.string.settings_csv_imported)
+        SettingsSnackbarMessage.CSV_IMPORTED_UNLINKED -> pluralStringResource(
+            R.plurals.settings_csv_imported_unlinked,
+            state.csvUnlinkedRefunds,
+            state.csvUnlinkedRefunds,
+        )
         SettingsSnackbarMessage.CSV_FAILED -> stringResource(R.string.settings_csv_failed)
         SettingsSnackbarMessage.RATE_SAVED -> stringResource(R.string.settings_rate_saved)
         SettingsSnackbarMessage.RATE_INVALID -> stringResource(R.string.settings_rate_invalid)

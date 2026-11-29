@@ -1,5 +1,6 @@
 package dev.antomanc.tameki.core.model.insight
 
+import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.budget.Pace
 import dev.antomanc.tameki.core.model.entity.Budget
 import dev.antomanc.tameki.core.model.entity.Recurring
@@ -28,4 +29,9 @@ data class InsightInput(
     val refundsTrailingThreeMonths: List<RefundCredit> = emptyList(),
     /** Expenses their refunds give back in full: they are not purchases a habit is made of. */
     val fullyRefundedExpenseIds: Set<Long> = emptySet(),
+    /**
+     * What arrived refunds gave back so far on each expense, in the base currency: a habit is
+     * estimated on what the purchases still cost, net of partial refunds.
+     */
+    val refundedByExpense: Map<Long, Money> = emptyMap(),
 )

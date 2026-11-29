@@ -3,6 +3,7 @@ package dev.antomanc.tameki.widget
 import dev.antomanc.tameki.core.model.recurring.RecurringLifecycle
 import dev.antomanc.tameki.core.model.CurrencyCode
 import dev.antomanc.tameki.core.model.Money
+import dev.antomanc.tameki.core.model.budget.PreviousPeriod
 import dev.antomanc.tameki.core.model.budget.AvailableToSpendCalculator
 import dev.antomanc.tameki.core.model.budget.HeroMode
 import dev.antomanc.tameki.core.model.entity.Budget
@@ -35,6 +36,7 @@ object MonthSummaryModel {
         today: LocalDate,
         base: CurrencyCode,
         refundsThisMonth: Money = Money.zero(base),
+        previousMonth: PreviousPeriod? = null,
     ): MonthSummaryWidgetData {
         val hero = AvailableToSpendCalculator.compute(
             budgets = budgets,
@@ -43,6 +45,7 @@ object MonthSummaryModel {
             today = today,
             baseCurrency = base,
             refundsThisMonth = refundsThisMonth,
+            previousMonth = previousMonth,
         )
         // Settled first: an ending plan whose final charge has passed is closed, not "next".
         val next = recurrings

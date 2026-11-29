@@ -106,4 +106,70 @@ class CsvRefundTest : DbTestRule() {
         val expense = stored.single { it.kind == TransactionKind.EXPENSE }
         assertThat(stored.single { it.kind == TransactionKind.INCOME }.refundOf).isEqualTo(expense.id)
     }
+
+    private fun sameDay(kind: TransactionKind, cardId: Long, refundOf: Long? = null) = Transaction(
+        kind = kind,
+        amount = Money(5_000L, eur),
+        accountId = cardId,
+        merchant = "Zalando",
+        occurredAt = LocalDateTime.of(2026, 11, 2, 12, 0),
+        refundOf = refundOf,
+    )
+
+    @Test
+    fun aSameDayFullRefundSurvivesARoundTrip() = runTest {
+        val cardId = accounts.upsert(Account(name = "Card", currency = eur, type = AccountType.CARD))
+        val expenseId = transactions.upsert(sameDay(TransactionKind.EXPENSE, cardId))
+        transactions.upsert(sameDay(TransactionKind.INCOME, cardId, refundOf = expenseId))
+        val file = File(context.cacheDir, "sameday.csv")
+        csv().exportTransactions(file)
+
+        db.transactionDao().deleteAll()
+        val result = csv().importTransactions(file, mapping)
+
+        assertThat(result.imported).isEqualTo(2)
+        assertThat(result.skippedDuplicates).isEqualTo(0)
+        val stored = transactions.observe().first()
+        val expense = stored.single { it.kind == TransactionKind.EXPENSE }
+        assertThat(stored.single { it.kind == TransactionKind.INCOME }.refundOf).isEqualTo(expense.id)
+    }
+
+    @Test
+    fun aRefundComesBackLinkedToTheStoredExpenseItRepeats() = runTest {
+        val cardId = accounts.upsert(Account(name = "Card", currency = eur, type = AccountType.CARD))
+        val expenseId = transactions.upsert(sameDay(TransactionKind.EXPENSE, cardId))
+        val refundId = transactions.upsert(sameDay(TransactionKind.INCOME, cardId, refundOf = expenseId))
+        val file = File(context.cacheDir, "relink.csv")
+        csv().exportTransactions(file)
+        transactions.delete(refundId)
+
+        val result = csv().importTransactions(file, mapping)
+
+        assertThat(result.imported).isEqualTo(1)
+        assertThat(result.skippedDuplicates).isEqualTo(1)
+        assertThat(result.unlinkedRefunds).isEqualTo(0)
+        val refund = transactions.observe().first().single { it.kind == TransactionKind.INCOME }
+        assertThat(refund.refundOf).isEqualTo(expenseId)
+    }
+
+    @Test
+    fun aLinkToAnAmbiguousStoredExpenseIsReportedNotGuessed() = runTest {
+        accounts.upsert(Account(name = "Card", currency = eur, type = AccountType.CARD))
+        val cardId = accounts.observeAll().first().single().id
+        transactions.upsert(sameDay(TransactionKind.EXPENSE, cardId))
+        transactions.upsert(sameDay(TransactionKind.EXPENSE, cardId))
+        val file = File(context.cacheDir, "ambiguous.csv")
+        file.writeText(
+            """
+            date,amount,currency,merchant,account,kind,id,refund_of
+            2026-11-02,50.00,EUR,Zalando,Card,expense,a,
+            2026-11-02,50.00,EUR,Zalando,Card,income,b,a
+            """.trimIndent(),
+        )
+        val result = csv().importTransactions(file, mapping)
+
+        assertThat(result.imported).isEqualTo(1)
+        assertThat(result.unlinkedRefunds).isEqualTo(1)
+        assertThat(transactions.observe().first().single { it.kind == TransactionKind.INCOME }.refundOf).isNull()
+    }
 }

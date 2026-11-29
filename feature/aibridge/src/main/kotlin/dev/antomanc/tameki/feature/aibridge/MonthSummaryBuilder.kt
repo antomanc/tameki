@@ -9,12 +9,26 @@ import dev.antomanc.tameki.core.model.entity.RecurringStatus
 import dev.antomanc.tameki.core.model.entity.Transaction
 import dev.antomanc.tameki.core.model.entity.TransactionKind
 import dev.antomanc.tameki.core.model.entity.countsAsIncome
+import dev.antomanc.tameki.core.model.money.ExchangeRates
+import dev.antomanc.tameki.core.model.money.creditsToBase
+import dev.antomanc.tameki.core.model.money.transactionToBaseOrNull
+import dev.antomanc.tameki.core.model.refund.RefundCredit
 import dev.antomanc.tameki.core.model.refund.RefundLedger
+import dev.antomanc.tameki.core.model.repository.TransactionFilter
+import dev.antomanc.tameki.core.model.repository.TransactionRepository
+import dev.antomanc.tameki.core.model.repository.withRefundContext
+import java.time.LocalDate
+import kotlinx.coroutines.flow.first
 import dev.antomanc.tameki.core.model.insight.Insight
 import dev.antomanc.tameki.core.model.recurring.CostNormalizer
 import java.time.YearMonth
 
-/** Builds a [MonthSummary] for [AiPrompts.monthReview] from already-converted base-currency data. */
+/**
+ * Builds a [MonthSummary] for [AiPrompts.monthReview] from already-converted base-currency data.
+ * [refunds] are the month's refund credits already in [base] ([MonthReviewInput.load] builds them
+ * from the original currencies); without them the builder reads the links in [transactions], which
+ * sees only same-currency pairs.
+ */
 object MonthSummaryBuilder {
     fun build(
         month: YearMonth,
@@ -23,6 +37,7 @@ object MonthSummaryBuilder {
         categories: List<Category>,
         recurrings: List<Recurring>,
         insights: List<Insight> = emptyList(),
+        refunds: List<RefundCredit>? = null,
     ): MonthSummary {
         val inMonth = transactions.filter {
             val d = it.occurredAt.toLocalDate()
@@ -31,7 +46,7 @@ object MonthSummaryBuilder {
         var expenses = Money.zero(base)
         var income = Money.zero(base)
         // A linked refund is not income: it is listed apart, capped at its expense like everywhere.
-        val refunds = RefundLedger.credits(transactions)
+        val refundTotal = (refunds ?: RefundLedger.credits(transactions))
             .filter { YearMonth.from(it.on) == month && it.amount.currency == base }
             .fold(Money.zero(base)) { acc, credit -> acc + credit.amount }
         val byCat = linkedMapOf<Long, Money>()
@@ -66,7 +81,33 @@ object MonthSummaryBuilder {
             byCategory = byCategory,
             subscriptions = subscriptions,
             insights = insights,
-            totalRefunds = refunds,
+            totalRefunds = refundTotal,
+        )
+    }
+}
+
+/**
+ * What the month review reads, the way Today reads it: this month's movements converted to the
+ * base currency on their own day (splits with them), and the refund credits built in each
+ * expense's own currency, then converted on the day the refund arrived. A foreign refund Today
+ * credits is credited here too. Only the month and the rows its refunds need are read, never the
+ * whole journal; a refund dated after [today] counts once it arrives.
+ */
+internal object MonthReviewInput {
+    data class Loaded(val transactions: List<Transaction>, val refunds: List<RefundCredit>)
+
+    suspend fun load(
+        transactions: TransactionRepository,
+        rates: ExchangeRates,
+        base: CurrencyCode,
+        today: LocalDate,
+    ): Loaded {
+        val month = YearMonth.from(today)
+        val rows = transactions.observe(TransactionFilter(from = month.atDay(1), to = month.atEndOfMonth())).first()
+        val ledger = RefundLedger.credits(transactions.withRefundContext(rows), asOf = today)
+        return Loaded(
+            transactions = rows.mapNotNull { rates.transactionToBaseOrNull(it, base) },
+            refunds = rates.creditsToBase(ledger, base),
         )
     }
 }

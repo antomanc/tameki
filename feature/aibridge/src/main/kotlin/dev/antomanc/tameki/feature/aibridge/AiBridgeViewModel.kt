@@ -11,7 +11,8 @@ import dev.antomanc.tameki.core.model.ai.AiExchangeFormat
 import dev.antomanc.tameki.core.model.ai.AiPrompts
 import dev.antomanc.tameki.core.model.ai.Problem
 import dev.antomanc.tameki.core.model.ai.ProblemCode
-import dev.antomanc.tameki.core.model.entity.Transaction
+import dev.antomanc.tameki.core.model.coroutines.runCatchingCancellable
+import dev.antomanc.tameki.core.model.money.ExchangeRates
 import dev.antomanc.tameki.core.model.entity.TransactionSource
 import dev.antomanc.tameki.core.model.repository.AccountRepository
 import dev.antomanc.tameki.core.model.repository.CategoryRepository
@@ -37,6 +38,7 @@ class AiBridgeViewModel(
     private val accounts: AccountRepository,
     private val categories: CategoryRepository,
     private val settings: SettingsRepository,
+    private val exchangeRates: ExchangeRates,
     private val clock: Clock,
     private val appContext: Context,
 ) : ViewModel() {
@@ -189,30 +191,36 @@ class AiBridgeViewModel(
         rebuildRows()
     }
 
+    /**
+     * Writes every row that can be imported, with the refund links that survive among exactly
+     * those rows ([AiDraftMapper.importPlan], the same plan the preview warned with), in one
+     * repository transaction: an interrupted import leaves nothing half linked.
+     */
     fun importAll() {
         viewModelScope.launch {
             _state.update { it.copy(importing = true) }
-            var count = 0
-            // File-local ids of the rows written, so a refund can point at its expense. The
-            // parser already dropped links that break the refund rule.
-            val storedByRef = mutableMapOf<String, Long>()
-            val refunds = mutableListOf<Triple<Long, Transaction, String>>()
-            for (r in resolvedTx) {
-                val tx = AiDraftMapper.toTransaction(r, clock, TransactionSource.AI_IMPORT) ?: continue
-                val id = transactions.upsert(tx)
-                r.draft.ref?.let { storedByRef[it] = id }
-                r.draft.refundOfRef?.let { refunds += Triple(id, tx, it) }
+            val plan = AiDraftMapper.importPlan(resolvedTx, clock)
+            val saved = plan.rows.filterNotNull()
+            val position = plan.rows.indices.filter { plan.rows[it] != null }
+            val byRow = position.withIndex().associate { (at, row) -> row to at }
+            val targets = plan.links.targets.entries.mapNotNull { (refund, expense) ->
+                val from = byRow[refund] ?: return@mapNotNull null
+                val to = byRow[expense] ?: return@mapNotNull null
+                from to to
+            }.toMap()
+            val written = runCatchingCancellable { transactions.importLinked(saved, targets) }
+            if (written.isFailure) {
+                // Nothing was written: the rows stay for another try.
+                _state.update { it.copy(importing = false, snackbar = "import_failed") }
+                return@launch
+            }
+            var count = saved.size
+            for (tx in saved) {
                 val merchant = tx.merchant
                 val categoryId = tx.categoryId
                 if (!merchant.isNullOrBlank() && categoryId != null) {
                     categories.rememberMerchantCategory(merchant, categoryId)
                 }
-                count++
-            }
-            // A refund whose expense was not imported (a row left out) stays plain income.
-            for ((id, tx, ref) in refunds) {
-                val expenseId = storedByRef[ref] ?: continue
-                transactions.upsert(tx.copy(id = id, refundOf = expenseId))
             }
             for (r in resolvedSubs) {
                 val recurring = AiDraftMapper.toRecurring(r, clock) ?: continue
@@ -243,11 +251,17 @@ class AiBridgeViewModel(
     private fun rebuildRows() {
         val cats = _state.value.categories
         val accs = _state.value.accounts
+        // A refund whose expense row will be skipped loses its link: said on the refund's row now,
+        // not discovered after the import.
+        val dropped = AiDraftMapper.importPlan(resolvedTx, clock).droppedLinks
         val rows = buildList {
             resolvedTx.forEachIndexed { i, r ->
                 val category = cats.firstOrNull { it.id == r.categoryId }
                 val account = accs.firstOrNull { it.id == r.accountId }
-                val problems = r.problems + if (i == 0) globalProblems else emptyList()
+                val linkProblem = dropped[i]?.let {
+                    listOf(Problem("transactions[$i].refund_of", "Refund link ignored", ProblemCode.REFUND_LINK_IGNORED, it))
+                }.orEmpty()
+                val problems = r.problems + linkProblem + if (i == 0) globalProblems else emptyList()
                 add(
                     DraftRowUi(
                         id = "tx-$i",
@@ -295,13 +309,13 @@ class AiBridgeViewModel(
         val receipt = AiPrompts.receiptExtraction(locale, categoryNames, accountNames)
         val natural = AiPrompts.naturalLanguageEntry(locale, categoryNames, accountNames)
         val subs = AiPrompts.subscriptionDiscovery(locale, categoryNames)
-        val month = YearMonth.from(LocalDate.now(clock))
-        // The whole journal: a refund this month may give back an expense from an earlier one,
-        // and the builder keeps only this month's rows.
-        val txs = transactions.observe(TransactionFilter()).first()
+        val today = LocalDate.now(clock)
+        val month = YearMonth.from(today)
+        // Converted like Today: a foreign expense and a foreign refund count, in the base currency.
+        val input = MonthReviewInput.load(transactions, exchangeRates, base, today)
         val cats = categories.observeAll().first()
         val recs = recurrings.observeAll().first()
-        val summary = MonthSummaryBuilder.build(month, base, txs, cats, recs)
+        val summary = MonthSummaryBuilder.build(month, base, input.transactions, cats, recs, refunds = input.refunds)
         val review = AiPrompts.monthReview(locale, summary)
         return listOf(
             PromptCardUi(AiPromptKind.RECEIPT, receipt),

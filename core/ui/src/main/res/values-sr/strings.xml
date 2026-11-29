@@ -79,4 +79,6 @@
         <item quantity="few">Делимичан збир: %1$s нису урачуната, још нема курса</item>
         <item quantity="other">Делимичан збир: %1$s нису урачуната, још нема курса</item>
     </plurals>
+    <string name="ui_refund_of">Повраћај · %1$s</string>
+    <string name="ui_refund">Повраћај</string>
 </resources>

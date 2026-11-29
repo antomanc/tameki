@@ -218,23 +218,31 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions ORDER BY occurredAt DESC, id DESC")
     suspend fun getAll(): List<TransactionEntity>
 
+    /** The refunds linked to [expenseIds], through the `refundOf` index. */
+    @Transaction
+    @Query("SELECT * FROM transactions WHERE kind = 'INCOME' AND refundOf IN (:expenseIds)")
+    suspend fun refundsOf(expenseIds: List<Long>): List<TransactionAggregate>
+
+    /** Stored rows a CSV row repeats exactly (same kind included), for linking to them. */
     @Query(
         """
-        SELECT COUNT(*) FROM transactions
+        SELECT id FROM transactions
         WHERE occurredAt = :occurredAt
+          AND kind = :kind
           AND amountMinor = :amountMinor
           AND currency = :currency
           AND IFNULL(merchant, '') = IFNULL(:merchant, '')
           AND accountId = :accountId
         """,
     )
-    suspend fun countExactDuplicate(
+    suspend fun exactDuplicateIds(
         occurredAt: LocalDateTime,
+        kind: String,
         amountMinor: Long,
         currency: String,
         merchant: String?,
         accountId: Long,
-    ): Int
+    ): List<Long>
 
     @Query("DELETE FROM transaction_splits")
     suspend fun deleteAllSplits()

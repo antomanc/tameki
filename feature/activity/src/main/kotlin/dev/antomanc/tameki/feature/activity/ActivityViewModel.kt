@@ -38,6 +38,7 @@ import dev.antomanc.tameki.core.model.repository.TransactionFilter
 import dev.antomanc.tameki.core.model.repository.TransactionRepository
 import dev.antomanc.tameki.core.ui.format.RelativeDates
 import dev.antomanc.tameki.core.ui.format.TimeOfDay
+import dev.antomanc.tameki.core.ui.components.RefundBadge
 import dev.antomanc.tameki.core.ui.format.TransactionTitle
 import java.time.Clock
 import java.time.Duration
@@ -261,6 +262,22 @@ class ActivityViewModel(
         }
         .cachedIn(viewModelScope)
 
+    /**
+     * The expenses the refunds in [rows] give back, by id: in the list already, or read one by
+     * one (a handful). A gone expense is simply absent; its refund still says «Refund».
+     */
+    private suspend fun refundTargets(rows: List<Transaction>): Map<Long, Transaction> {
+        val byId = rows.associateBy { it.id }
+        return rows.asSequence()
+            .filter { it.kind == TransactionKind.INCOME }
+            .mapNotNull { it.refundOf }
+            .distinct()
+            .toList()
+            .mapNotNull { id -> byId[id] ?: transactions.get(id) }
+            .filter { it.kind == TransactionKind.EXPENSE }
+            .associateBy { it.id }
+    }
+
     private fun pagingSource(key: PagingKey): PagingSource<Int, ActivityListItem> =
         object : PagingSource<Int, ActivityListItem>() {
             override fun getRefreshKey(state: PagingState<Int, ActivityListItem>): Int? = null
@@ -280,6 +297,7 @@ class ActivityViewModel(
                             rates = exchangeRates,
                             ledger = key.ledger,
                             dayAmounts = !key.transfersToFix,
+                            refundTargets = refundTargets(key.transactions),
                         ),
                         prevKey = null,
                         nextKey = null,
@@ -628,6 +646,8 @@ class ActivityViewModel(
             ledger: List<Account> = accounts,
             /** False for the fix list: its day headers carry no amount. */
             dayAmounts: Boolean = true,
+            /** The expenses the listed refunds give back, by id, for their «Refund · …» label. */
+            refundTargets: Map<Long, Transaction> = emptyMap(),
         ): List<ActivityListItem> {
             val catById = categories.associateBy { it.id }
             val accById = accounts.associateBy { it.id }
@@ -680,6 +700,20 @@ class ActivityViewModel(
                             rates.toBaseOrNull(tx.amount, base, date)
                         },
                         transferProblem = TransferRules.problemOf(tx, ledger),
+                        refund = tx.refundOf?.takeIf { tx.kind == TransactionKind.INCOME }?.let { target ->
+                            RefundBadge(
+                                refundTargets[target]?.let {
+                                    TransactionTitle.of(
+                                        merchant = it.merchant,
+                                        category = it.categoryId?.let(catById::get),
+                                        account = null,
+                                        note = it.note,
+                                        occurredAt = it.occurredAt,
+                                        locale = locale,
+                                    )
+                                },
+                            )
+                        },
                     )
                 }
             }
