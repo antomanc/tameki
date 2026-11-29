@@ -106,6 +106,9 @@ class RecurringEditViewModel(
     val uiState: StateFlow<RecurringEditUiState> = _uiState.asStateFlow()
 
     private var existing: Recurring? = null
+
+    /** The next renewal the form opened with; the date field is untouched while it still says this. */
+    private var shownNext: LocalDate? = null
     private var prepared = false
 
     /** Loads the form once for [id] (null = new recurring). Safe to call on every composition. */
@@ -125,6 +128,7 @@ class RecurringEditViewModel(
                 .filter { !it.archived || it.id == recurring?.categoryId }
                 .map { CategoryOption(it.id, it.resolvedName(), it.icon) }
             existing = recurring
+            shownNext = recurring?.let { RecurringLifecycle.settle(it, today).nextDate }
             _uiState.value = if (recurring == null) {
                 RecurringEditUiState(
                     isNew = true,
@@ -149,7 +153,7 @@ class RecurringEditViewModel(
                     startDate = recurring.startDate,
                     // The renewal the rest of the app shows: a date the daily worker has not
                     // advanced yet would otherwise open the form in the past.
-                    nextDate = RecurringLifecycle.settle(recurring, today).nextDate,
+                    nextDate = shownNext ?: recurring.nextDate,
                     trialEndsOn = recurring.trialEndsOn,
                     accountId = recurring.accountId,
                     categoryId = recurring.categoryId,
@@ -238,7 +242,15 @@ class RecurringEditViewModel(
         _uiState.update { it.copy(phase = EditPhase.Saving) }
         viewModelScope.launch {
             val today = LocalDate.now(clock)
-            val previous = existing
+            // The row as it is now, not as the form loaded it: the daily worker may have logged a
+            // charge and moved the next date meanwhile, and writing the old date back would count
+            // that charge twice. An untouched date field follows the current row's renewal.
+            val previous = existing?.let { loaded -> recurrings.get(loaded.id) ?: loaded }
+            val nextDate = if (previous != null && state.nextDate == shownNext) {
+                RecurringLifecycle.settle(previous, today).nextDate
+            } else {
+                state.nextDate
+            }
             val history = priceHistoryFor(previous, amount, state.startDate, today)
             val draft = Recurring(
                 id = previous?.id ?: 0L,
@@ -247,7 +259,7 @@ class RecurringEditViewModel(
                 amount = amount,
                 cycle = Cycle(state.cycleEvery, state.cycleUnit),
                 startDate = state.startDate,
-                nextDate = state.nextDate,
+                nextDate = nextDate,
                 trialEndsOn = state.trialEndsOn?.takeIf { state.type != RecurringType.INCOME },
                 status = previous?.status ?: RecurringStatus.ACTIVE,
                 accountId = state.accountId,
@@ -265,6 +277,7 @@ class RecurringEditViewModel(
             )
             // The schedule re-anchors on the next date (10th → 25th moves every later renewal),
             // and a running plan's status follows its trial; paused and cancelled plans keep theirs.
+            // An auto-log plan the worker has not caught up on keeps its owed charges.
             val saved = RecurringLifecycle.edit(previous, draft, today)
             val id = try {
                 recurrings.upsert(saved)

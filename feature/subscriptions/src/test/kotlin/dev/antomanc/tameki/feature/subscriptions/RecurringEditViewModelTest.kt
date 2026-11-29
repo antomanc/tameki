@@ -242,6 +242,98 @@ class RecurringEditViewModelTest {
         assertThat(repository.items.value.single().anchorDay).isEqualTo(31)
     }
 
+    @Test
+    fun `saving an auto-log plan the worker is behind on keeps the charges it still owes`() = runTest {
+        val existing = recurring(
+            id = 7,
+            name = "Affitto",
+            minor = 65_000,
+            startDate = LocalDate.of(2025, 1, 31),
+            nextDate = LocalDate.of(2026, 10, 31),
+            autoLog = true,
+            accountId = 1,
+            anchorDay = 31,
+        )
+        val repository = FakeRecurringRepository(listOf(existing))
+        val reminders = FakeReminderScheduler()
+        val vm = viewModel(repository, reminders)
+
+        vm.prepare(7)
+        vm.uiState.test {
+            val loaded = awaitUntil { !it.loading && !it.isNew }
+            assertThat(loaded.nextDate).isEqualTo(LocalDate.of(2026, 11, 30))
+            vm.setName("Affitto casa")
+            vm.save()
+            awaitUntil { it.saved }
+            cancelAndIgnoreRemainingEvents()
+        }
+        val stored = repository.items.value.single()
+        assertThat(stored.name).isEqualTo("Affitto casa")
+        // 31 Oct stays stored so the worker logs it; the reminder is still for the current renewal.
+        assertThat(stored.nextDate).isEqualTo(LocalDate.of(2026, 10, 31))
+        assertThat(stored.anchorDay).isEqualTo(31)
+        assertThat(reminders.scheduled.last()).isEqualTo(7L to LocalDate.of(2026, 11, 30))
+    }
+
+    @Test
+    fun `a worker advance while the form is open is not written back over`() = runTest {
+        val existing = recurring(
+            id = 7,
+            name = "Palestra",
+            minor = 3_900,
+            startDate = LocalDate.of(2025, 1, 18),
+            nextDate = today,
+            autoLog = true,
+            accountId = 1,
+            anchorDay = 18,
+        )
+        val repository = FakeRecurringRepository(listOf(existing))
+        val vm = viewModel(repository)
+
+        vm.prepare(7)
+        vm.uiState.test {
+            awaitUntil { !it.loading && !it.isNew }
+            // The worker logs today's charge and moves the plan on while the form is open.
+            FakeAutoLogger(repository).logDueCharges(today)
+            vm.setName("Palestra centro")
+            vm.save()
+            awaitUntil { it.saved }
+            cancelAndIgnoreRemainingEvents()
+        }
+        val stored = repository.items.value.single()
+        assertThat(stored.name).isEqualTo("Palestra centro")
+        assertThat(stored.nextDate).isEqualTo(LocalDate.of(2026, 12, 18))
+    }
+
+    @Test
+    fun `a date the user picked wins over a worker advance`() = runTest {
+        val existing = recurring(
+            id = 7,
+            name = "Palestra",
+            minor = 3_900,
+            startDate = LocalDate.of(2025, 1, 18),
+            nextDate = today,
+            autoLog = true,
+            accountId = 1,
+            anchorDay = 18,
+        )
+        val repository = FakeRecurringRepository(listOf(existing))
+        val vm = viewModel(repository)
+
+        vm.prepare(7)
+        vm.uiState.test {
+            awaitUntil { !it.loading && !it.isNew }
+            FakeAutoLogger(repository).logDueCharges(today)
+            vm.setNextDate(LocalDate.of(2026, 12, 5))
+            vm.save()
+            awaitUntil { it.saved }
+            cancelAndIgnoreRemainingEvents()
+        }
+        val stored = repository.items.value.single()
+        assertThat(stored.nextDate).isEqualTo(LocalDate.of(2026, 12, 5))
+        assertThat(stored.anchorDay).isEqualTo(5)
+    }
+
     private suspend fun app.cash.turbine.ReceiveTurbine<RecurringEditUiState>.awaitUntil(
         predicate: (RecurringEditUiState) -> Boolean,
     ): RecurringEditUiState {

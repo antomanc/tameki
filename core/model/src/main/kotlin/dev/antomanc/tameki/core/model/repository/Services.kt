@@ -19,6 +19,16 @@ interface ReminderScheduler {
 }
 
 /**
+ * Logs the auto-log charges that are due and not logged yet, the same work the daily worker does.
+ * Callers that are about to stop a plan's worker (pause, cancel) run it first, so a charge already
+ * due is not lost when the plan later renews from today.
+ */
+interface AutoLogger {
+    /** Logs every auto-log charge due by [today]; returns how many transactions were written. */
+    suspend fun logDueCharges(today: LocalDate): Int
+}
+
+/**
  * Encrypted backup of JSON + receipt files.
  * AES-GCM with a key derived via PBKDF2-HMAC-SHA256 (310k iterations) from the user password.
  */

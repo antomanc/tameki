@@ -22,6 +22,7 @@ import dev.antomanc.tameki.core.data.settings.SettingsRepositoryImpl
 import dev.antomanc.tameki.core.data.snooze.InsightSnoozeRepositoryImpl
 import dev.antomanc.tameki.core.model.money.ExchangeRates
 import dev.antomanc.tameki.core.model.repository.AccountRepository
+import dev.antomanc.tameki.core.model.repository.AutoLogger
 import dev.antomanc.tameki.core.model.repository.BackupPasswordStore
 import dev.antomanc.tameki.core.model.repository.BackupService
 import dev.antomanc.tameki.core.model.repository.BudgetRepository
@@ -80,7 +81,7 @@ val dataModule = module {
     }
     single<CsvService> { CsvServiceImpl(get(), get(), get(), get(), get()) }
     single { ReminderSchedulerImpl(androidContext()) } bind ReminderScheduler::class
-    single { AutoLogProcessor(get()) }
+    single { AutoLogProcessor(get()) } bind AutoLogger::class
 
     workerOf(::RenewalReminderWorker)
     workerOf(::AutoBackupWorker)

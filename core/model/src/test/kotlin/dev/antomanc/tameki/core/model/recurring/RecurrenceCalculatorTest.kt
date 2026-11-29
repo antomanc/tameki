@@ -36,16 +36,18 @@ class RecurrenceCalculatorTest {
             .isEqualTo(LocalDate.of(2026, 1, 15))
     }
 
+    /** The start date is history only: the schedule walks from the next date on the stored anchor. */
     @Test
-    fun occurrencesBetweenUsesStartAnchor() {
+    fun occurrencesBetweenWalksFromTheNextDateOnTheAnchorDay() {
         val r = Recurring(
             id = 1,
             type = RecurringType.BILL,
             name = "Rent",
             amount = Money(100_000, eur),
             cycle = Cycle(1, CycleUnit.MONTH),
-            startDate = LocalDate.of(2026, 1, 31),
+            startDate = LocalDate.of(2025, 6, 12),
             nextDate = LocalDate.of(2026, 1, 31),
+            anchorDay = 31,
         )
         val dates = RecurrenceCalculator.occurrencesBetween(
             r,

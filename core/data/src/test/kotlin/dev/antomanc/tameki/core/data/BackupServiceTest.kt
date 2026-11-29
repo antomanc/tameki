@@ -138,6 +138,73 @@ class BackupServiceTest : DbTestRule() {
         assertThat(restored.worthRatedOn).isEqualTo(ratedOn)
     }
 
+    /** On the 31st, now on 30 Apr: the stored anchor (31) is not what the dates alone would give (30). */
+    private fun anchoredOn31st(start: LocalDate) = Recurring(
+        type = RecurringType.BILL,
+        name = "Affitto",
+        amount = Money(65_000L, eur),
+        cycle = Cycle(1, CycleUnit.MONTH),
+        startDate = start,
+        nextDate = LocalDate.of(2027, 4, 30),
+        anchorDay = 31,
+    )
+
+    @Test
+    fun roundTripKeepsTheAnchorDay() = runTest {
+        recurring.upsert(anchoredOn31st(start = LocalDate.of(2026, 1, 10)))
+        val file = File(context.cacheDir, "anchor.tameki")
+        backup.export(file, password)
+
+        db.recurringDao().deleteAllPricePoints()
+        db.recurringDao().deleteAll()
+
+        backup.import(file, password)
+
+        assertThat(recurring.observeAll().first().single().anchorDay).isEqualTo(31)
+    }
+
+    @Test
+    fun anOldBackupWithoutAnAnchorGetsTheDerivedOne() = runTest {
+        recurring.upsert(anchoredOn31st(start = LocalDate.of(2026, 1, 31)))
+        val file = File(context.cacheDir, "old-anchor.tameki")
+        backup.export(file, password)
+        // Rewrite the backup as an app without anchors wrote it: no anchorDay field at all.
+        val oldFile = File(context.cacheDir, "old-anchor-stripped.tameki")
+        oldFile.writeBytes(withDataJson(file) { it.replace(Regex(",?\"anchorDay\":\\d+"), "") })
+        assertThat(dataJsonOf(oldFile)).doesNotContain("anchorDay")
+
+        db.recurringDao().deleteAllPricePoints()
+        db.recurringDao().deleteAll()
+
+        backup.import(oldFile, password)
+
+        // Start on the 31st, next on 30 Apr (the 31st clamped): the plan stays on the 31st.
+        assertThat(recurring.observeAll().first().single().anchorDay).isEqualTo(31)
+    }
+
+    private fun dataJsonOf(backupFile: File): String {
+        val zip = BackupCrypto.decrypt(backupFile.readBytes(), password)
+        ZipInputStream(ByteArrayInputStream(zip)).use { input ->
+            var entry = input.nextEntry
+            while (entry != null) {
+                if (entry.name == "data.json") return input.readBytes().toString(Charsets.UTF_8)
+                entry = input.nextEntry
+            }
+        }
+        throw AssertionError("data.json missing")
+    }
+
+    /** The backup at [backupFile] with its data.json rewritten by [edit], re-encrypted. */
+    private fun withDataJson(backupFile: File, edit: (String) -> String): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        java.util.zip.ZipOutputStream(out).use { zip ->
+            zip.putNextEntry(java.util.zip.ZipEntry("data.json"))
+            zip.write(edit(dataJsonOf(backupFile)).toByteArray(Charsets.UTF_8))
+            zip.closeEntry()
+        }
+        return BackupCrypto.encrypt(out.toByteArray(), password)
+    }
+
     @Test
     fun importWritesAnEncryptedPreRestoreSnapshotOfTheOldData() = runTest {
         val oldId = accounts.upsert(Account(name = "Old card", currency = eur, type = AccountType.CARD))

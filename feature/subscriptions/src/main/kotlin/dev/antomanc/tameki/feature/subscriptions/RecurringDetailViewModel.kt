@@ -16,7 +16,9 @@ import dev.antomanc.tameki.core.model.recurring.RecurrenceCalculator
 import dev.antomanc.tameki.core.model.recurring.RecurringLifecycle
 import dev.antomanc.tameki.core.model.recurring.nextRenewals
 import dev.antomanc.tameki.core.model.recurring.isRunning
+import dev.antomanc.tameki.core.model.coroutines.runCatchingCancellable
 import dev.antomanc.tameki.core.model.repository.AccountRepository
+import dev.antomanc.tameki.core.model.repository.AutoLogger
 import dev.antomanc.tameki.core.model.repository.CategoryRepository
 import dev.antomanc.tameki.core.model.repository.RecurringRepository
 import dev.antomanc.tameki.core.model.repository.ReminderScheduler
@@ -89,6 +91,7 @@ class RecurringDetailViewModel(
     accounts: AccountRepository,
     categories: CategoryRepository,
     private val reminders: ReminderScheduler,
+    private val autoLogger: AutoLogger,
     private val clock: Clock,
 ) : ViewModel() {
     private enum class Removal { None, Deleting, Deleted }
@@ -180,12 +183,25 @@ class RecurringDetailViewModel(
     private fun transition(change: (Recurring) -> Recurring) {
         val recurringId = id.value ?: return
         viewModelScope.launch {
-            val current = recurrings.get(recurringId) ?: return@launch
+            val current = caughtUp(recurringId) ?: return@launch
             val next = change(current)
             if (next == current) return@launch
             recurrings.upsert(next)
             syncReminders(next)
         }
+    }
+
+    /**
+     * The plan as stored, after logging any auto-log charge already due: a paused or cancelled
+     * plan renews from the day it comes back, so a charge owed before that would otherwise be lost.
+     * A failed catch-up is left to the daily worker; the status change still goes through.
+     */
+    private suspend fun caughtUp(recurringId: Long): Recurring? {
+        val stored = recurrings.get(recurringId) ?: return null
+        val today = LocalDate.now(clock)
+        if (!RecurringLifecycle.needsCatchUpBefore(stored, today)) return stored
+        runCatchingCancellable { autoLogger.logDueCharges(today) }
+        return recurrings.get(recurringId)
     }
 
     private suspend fun syncReminders(r: Recurring) {
@@ -208,7 +224,7 @@ class RecurringDetailViewModel(
     fun cancel() {
         val recurringId = id.value ?: return
         viewModelScope.launch {
-            val original = recurrings.get(recurringId) ?: return@launch
+            val original = caughtUp(recurringId) ?: return@launch
             val cancelled = RecurringLifecycle.cancel(original)
             recurrings.upsert(cancelled)
             syncReminders(cancelled)

@@ -11,6 +11,11 @@ import dev.antomanc.tameki.core.model.entity.InboxStatus
 import dev.antomanc.tameki.core.model.entity.Receipt
 import dev.antomanc.tameki.core.model.entity.Recurring
 import dev.antomanc.tameki.core.model.insight.InsightRules
+import dev.antomanc.tameki.core.model.recurring.RecurrenceCalculator
+import dev.antomanc.tameki.core.model.recurring.autoLogs
+import dev.antomanc.tameki.core.model.recurring.following
+import dev.antomanc.tameki.core.model.recurring.isRunning
+import dev.antomanc.tameki.core.model.repository.AutoLogger
 import dev.antomanc.tameki.core.model.repository.AccountRepository
 import dev.antomanc.tameki.core.model.repository.CategoryRepository
 import dev.antomanc.tameki.core.model.repository.RecurringRepository
@@ -125,6 +130,32 @@ class FakeReminderScheduler : ReminderScheduler {
     }
 }
 
+/**
+ * Stands in for the auto-log worker: logs every due charge of the auto-log plans in [repository]
+ * the way AutoLogProcessor does (one charge per renewal, then the next date moves on).
+ */
+class FakeAutoLogger(private val repository: FakeRecurringRepository) : AutoLogger {
+    val logged = mutableListOf<Pair<Long, LocalDate>>()
+    var calls = 0
+
+    override suspend fun logDueCharges(today: LocalDate): Int {
+        calls++
+        var count = 0
+        repository.items.update { list ->
+            list.map { r ->
+                var plan = r
+                while (plan.isRunning && plan.autoLogs && !plan.nextDate.isAfter(today)) {
+                    logged += plan.id to plan.nextDate
+                    count++
+                    plan = plan.copy(nextDate = RecurrenceCalculator.following(plan, plan.nextDate))
+                }
+                plan
+            }
+        }
+        return count
+    }
+}
+
 /** Recurring fixture with every field spelled out, so tests read as examples. */
 internal fun recurring(
     id: Long,
@@ -147,6 +178,9 @@ internal fun recurring(
     priceHistory: List<dev.antomanc.tameki.core.model.entity.PricePoint> = emptyList(),
     cancelUrl: String? = null,
     trialEndsOn: LocalDate? = null,
+    autoLog: Boolean = false,
+    accountId: Long? = null,
+    anchorDay: Int? = null,
 ): Recurring = Recurring(
     id = id,
     type = type,
@@ -164,4 +198,7 @@ internal fun recurring(
     priceHistory = priceHistory,
     cancelUrl = cancelUrl,
     trialEndsOn = trialEndsOn,
+    autoLog = autoLog,
+    accountId = accountId,
+    anchorDay = anchorDay,
 )

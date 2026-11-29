@@ -17,12 +17,17 @@ class RecurringDetailViewModelTest {
     private val today = LocalDate.of(2026, 11, 18)
     private val clock = Clock.fixed(today.atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC)
 
-    private fun viewModel(repository: FakeRecurringRepository, reminders: FakeReminderScheduler = FakeReminderScheduler()) =
+    private fun viewModel(
+        repository: FakeRecurringRepository,
+        reminders: FakeReminderScheduler = FakeReminderScheduler(),
+        autoLogger: FakeAutoLogger = FakeAutoLogger(repository),
+    ) =
         RecurringDetailViewModel(
             recurrings = repository,
             accounts = FakeAccountRepository(),
             categories = FakeCategoryRepository(),
             reminders = reminders,
+            autoLogger = autoLogger,
             clock = clock,
         )
 
@@ -171,6 +176,86 @@ class RecurringDetailViewModelTest {
             assertThat(resumed.isPaused).isFalse()
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `pausing an auto-log plan logs the charge already due, and resuming skips the paused months`() = runTest {
+        val repository = FakeRecurringRepository(
+            listOf(recurring(1, "Palestra", 3900, LocalDate.of(2026, 11, 15), autoLog = true, accountId = 1, anchorDay = 15)),
+        )
+        val autoLogger = FakeAutoLogger(repository)
+        val vm = viewModel(repository, autoLogger = autoLogger)
+        vm.prepare(1)
+
+        vm.uiState.test {
+            skipUntilFound()
+            vm.pause()
+            skipUntil { it.status == RecurringStatus.PAUSED }
+            cancelAndIgnoreRemainingEvents()
+        }
+        // 15 Nov was due before the pause: it is logged, not lost on resume.
+        assertThat(autoLogger.logged).containsExactly(1L to LocalDate.of(2026, 11, 15))
+        val paused = repository.items.value.single()
+        assertThat(paused.status).isEqualTo(RecurringStatus.PAUSED)
+        assertThat(paused.nextDate).isEqualTo(LocalDate.of(2026, 12, 15))
+
+        // Months later the plan comes back renewing from that day; the paused months are not charged.
+        val later = LocalDate.of(2027, 3, 2)
+        val laterClock = Clock.fixed(later.atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC)
+        val resumedVm = RecurringDetailViewModel(
+            recurrings = repository,
+            accounts = FakeAccountRepository(),
+            categories = FakeCategoryRepository(),
+            reminders = FakeReminderScheduler(),
+            autoLogger = autoLogger,
+            clock = laterClock,
+        )
+        resumedVm.prepare(1)
+        resumedVm.uiState.test {
+            skipUntilFound()
+            resumedVm.resume()
+            skipUntil { it.status == RecurringStatus.ACTIVE }
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertThat(repository.items.value.single().nextDate).isEqualTo(LocalDate.of(2027, 3, 15))
+        assertThat(autoLogger.logged).hasSize(1)
+    }
+
+    @Test
+    fun `cancelling an auto-log plan logs the charge already due first`() = runTest {
+        val repository = FakeRecurringRepository(
+            listOf(recurring(1, "Palestra", 3900, LocalDate.of(2026, 11, 15), autoLog = true, accountId = 1, anchorDay = 15)),
+        )
+        val autoLogger = FakeAutoLogger(repository)
+        val vm = viewModel(repository, autoLogger = autoLogger)
+        vm.prepare(1)
+
+        vm.uiState.test {
+            skipUntilFound()
+            vm.cancel()
+            skipUntil { it.status == RecurringStatus.CANCELLED }
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertThat(autoLogger.logged).containsExactly(1L to LocalDate.of(2026, 11, 15))
+        assertThat(repository.items.value.single().nextDate).isEqualTo(LocalDate.of(2026, 12, 15))
+    }
+
+    @Test
+    fun `pausing a plan with nothing due does not run the catch-up`() = runTest {
+        val repository = FakeRecurringRepository(
+            listOf(recurring(1, "Palestra", 3900, today.plusDays(3), autoLog = true, accountId = 1)),
+        )
+        val autoLogger = FakeAutoLogger(repository)
+        val vm = viewModel(repository, autoLogger = autoLogger)
+        vm.prepare(1)
+
+        vm.uiState.test {
+            skipUntilFound()
+            vm.pause()
+            skipUntil { it.status == RecurringStatus.PAUSED }
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertThat(autoLogger.calls).isEqualTo(0)
     }
 
     @Test

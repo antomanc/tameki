@@ -12,6 +12,7 @@ import dev.antomanc.tameki.core.model.recurring.RecurrenceCalculator
 import dev.antomanc.tameki.core.model.recurring.currentNext
 import dev.antomanc.tameki.core.model.recurring.following
 import dev.antomanc.tameki.core.model.recurring.isRunning
+import dev.antomanc.tameki.core.model.repository.AutoLogger
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -22,7 +23,9 @@ import java.time.LocalTime
  */
 class AutoLogProcessor(
     private val db: TamekiDatabase,
-) {
+) : AutoLogger {
+    override suspend fun logDueCharges(today: LocalDate): Int = processDue(today)
+
     suspend fun processDue(today: LocalDate, maxCatchUp: Int = MAX_CATCH_UP): Int {
         val entities = db.recurringDao().getAll()
         var logged = 0

@@ -21,10 +21,15 @@ class SubscriptionsReviewViewModelTest {
     private val today = LocalDate.of(2026, 11, 18)
     private val clock = Clock.fixed(today.atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC)
 
-    private fun viewModel(repository: FakeRecurringRepository, reminders: FakeReminderScheduler = FakeReminderScheduler()) =
+    private fun viewModel(
+        repository: FakeRecurringRepository,
+        reminders: FakeReminderScheduler = FakeReminderScheduler(),
+        autoLogger: FakeAutoLogger = FakeAutoLogger(repository),
+    ) =
         SubscriptionsReviewViewModel(
             recurrings = repository,
             reminders = reminders,
+            autoLogger = autoLogger,
             settings = FakeSettingsRepository(),
             exchangeRates = dev.antomanc.tameki.core.data.exchange.FakeExchangeRates(),
             clock = clock,
@@ -49,6 +54,27 @@ class SubscriptionsReviewViewModelTest {
             assertThat(state.current?.name).isEqualTo("Palestra")
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `cancelling an auto-log subscription logs the charge already due first`() = runTest {
+        val repository = FakeRecurringRepository(
+            listOf(recurring(1, "Palestra", 3900, LocalDate.of(2026, 11, 15), autoLog = true, accountId = 1, anchorDay = 15)),
+        )
+        val autoLogger = FakeAutoLogger(repository)
+        val vm = viewModel(repository, autoLogger = autoLogger)
+        vm.start()
+
+        vm.uiState.test {
+            awaitUntil { !it.loading && it.current != null }
+            vm.choose(ReviewDecision.CANCEL)
+            awaitUntil { it.cancelled == 1 }
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertThat(autoLogger.logged).containsExactly(1L to LocalDate.of(2026, 11, 15))
+        val stored = repository.items.value.single()
+        assertThat(stored.status).isEqualTo(RecurringStatus.CANCELLED)
+        assertThat(stored.nextDate).isEqualTo(LocalDate.of(2026, 12, 15))
     }
 
     @Test

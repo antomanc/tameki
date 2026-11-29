@@ -9,6 +9,10 @@ import java.time.LocalDate
 val Recurring.isRunning: Boolean
     get() = status == RecurringStatus.ACTIVE || status == RecurringStatus.TRIAL
 
+/** The daily worker logs this plan's charges: auto-log is on and there is an account to log them to. */
+val Recurring.autoLogs: Boolean
+    get() = autoLog && accountId != null
+
 /** The day of month the schedule is anchored on: the stored one, or one derived from the dates. */
 fun RecurrenceCalculator.anchorDay(recurring: Recurring): Int =
     recurring.anchorDay ?: derivedAnchorDay(recurring.startDate, recurring.nextDate)
@@ -91,13 +95,28 @@ data class ReminderPlan(
 object RecurringLifecycle {
     fun pause(r: Recurring): Recurring = if (r.isRunning) r.copy(status = RecurringStatus.PAUSED) else r
 
+    /**
+     * A resumed plan renews from [today] on: a paused plan is not charged, so renewals that fell
+     * while it was paused are skipped, auto-log or not. Charges that were already due before the
+     * pause are not lost: whoever pauses or cancels an auto-log plan logs them first
+     * ([needsCatchUpBefore], [dev.antomanc.tameki.core.model.repository.AutoLogger]).
+     */
     fun resume(r: Recurring, today: LocalDate): Recurring =
         if (r.status == RecurringStatus.PAUSED) settle(r.copy(status = RecurringStatus.ACTIVE), today) else r
 
     fun cancel(r: Recurring): Recurring = r.copy(status = RecurringStatus.CANCELLED)
 
+    /** Like [resume]: renewals that fell while the plan was cancelled are skipped. */
     fun reactivate(r: Recurring, today: LocalDate): Recurring =
         if (r.status == RecurringStatus.CANCELLED) settle(r.copy(status = RecurringStatus.ACTIVE), today) else r
+
+    /**
+     * Whether [r] has auto-log charges due by [today] that the daily worker has not logged yet.
+     * Pausing or cancelling stops the worker for the plan, and [resume]/[reactivate] start again
+     * from today, so these must be logged before the status changes or they are lost.
+     */
+    fun needsCatchUpBefore(r: Recurring, today: LocalDate): Boolean =
+        r.isRunning && r.autoLogs && !r.nextDate.isAfter(today)
 
     /**
      * Brings a running plan up to [today]: its next date never lies in the past, and its status
@@ -105,10 +124,14 @@ object RecurringLifecycle {
      */
     fun settle(r: Recurring, today: LocalDate): Recurring {
         if (!r.isRunning) return r
-        val next = RecurrenceCalculator.currentNext(r, today)
+        return withTrialStatus(r.copy(nextDate = RecurrenceCalculator.currentNext(r, today)), today)
+    }
+
+    private fun withTrialStatus(r: Recurring, today: LocalDate): Recurring {
+        if (!r.isRunning) return r
         val trialRunning = r.type != RecurringType.INCOME && r.trialEndsOn?.let { !it.isBefore(today) } == true
         val status = if (trialRunning) RecurringStatus.TRIAL else RecurringStatus.ACTIVE
-        return r.copy(nextDate = next, status = status)
+        return r.copy(status = status)
     }
 
     /**
@@ -118,17 +141,43 @@ object RecurringLifecycle {
      *
      * The previous anchor survives only while the next date is still on it (the same day, or that
      * day clamped into a short month): a plan on the 31st moved to 30 April stays on the 31st,
-     * one moved to the 25th is anchored on the 25th. A new plan derives its anchor from its dates.
-     * A next date before the first charge is pulled up to it, so the two never contradict.
+     * one moved to the 25th is anchored on the 25th. A new plan takes [draft]'s anchor when it has
+     * one (an import that knows the billing day), else derives it from its dates. A next date
+     * before the first charge is pulled up to it, so the two never contradict.
+     *
+     * An auto-log plan whose stored next date is behind [today] (the worker has not caught up yet)
+     * keeps it when the form still shows the plan's current renewal: the worker then logs every
+     * charge still owed. Settling it here would skip them. See [keepsOwedCharges].
      */
     fun edit(previous: Recurring?, draft: Recurring, today: LocalDate): Recurring {
+        if (previous != null && keepsOwedCharges(previous, draft, today)) {
+            return withTrialStatus(
+                draft.copy(nextDate = previous.nextDate, anchorDay = RecurrenceCalculator.anchorDay(previous)),
+                today,
+            )
+        }
         val next = maxOf(draft.nextDate, draft.startDate)
         val candidate = previous?.let { RecurrenceCalculator.anchorDay(it) }
+            ?: draft.anchorDay?.takeIf { it in 1..31 }
             ?: RecurrenceCalculator.derivedAnchorDay(draft.startDate, next)
         val onCandidate = next.dayOfMonth == minOf(candidate, next.lengthOfMonth())
         val anchor = if (onCandidate) candidate else next.dayOfMonth
         return settle(draft.copy(nextDate = next, anchorDay = anchor), today)
     }
+
+    /**
+     * True when saving [draft] over [previous] must keep [previous]'s stored next date: the plan
+     * auto-logs before and after, it is running, its stored next date is behind [today], the
+     * user left the next renewal on the one the app shows (same cycle, same day) and the first
+     * charge does not come after the owed charge.
+     */
+    private fun keepsOwedCharges(previous: Recurring, draft: Recurring, today: LocalDate): Boolean =
+        previous.isRunning && draft.isRunning &&
+            previous.autoLogs && draft.autoLogs &&
+            previous.nextDate.isBefore(today) &&
+            draft.cycle == previous.cycle &&
+            draft.nextDate == RecurrenceCalculator.currentNext(previous, today) &&
+            !previous.nextDate.isBefore(draft.startDate)
 
     /** What reminders [r] should have as of [today]. Only a running plan reminds. */
     fun reminders(r: Recurring, today: LocalDate): ReminderPlan {

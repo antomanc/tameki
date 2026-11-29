@@ -15,6 +15,8 @@ import dev.antomanc.tameki.core.model.recurring.RecurringLifecycle
 import dev.antomanc.tameki.core.model.money.baseWithRateUpdates
 import dev.antomanc.tameki.core.model.money.ExchangeRates
 import dev.antomanc.tameki.core.model.money.toBaseOrNull
+import dev.antomanc.tameki.core.model.coroutines.runCatchingCancellable
+import dev.antomanc.tameki.core.model.repository.AutoLogger
 import dev.antomanc.tameki.core.model.repository.RecurringRepository
 import dev.antomanc.tameki.core.model.repository.ReminderScheduler
 import dev.antomanc.tameki.core.model.repository.SettingsRepository
@@ -97,6 +99,7 @@ data class SubscriptionsReviewUiState(
 class SubscriptionsReviewViewModel(
     private val recurrings: RecurringRepository,
     private val reminders: ReminderScheduler,
+    private val autoLogger: AutoLogger,
     private val settings: SettingsRepository,
     private val exchangeRates: ExchangeRates,
     private val clock: Clock,
@@ -184,8 +187,15 @@ class SubscriptionsReviewViewModel(
         if (current.id in decisions.value) return
         decisions.update { it + (current.id to decision) }
         viewModelScope.launch {
-            val recurring = recurrings.get(current.id) ?: return@launch
             val today = LocalDate.now(clock)
+            val stored = recurrings.get(current.id) ?: return@launch
+            // A cancelled plan comes back renewing from that day: log an owed auto-log charge first.
+            val recurring = if (decision == ReviewDecision.CANCEL && RecurringLifecycle.needsCatchUpBefore(stored, today)) {
+                runCatchingCancellable { autoLogger.logDueCharges(today) }
+                recurrings.get(current.id) ?: return@launch
+            } else {
+                stored
+            }
             val updated = when (decision) {
                 ReviewDecision.KEEP -> recurring.copy(worth = Worth.LOVE, worthRatedOn = today)
                 ReviewDecision.RARELY -> recurring.copy(worth = Worth.RARELY, worthRatedOn = today)

@@ -15,6 +15,7 @@ import dev.antomanc.tameki.core.model.entity.TransactionKind
 import dev.antomanc.tameki.core.model.entity.TransactionSource
 import dev.antomanc.tameki.core.model.entity.TransferProblem
 import dev.antomanc.tameki.core.model.entity.TransferRules
+import dev.antomanc.tameki.core.model.recurring.RecurringLifecycle
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -204,25 +205,26 @@ object AiDraftMapper {
         if (resolved.draft.name.isBlank() || resolved.draft.amount.minor <= 0) return null
         val today = LocalDate.now(clock)
         val next = resolved.draft.nextDate ?: today.plusMonths(1)
-        val trialEnds = resolved.draft.trialEndsOn
-        val status = if (trialEnds != null && trialEnds.isAfter(today)) {
-            RecurringStatus.TRIAL
-        } else {
-            RecurringStatus.ACTIVE
-        }
-        return Recurring(
+        val draft = Recurring(
             type = RecurringType.SUBSCRIPTION,
             name = resolved.draft.name,
             amount = resolved.draft.amount,
             cycle = resolved.draft.cycle,
-            startDate = today,
+            // The first charge is not known; today, or the next charge when the model gave one in
+            // the past, so the next charge never comes before the first.
+            startDate = minOf(today, next),
             nextDate = next,
             trialEndsOn = resolved.draft.trialEndsOn,
-            status = status,
+            status = RecurringStatus.ACTIVE,
             categoryId = resolved.categoryId,
             cancelUrl = resolved.draft.cancelUrl,
             remindDaysBefore = defaultRemindDays,
+            // The billing day is the next charge's day: today's day says nothing about it.
+            anchorDay = next.dayOfMonth,
         )
+        // Same rules as a plan saved from the form: a past next date rolls forward on its day,
+        // and the status is TRIAL exactly while the trial runs.
+        return RecurringLifecycle.edit(previous = null, draft = draft, today = today)
     }
 }
 
