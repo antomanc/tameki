@@ -13,4 +13,5 @@
     <string name="capture_transfer_same_account">From and to are the same account</string>
     <string name="capture_transfer_currencies_differ">Accounts use different currencies: %1$s and %2$s</string>
     <string name="capture_transfer_amount_currency">Amount is in %1$s, the accounts use %2$s</string>
+    <string name="capture_inbox_duplicate">Looks already recorded. Open Tameki to compare.</string>
 </resources>

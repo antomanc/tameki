@@ -169,6 +169,87 @@ class InboxAcceptTest {
         assertThat(txs.stored).isEmpty()
     }
 
+    private val card = Account(10L, "Card", eur, AccountType.CARD, false, 0)
+
+    private suspend fun FakeInbox.capture(merchant: String? = "ESSELUNGA SPA", minor: Long = 1250): Long = upsert(
+        InboxItem(
+            draft = TransactionDraft(
+                kind = TransactionKind.EXPENSE,
+                amount = Money(minor, eur),
+                merchant = merchant,
+                occurredAt = LocalDateTime.of(2026, 11, 18, 11, 0),
+            ),
+            origin = TransactionSource.NOTIFICATION,
+            rawText = "Pagamento di 12,50 EUR presso ESSELUNGA SPA",
+            receivedAt = Instant.parse("2026-11-18T11:00:00Z"),
+        ),
+    )
+
+    private fun recordedByHand(txs: FakeTransactions, minor: Long = 1250): Long {
+        txs.stored += Transaction(
+            id = txs.stored.size + 1L,
+            kind = TransactionKind.EXPENSE,
+            amount = Money(minor, eur),
+            accountId = card.id,
+            merchant = "Esselunga",
+            occurredAt = LocalDateTime.of(2026, 11, 17, 19, 30),
+        )
+        return txs.stored.last().id
+    }
+
+    @Test
+    fun aLikelyDuplicateIsNotBookedAndStaysPending() = runTest {
+        val inbox = FakeInbox()
+        val txs = FakeTransactions()
+        val manual = recordedByHand(txs)
+        val itemId = inbox.capture()
+        val accept = InboxAccept(inbox, txs, FakeCategories(emptyList()), FakeAccounts(listOf(card)), clock)
+
+        assertThat(accept.acceptWithOutcome(itemId)).isEqualTo(InboxAcceptOutcome.LikelyDuplicate(manual))
+        assertThat(txs.stored).hasSize(1)
+        assertThat(inbox.get(itemId)?.status).isEqualTo(InboxStatus.PENDING)
+    }
+
+    @Test
+    fun weakEvidenceBooksAsUsual() = runTest {
+        val inbox = FakeInbox()
+        val txs = FakeTransactions()
+        recordedByHand(txs, minor = 1290)
+        val accept = InboxAccept(inbox, txs, FakeCategories(emptyList()), FakeAccounts(listOf(card)), clock)
+
+        assertThat(accept.acceptWithOutcome(inbox.capture())).isEqualTo(InboxAcceptOutcome.Accepted)
+        assertThat(accept.acceptWithOutcome(inbox.capture(merchant = null, minor = 1290)))
+            .isEqualTo(InboxAcceptOutcome.Accepted)
+        assertThat(txs.stored).hasSize(3)
+    }
+
+    @Test
+    fun aBookedCaptureIsTiedToItsMovementAndNeverOfferedAgain() = runTest {
+        val inbox = FakeInbox()
+        val txs = FakeTransactions()
+        val accept = InboxAccept(inbox, txs, FakeCategories(emptyList()), FakeAccounts(listOf(card)), clock)
+        val first = inbox.capture()
+        assertThat(accept.acceptWithOutcome(first)).isEqualTo(InboxAcceptOutcome.Accepted)
+        assertThat(inbox.get(first)?.transactionId).isEqualTo(txs.stored.single().id)
+
+        // The movement booked from the first capture is tied to it: a second capture of the same
+        // payment is not compared with it.
+        assertThat(accept.acceptWithOutcome(inbox.capture())).isEqualTo(InboxAcceptOutcome.Accepted)
+    }
+
+    @Test
+    fun aMovementConfirmedAsADuplicateIsNotOfferedTwice() = runTest {
+        val inbox = FakeInbox()
+        val txs = FakeTransactions()
+        val manual = recordedByHand(txs)
+        val accept = InboxAccept(inbox, txs, FakeCategories(emptyList()), FakeAccounts(listOf(card)), clock)
+        val first = inbox.capture()
+        inbox.setStatus(first, InboxStatus.DISMISSED)
+        inbox.link(first, manual)
+
+        assertThat(accept.acceptWithOutcome(inbox.capture())).isEqualTo(InboxAcceptOutcome.Accepted)
+    }
+
     @Test
     fun preferredAccountPrefersCard() {
         val cash = Account(1L, "Cash", eur, AccountType.CASH, false, 0)

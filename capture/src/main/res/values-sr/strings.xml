@@ -12,4 +12,5 @@
     <string name="capture_transfer_same_account">Пренос је са истог рачуна на исти рачун</string>
     <string name="capture_transfer_currencies_differ">Рачуни су у различитим валутама: %1$s и %2$s</string>
     <string name="capture_transfer_amount_currency">Износ је у %1$s, а рачуни у %2$s</string>
+    <string name="capture_inbox_duplicate">Изгледа да је већ унето. Отворите Tameki да упоредите.</string>
 </resources>

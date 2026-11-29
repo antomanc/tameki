@@ -13,4 +13,5 @@
     <string name="capture_transfer_same_account">Origine e destinazione sono lo stesso conto</string>
     <string name="capture_transfer_currencies_differ">I conti usano valute diverse: %1$s e %2$s</string>
     <string name="capture_transfer_amount_currency">L’importo è in %1$s, i conti usano %2$s</string>
+    <string name="capture_inbox_duplicate">Sembra già registrato. Apri Tameki per confrontare.</string>
 </resources>

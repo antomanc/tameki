@@ -13,7 +13,6 @@ import androidx.core.content.ContextCompat
 import dev.antomanc.tameki.core.model.TamekiIntents
 import dev.antomanc.tameki.core.model.entity.InboxItem
 import dev.antomanc.tameki.core.model.entity.InboxStatus
-import dev.antomanc.tameki.core.model.entity.TransferProblem
 import dev.antomanc.tameki.core.model.repository.InboxRepository
 import kotlinx.coroutines.flow.first
 
@@ -38,10 +37,10 @@ class InboxNotifier(
 
     /**
      * Rebuilds the notification. [blocked] names a capture whose Add was refused (an invalid
-     * transfer) and why: while it is still the one the actions act on, the text says so instead of
-     * the summary, so the tap is never silent.
+     * transfer, or a likely duplicate) and why: while it is still the one the actions act on, the
+     * text says so instead of the summary, so the tap is never silent.
      */
-    suspend fun refresh(blocked: Pair<Long, TransferProblem>? = null) {
+    suspend fun refresh(blocked: Pair<Long, InboxAcceptOutcome>? = null) {
         ensureChannel()
         val pending = inbox.observe(InboxStatus.PENDING).first()
         if (pending.isEmpty()) {
@@ -49,7 +48,13 @@ class InboxNotifier(
             return
         }
         val head = pending.first()
-        val reason = blocked?.takeIf { it.first == head.id }?.let { context.transferProblemText(it.second) }
+        val reason = blocked?.takeIf { it.first == head.id }?.let { (_, outcome) ->
+            when (outcome) {
+                is InboxAcceptOutcome.InvalidTransfer -> context.transferProblemText(outcome.problem)
+                is InboxAcceptOutcome.LikelyDuplicate -> context.getString(R.string.capture_inbox_duplicate)
+                else -> null
+            }
+        }
         val summary = reason ?: if (pending.size == 1) {
             context.getString(R.string.capture_inbox_summary_one)
         } else {

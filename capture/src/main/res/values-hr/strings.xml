@@ -13,4 +13,5 @@
     <string name="capture_transfer_same_account">Prijenos je s istog računa na isti račun</string>
     <string name="capture_transfer_currencies_differ">Računi su u različitim valutama: %1$s i %2$s</string>
     <string name="capture_transfer_amount_currency">Iznos je u %1$s, a računi u %2$s</string>
+    <string name="capture_inbox_duplicate">Čini se da je već uneseno. Otvori Tameki i usporedi.</string>
 </resources>

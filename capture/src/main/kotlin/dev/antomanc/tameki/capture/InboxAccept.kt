@@ -1,5 +1,7 @@
 package dev.antomanc.tameki.capture
 
+import dev.antomanc.tameki.core.model.capture.InboxDuplicateCheck
+import dev.antomanc.tameki.core.model.capture.PendingBooking
 import dev.antomanc.tameki.core.model.entity.Account
 import dev.antomanc.tameki.core.model.entity.AccountType
 import dev.antomanc.tameki.core.model.entity.CategoryMatcher
@@ -28,6 +30,12 @@ sealed interface InboxAcceptOutcome {
 
     /** Nothing booked: a transfer the rule rejects. The item stays PENDING; [problem] says why. */
     data class InvalidTransfer(val problem: TransferProblem) : InboxAcceptOutcome
+
+    /**
+     * Nothing booked: the movement [transactionId] already looks like this payment. The item stays
+     * PENDING until the user compares the two in the app.
+     */
+    data class LikelyDuplicate(val transactionId: Long) : InboxAcceptOutcome
 }
 
 /**
@@ -41,6 +49,8 @@ class InboxAccept(
     private val accounts: AccountRepository,
     private val clock: Clock = Clock.systemDefaultZone(),
 ) {
+    private val duplicates = InboxDuplicateCheck(transactions, inbox)
+
     suspend fun accept(itemId: Long): Boolean = acceptWithOutcome(itemId) == InboxAcceptOutcome.Accepted
 
     suspend fun acceptWithOutcome(itemId: Long): InboxAcceptOutcome {
@@ -69,6 +79,11 @@ class InboxAccept(
         } else {
             null
         }
+        val occurredAt = item.draft.occurredAt ?: LocalDateTime.ofInstant(item.receivedAt, clock.zone)
+        // Strong evidence of a payment already recorded: nothing is booked from here, where no
+        // comparison can be shown. The app asks.
+        duplicates.find(PendingBooking(item.draft.kind, amount, accountId, item.draft.merchant, occurredAt))
+            ?.let { return InboxAcceptOutcome.LikelyDuplicate(it.id) }
         val categoryList = categories.observeAll().first()
         val memory = categories.observeMerchantCategoryMemory().first()
         // Claim the capture before booking it: a second Accept (a double tap on the notification
@@ -85,7 +100,7 @@ class InboxAccept(
             )
         }
         val merchant = item.draft.merchant
-        try {
+        val transactionId = try {
           transactions.upsert(
             Transaction(
                 kind = item.draft.kind,
@@ -95,8 +110,7 @@ class InboxAccept(
                 categoryId = categoryId,
                 merchant = merchant,
                 note = item.draft.note,
-                occurredAt = item.draft.occurredAt
-                    ?: LocalDateTime.ofInstant(item.receivedAt, clock.zone),
+                occurredAt = occurredAt,
                 source = item.origin.takeIf { it != TransactionSource.MANUAL }
                     ?: TransactionSource.NOTIFICATION,
             ),
@@ -106,6 +120,7 @@ class InboxAccept(
             inbox.setStatus(itemId, InboxStatus.PENDING)
             throw e
         }
+        inbox.link(itemId, transactionId)
         if (!merchant.isNullOrBlank() && categoryId != null) {
             categories.rememberMerchantCategory(merchant, categoryId)
         }

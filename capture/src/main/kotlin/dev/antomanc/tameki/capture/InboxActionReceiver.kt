@@ -26,15 +26,19 @@ class InboxActionReceiver : BroadcastReceiver(), KoinComponent {
         scope.launch {
             try {
                 val blocked = when (intent.action) {
-                    ACTION_ADD -> (accept.acceptWithOutcome(itemId) as? InboxAcceptOutcome.InvalidTransfer)
-                        ?.let { itemId to it.problem }
+                    ACTION_ADD -> when (val outcome = accept.acceptWithOutcome(itemId)) {
+                        is InboxAcceptOutcome.InvalidTransfer, is InboxAcceptOutcome.LikelyDuplicate -> itemId to outcome
+                        else -> null
+                    }
                     ACTION_DISMISS -> {
                         accept.dismiss(itemId)
                         null
                     }
                     else -> null
                 }
-                // A refused Add changes the notification text to the reason, never nothing.
+                // A refused Add changes the notification text to the reason, never nothing. A
+                // likely duplicate needs the side-by-side comparison, which only the app can show:
+                // the text says so and a tap on the notification opens the inbox.
                 notifier.refresh(blocked)
             } finally {
                 pending.finish()
