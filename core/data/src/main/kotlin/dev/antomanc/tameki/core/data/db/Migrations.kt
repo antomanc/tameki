@@ -125,3 +125,13 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
         )
     }
 }
+
+/**
+ * v6 ties an inbox item to the movement it stands for, so a duplicate check never offers the same
+ * movement twice. Items handled before v6 stay untied: their link was never recorded.
+ */
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE inbox_items ADD COLUMN transactionId INTEGER")
+    }
+}

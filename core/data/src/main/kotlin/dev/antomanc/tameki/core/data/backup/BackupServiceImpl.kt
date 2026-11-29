@@ -292,7 +292,7 @@ class BackupServiceImpl(
             )
         }
         val inbox = db.inboxDao().getAll().map {
-            InboxDto(it.id, it.draftJson, it.origin, it.rawText, it.receivedAt.toString(), it.status)
+            InboxDto(it.id, it.draftJson, it.origin, it.rawText, it.receivedAt.toString(), it.status, it.transactionId)
         }
         val rates = db.exchangeRateDao().getAll().map {
             ExchangeRateDto(it.baseCurrency, it.quoteCurrency, it.rateDate.toString(), it.rate, it.source)
@@ -532,7 +532,7 @@ class BackupServiceImpl(
             db.inboxDao().upsert(
                 InboxEntity(
                     item.id, item.draftJson, item.origin, item.rawText,
-                    Instant.parse(item.receivedAt), item.status,
+                    Instant.parse(item.receivedAt), item.status, item.transactionId,
                 ),
             )
         }

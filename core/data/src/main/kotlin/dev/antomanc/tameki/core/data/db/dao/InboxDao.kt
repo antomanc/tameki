@@ -26,16 +26,29 @@ interface InboxDao {
     @Upsert
     suspend fun upsert(entity: InboxEntity): Long
 
-    /** Leaving PENDING (accepted or dismissed) also erases the source notification text: it is kept only while a draft waits. */
-    @Query("UPDATE inbox_items SET status = :status, rawText = CASE WHEN :status = 'PENDING' THEN rawText ELSE '' END WHERE id = :id")
+    /**
+     * Leaving PENDING (accepted or dismissed) also erases the source notification text: it is kept
+     * only while a draft waits. Coming back to PENDING (an Undo) unties it from its movement.
+     */
+    @Query(
+        "UPDATE inbox_items SET status = :status, rawText = CASE WHEN :status = 'PENDING' THEN rawText ELSE '' END, " +
+            "transactionId = CASE WHEN :status = 'PENDING' THEN NULL ELSE transactionId END WHERE id = :id",
+    )
     suspend fun setStatus(id: Long, status: String)
 
     /** Compare-and-set on the status; returns the number of rows changed (0 or 1). */
     @Query(
-        "UPDATE inbox_items SET status = :to, rawText = CASE WHEN :to = 'PENDING' THEN rawText ELSE '' END " +
+        "UPDATE inbox_items SET status = :to, rawText = CASE WHEN :to = 'PENDING' THEN rawText ELSE '' END, " +
+            "transactionId = CASE WHEN :to = 'PENDING' THEN NULL ELSE transactionId END " +
             "WHERE id = :id AND status = :from",
     )
     suspend fun compareAndSetStatus(id: Long, from: String, to: String): Int
+
+    @Query("UPDATE inbox_items SET transactionId = :transactionId WHERE id = :id")
+    suspend fun link(id: Long, transactionId: Long)
+
+    @Query("SELECT DISTINCT transactionId FROM inbox_items WHERE transactionId IS NOT NULL")
+    suspend fun linkedTransactionIds(): List<Long>
 
     @Query("DELETE FROM inbox_items")
     suspend fun deleteAll()

@@ -162,6 +162,7 @@ data class InboxDto(
     val rawText: String,
     val receivedAt: String,
     val status: String,
+    val transactionId: Long? = null,
 )
 
 @Serializable

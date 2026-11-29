@@ -20,6 +20,8 @@ data class InboxEntity(
     val rawText: String,
     val receivedAt: Instant,
     val status: String = InboxStatus.PENDING.name,
+    /** The movement the item stands for once it left the inbox; see [InboxItem.transactionId]. */
+    val transactionId: Long? = null,
 )
 
 fun InboxEntity.toDomain(draft: TransactionDraft): InboxItem = InboxItem(
@@ -29,4 +31,5 @@ fun InboxEntity.toDomain(draft: TransactionDraft): InboxItem = InboxItem(
     rawText = rawText,
     receivedAt = receivedAt,
     status = InboxStatus.valueOf(status),
+    transactionId = transactionId,
 )

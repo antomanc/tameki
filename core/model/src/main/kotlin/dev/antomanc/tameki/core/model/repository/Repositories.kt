@@ -16,6 +16,7 @@ import dev.antomanc.tameki.core.model.insight.InsightRules
 import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /** Persistence boundary for accounts; Room implements this in core:data. */
@@ -121,6 +122,19 @@ interface InboxRepository {
         setStatus(id, to)
         return true
     }
+
+    /**
+     * Ties [id] to the movement it stands for: the one it was booked as, or the one the user
+     * confirmed it repeats. Moving the item back to PENDING clears the tie.
+     */
+    suspend fun link(id: Long, transactionId: Long) {
+        val item = get(id) ?: return
+        upsert(item.copy(transactionId = transactionId))
+    }
+
+    /** Every movement some inbox item is tied to; none of them is offered as a duplicate again. */
+    suspend fun linkedTransactionIds(): Set<Long> =
+        observe(null).first().mapNotNullTo(mutableSetOf()) { it.transactionId }
 }
 
 /**

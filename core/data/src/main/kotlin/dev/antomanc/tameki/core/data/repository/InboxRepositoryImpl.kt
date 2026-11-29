@@ -32,12 +32,19 @@ class InboxRepositoryImpl(
                 rawText = item.rawText,
                 receivedAt = item.receivedAt,
                 status = item.status.name,
+                transactionId = item.transactionId,
             ),
         )
 
     override suspend fun setStatus(id: Long, status: InboxStatus) {
         dao.setStatus(id, status.name)
     }
+
+    override suspend fun link(id: Long, transactionId: Long) {
+        dao.link(id, transactionId)
+    }
+
+    override suspend fun linkedTransactionIds(): Set<Long> = dao.linkedTransactionIds().toSet()
 
     override suspend fun claim(id: Long, from: InboxStatus, to: InboxStatus): Boolean =
         dao.compareAndSetStatus(id, from.name, to.name) == 1

@@ -104,6 +104,31 @@ class MigrationTest {
         }
     }
 
+    @Test fun v5To6KeepsEveryInboxItemUntied() = runTest {
+        createFromSchema(version = 5) { db ->
+            db.execSQL(
+                "INSERT INTO inbox_items (id, draftJson, origin, rawText, receivedAt, status) " +
+                    "VALUES (1, '{}', 'NOTIFICATION', 'Hai pagato 12,50 €', '2026-11-18T09:00:00Z', 'PENDING')",
+            )
+            db.execSQL(
+                "INSERT INTO inbox_items (id, draftJson, origin, rawText, receivedAt, status) " +
+                    "VALUES (2, '{}', 'NOTIFICATION', '', '2026-11-18T09:00:00Z', 'ACCEPTED')",
+            )
+        }
+
+        val db = TamekiDatabase.build(context, name = name)
+        try {
+            val rows = db.inboxDao().getAll().associateBy { it.id }
+            assertThat(rows.keys).containsExactly(1L, 2L)
+            assertThat(rows.getValue(1).status).isEqualTo("PENDING")
+            assertThat(rows.getValue(1).rawText).isEqualTo("Hai pagato 12,50 €")
+            assertThat(rows.values.map { it.transactionId }).containsExactly(null, null)
+            assertThat(db.inboxDao().linkedTransactionIds()).isEmpty()
+        } finally {
+            db.close()
+        }
+    }
+
     private fun pricePointInsert(id: Long, since: String, minor: Long) =
         "INSERT INTO recurring_price_points (recurringId, since, amountMinor, currency) " +
             "VALUES ($id, '$since', $minor, 'EUR')"
