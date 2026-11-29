@@ -139,7 +139,7 @@
     <string name="settings_csv_problem_unknown_kind">Tipo desconocido: %1$s</string>
     <string name="settings_csv_exported">CSV exportado</string>
     <string name="settings_json_exported">JSON exportado</string>
-    <string name="settings_csv_imported">CSV imported</string>
+    <string name="settings_csv_imported">CSV importado</string>
     <string name="settings_rate">Tasa</string>
     <string name="settings_rate_saved">Tasa guardada</string>
     <string name="settings_rate_invalid">Escribe una tasa mayor que cero</string>

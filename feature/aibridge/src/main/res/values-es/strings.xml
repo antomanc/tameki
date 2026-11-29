@@ -20,7 +20,7 @@
     <string name="ai_paste_hint">Pega aquí el JSON del chatbot</string>
     <string name="ai_edit_paste">Editar</string>
     <string name="ai_import_n">Importar %1$d</string>
-    <string name="ai_imported">Imported</string>
+    <string name="ai_imported">Importado</string>
     <string name="ai_category">Categoría</string>
     <string name="ai_pick_category">Elige una categoría</string>
     <string name="ai_account">Cuenta</string>
