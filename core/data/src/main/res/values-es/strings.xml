@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="data_renewal_channel_name">Renovaciones</string>
+    <string name="data_renewal_channel_description">Recordatorios de renovación de suscripciones y de fin de pruebas</string>
+    <string name="data_renewal_title">Renovación próxima</string>
+    <string name="data_renewal_body">%1$s se renueva el %2$s</string>
+    <string name="data_trial_title">La prueba termina</string>
+    <string name="data_trial_body">La prueba de %1$s termina el %2$s</string>
+    <string name="data_account_cash">Efectivo</string>
+    <string name="data_account_card">Tarjeta</string>
+    <string name="data_auto_backup_no_folder">No hay carpeta de copias configurada</string>
+    <string name="data_auto_backup_no_password">La contraseña de la copia no está disponible</string>
+    <string name="data_auto_backup_permission_lost">Se perdió el permiso de la carpeta de copias</string>
+    <string name="data_auto_backup_invalid_folder">No se puede acceder a la carpeta de copias</string>
+    <string name="data_auto_backup_create_file">No se pudo crear el archivo de copia</string>
+    <string name="data_auto_backup_write_file">No se pudo escribir el archivo de copia</string>
+    <string name="data_auto_backup_failed">Falló la copia de seguridad</string>
+</resources>

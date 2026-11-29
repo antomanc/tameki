@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_title">IA</string>
+    <string name="ai_navigate_up">Volver</string>
+    <string name="ai_fact">Usa tu chatbot. Sin clave de API: nada sale del teléfono sin tu permiso.</string>
+    <string name="ai_copy_prompt">Copiar prompt</string>
+    <string name="ai_prompt_copied">Prompt copiado</string>
+    <string name="ai_open_chatbot">Abrir %1$s</string>
+    <string name="ai_choose_chatbot">Abrir en</string>
+    <string name="ai_prompt_receipt">Leer un recibo</string>
+    <string name="ai_prompt_receipt_fact">Foto del recibo → gasto con sus productos</string>
+    <string name="ai_prompt_natural">Escribir gastos con palabras</string>
+    <string name="ai_prompt_natural_fact">Una frase → uno o varios gastos</string>
+    <string name="ai_prompt_subscriptions">Encontrar suscripciones</string>
+    <string name="ai_prompt_subscriptions_fact">Extracto bancario → cobros recurrentes</string>
+    <string name="ai_prompt_month">Revisar mi mes</string>
+    <string name="ai_prompt_month_fact">Resumen de gastos → ideas para ahorrar</string>
+    <string name="ai_paste_action">Pegar resultado</string>
+    <string name="ai_paste_title">Pegar resultado</string>
+    <string name="ai_paste_hint">Pega aquí el JSON del chatbot</string>
+    <string name="ai_edit_paste">Editar</string>
+    <string name="ai_import_n">Importar %1$d</string>
+    <string name="ai_imported">Imported</string>
+    <string name="ai_category">Categoría</string>
+    <string name="ai_pick_category">Elige una categoría</string>
+    <string name="ai_account">Cuenta</string>
+    <string name="ai_pick_account">Elige una cuenta</string>
+    <string name="ai_problem_no_json">No se encontró JSON</string>
+    <string name="ai_problem_invalid_json">JSON no válido</string>
+    <string name="ai_problem_missing_version">Falta la versión</string>
+    <string name="ai_problem_version_not_number">La versión debe ser un número</string>
+    <string name="ai_problem_unsupported_version">Versión %1$s no compatible</string>
+    <string name="ai_problem_expected_object">Se esperaba un objeto</string>
+    <string name="ai_problem_unknown_kind">Tipo desconocido</string>
+    <string name="ai_problem_missing_amount">Falta el monto</string>
+    <string name="ai_problem_amount_type">El monto debe ser un número</string>
+    <string name="ai_problem_cannot_parse_amount">No se puede leer el monto: %1$s</string>
+    <string name="ai_problem_missing_name">Falta el nombre</string>
+    <string name="ai_problem_missing_cycle">Falta el ciclo · se usa 1 mes</string>
+    <string name="ai_problem_unrecognized_cycle">Ciclo no reconocido: %1$s</string>
+    <string name="ai_problem_invalid_date">Fecha no válida: %1$s</string>
+    <string name="ai_problem_invalid_time">Hora no válida: %1$s</string>
+    <string name="ai_problem_unknown_category">Categoría desconocida: %1$s · elige una</string>
+    <string name="ai_problem_unknown_account">Cuenta desconocida: %1$s</string>
+    <string name="ai_problem_no_account">Sin cuenta</string>
+</resources>

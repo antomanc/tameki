@@ -31,6 +31,7 @@
     <string name="settings_lang_it">Italiano</string>
     <string name="settings_lang_sr">Српски</string>
     <string name="settings_lang_hr">Hrvatski</string>
+    <string name="settings_lang_es">Español</string>
     <string name="settings_lang_system">Језик система</string>
     <string name="settings_biometric_lock">Закључавање отиском прста</string>
     <string name="settings_biometric_on">Закључавање отиском прста · Укључено</string>

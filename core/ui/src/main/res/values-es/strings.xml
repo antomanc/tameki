@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shared components. Every name is prefixed with ui_ so resources never collide across modules. -->
+    <string name="ui_dismiss">Descartar</string>
+    <string name="ui_backspace">Borrar</string>
+    <string name="ui_decimal_separator">Separador decimal</string>
+    <string name="ui_amount">Monto</string>
+
+    <!-- Expense / income / transfer -->
+    <string name="ui_kind_expense">Gasto</string>
+    <string name="ui_kind_income">Ingreso</string>
+    <string name="ui_kind_transfer">Transferencia</string>
+
+    <!-- Pace bar -->
+    <string name="ui_pace_labels">%1$s gastado · %2$s previsto a hoy</string>
+    <string name="ui_pace_a11y">%1$s gastado, %2$s previsto a hoy. %3$s</string>
+    <string name="ui_pace_on_track">Vas bien</string>
+    <string name="ui_pace_at_risk">Por encima del ritmo</string>
+    <string name="ui_pace_over">Presupuesto superado</string>
+
+    <!-- Insight card -->
+    <string name="ui_insight_yearly_amount">%1$s/año</string>
+
+    <!-- Rows -->
+    <string name="ui_category_suggested">Sugerida</string>
+    <string name="ui_transaction_pending">Por confirmar</string>
+    <string name="ui_transaction_delete">Eliminar</string>
+    <string name="ui_recurring_trial_ending">La prueba termina</string>
+    <string name="ui_recurring_price_up">Subió de precio</string>
+    <string name="ui_recurring_rarely_used">Poco usado</string>
+    <string name="ui_recurring_unused">Sin usar</string>
+
+    <!-- Charts -->
+    <string name="ui_chart_monthly_a11y">Gasto por mes: %1$s</string>
+    <string name="ui_chart_category_a11y">%1$s, %2$s, %3$d%% del gasto</string>
+    <string name="ui_chart_empty">Aún no hay datos</string>
+
+    <!-- Debug component gallery -->
+    <string name="ui_gallery_amounts">Montos</string>
+    <string name="ui_gallery_colors">Colores de datos</string>
+    <string name="ui_gallery_categories">Categorías</string>
+    <string name="ui_gallery_pace">Ritmo</string>
+    <string name="ui_gallery_rows">Filas</string>
+    <string name="ui_gallery_insight">Ahorro</string>
+    <string name="ui_gallery_input">Entrada</string>
+    <string name="ui_gallery_charts">Gráficos</string>
+    <string name="ui_gallery_states">Estados vacíos</string>
+
+    <!-- Seed category / account labels (resolved from seedKey) -->
+    <string name="ui_seed_category_groceries">Supermercado</string>
+    <string name="ui_seed_category_restaurant">Restaurante</string>
+    <string name="ui_seed_category_coffee">Café</string>
+    <string name="ui_seed_category_transport">Transporte</string>
+    <string name="ui_seed_category_fuel">Combustible</string>
+    <string name="ui_seed_category_home">Hogar</string>
+    <string name="ui_seed_category_utilities">Servicios</string>
+    <string name="ui_seed_category_phone">Teléfono</string>
+    <string name="ui_seed_category_internet">Internet</string>
+    <string name="ui_seed_category_health">Salud</string>
+    <string name="ui_seed_category_pharmacy">Farmacia</string>
+    <string name="ui_seed_category_sport">Deporte</string>
+    <string name="ui_seed_category_clothes">Ropa</string>
+    <string name="ui_seed_category_entertainment">Entretenimiento</string>
+    <string name="ui_seed_category_streaming">Streaming</string>
+    <string name="ui_seed_category_other_expense">Otros</string>
+    <string name="ui_seed_category_salary">Salario</string>
+    <string name="ui_seed_category_refund">Reembolso</string>
+    <string name="ui_seed_category_investment">Inversión</string>
+    <string name="ui_seed_category_gifts_income">Regalos</string>
+    <string name="ui_seed_category_other_income">Otros</string>
+    <string name="ui_seed_account_cash">Efectivo</string>
+    <string name="ui_seed_account_card">Tarjeta</string>
+    <string name="ui_unconverted_amount">+ %1$s sin convertir</string>
+    <string name="ui_amount_converted">≈ %1$s</string>
+</resources>
