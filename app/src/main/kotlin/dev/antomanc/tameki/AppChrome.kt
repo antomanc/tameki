@@ -4,15 +4,19 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.FloatingActionButtonMenu
 import androidx.compose.material3.FloatingActionButtonMenuItem
@@ -38,6 +42,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.antomanc.tameki.core.ui.theme.rememberMotionEnabled
+import dev.antomanc.tameki.core.ui.theme.spacing
 
 @Composable
 internal fun AppNavigationBar(
@@ -104,9 +109,8 @@ internal fun AppNavigationRail(
 internal enum class AddAction { QuickAdd, NewRecurring, ScanReceipt, PasteAi }
 
 /**
- * The add control: a single clean FAB. One tap creates immediately (a movement, or a recurring
- * payment on the Recurring tab) so logging stays under three seconds; a long-press expands a
- * Material 3 FAB menu with the other create actions, and tapping the rotated FAB closes it.
+ * The FAB creates a movement (or a recurring payment on Ricorrenti) with one tap.
+ * The caret and the FAB's long-press both open the menu for the other create actions.
  */
 @Composable
 internal fun AddFabMenu(
@@ -116,6 +120,7 @@ internal fun AddFabMenu(
     onAction: (AddAction) -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
+    val menuLabel = stringResource(R.string.fab_menu)
     BackHandler(enabled = expanded) { onExpandedChange(false) }
     val primary = if (onRecurringTab) AddAction.NewRecurring else AddAction.QuickAdd
     val extras = buildList {
@@ -127,30 +132,31 @@ internal fun AddFabMenu(
         expanded = expanded,
         horizontalAlignment = Alignment.End,
         button = {
-            AddFab(
-                expanded = expanded,
-                onClick = {
-                    if (expanded) {
-                        onExpandedChange(false)
-                    } else {
-                        onAction(primary)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.tight),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (!expanded) {
+                    FilledTonalIconButton(
+                        onClick = { onExpandedChange(true) },
+                        modifier = Modifier.size(MaterialTheme.spacing.touchTarget),
+                    ) {
+                        Icon(Icons.Default.KeyboardArrowUp, contentDescription = menuLabel)
                     }
-                },
-                onLongClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onExpandedChange(!expanded)
-                },
-                label = stringResource(
-                    if (expanded) {
-                        R.string.fab_menu
-                    } else if (onRecurringTab) {
-                        R.string.fab_new_recurring
-                    } else {
-                        R.string.fab_quick_add
+                }
+                AddFab(
+                    expanded = expanded,
+                    onClick = {
+                        if (expanded) onExpandedChange(false) else onAction(primary)
                     },
-                ),
-                menuLabel = stringResource(R.string.fab_menu),
-            )
+                    onLongClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onExpandedChange(!expanded)
+                    },
+                    label = if (expanded) menuLabel else stringResource(primary.label()),
+                    menuLabel = menuLabel,
+                )
+            }
         },
     ) {
         extras.forEach { action ->

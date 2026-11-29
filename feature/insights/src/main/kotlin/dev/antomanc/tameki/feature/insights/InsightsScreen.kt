@@ -340,10 +340,8 @@ fun InsightsScreen(
                                 label = it.label ?: stringResource(R.string.insights_uncategorized),
                                 amount = it.amount,
                                 categoryKey = it.categoryKey,
+                                onClick = it.categoryId?.let { id -> { onOpenCategory(id) } },
                             )
-                        },
-                        onClick = { index ->
-                            state.categories.getOrNull(index)?.categoryId?.let(onOpenCategory)
                         },
                     )
                 }

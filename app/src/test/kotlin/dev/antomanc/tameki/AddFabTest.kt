@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
@@ -71,6 +72,28 @@ class AddFabTest {
         }
         compose.onNodeWithContentDescription("Quick add").performTouchInput { longClick() }
         compose.onNodeWithContentDescription("Add or import").performClick()
+        compose.onNodeWithContentDescription("Quick add").assertExists()
+    }
+
+    @Test
+    fun caretOpensFabMenuWithoutStartingQuickAdd() {
+        var action: AddAction? = null
+        compose.setContent {
+            TamekiTheme(darkTheme = false, dynamicColor = false, motionEnabled = false) {
+                var expanded by remember { mutableStateOf(false) }
+                AddFabMenu(
+                    onRecurringTab = false,
+                    expanded = expanded,
+                    onExpandedChange = { expanded = it },
+                    onAction = { action = it },
+                )
+            }
+        }
+
+        compose.onNodeWithContentDescription("Add or import").performClick()
+        assertThat(action).isNull()
+        compose.onNodeWithText("Scan receipt").performClick()
+        assertThat(action).isEqualTo(AddAction.ScanReceipt)
         compose.onNodeWithContentDescription("Quick add").assertExists()
     }
 }

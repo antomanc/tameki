@@ -262,14 +262,17 @@ fun RecurringEditScreen(
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         )
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(CycleUnit.entries) { unit ->
-                                SelectableChip(
-                                    selected = state.cycleUnit == unit,
-                                    onClick = { onCycleUnit(unit) },
-                                    label = unitLabel(unit),
-                                )
-                            }
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(spacing.tight),
+                        verticalArrangement = Arrangement.spacedBy(spacing.tight),
+                    ) {
+                        CycleUnit.entries.forEach { unit ->
+                            SelectableChip(
+                                selected = state.cycleUnit == unit,
+                                onClick = { onCycleUnit(unit) },
+                                label = unitLabel(unit),
+                            )
                         }
                     }
                 }

@@ -184,20 +184,22 @@ fun MonthlyBars(
 
 /** One category of spending: the label and amount are the direct labels of the horizontal bar. */
 @Immutable
-data class CategoryBar(val label: String, val amount: Money, val categoryKey: String)
+data class CategoryBar(
+    val label: String,
+    val amount: Money,
+    val categoryKey: String,
+    val onClick: (() -> Unit)? = null,
+)
 
 /**
  * The category breakdown as horizontal bars, largest first, each with its fixed category hue, its
  * name and its amount at the edge of the bar. No pie, no legend, no percentages to decode: the
  * amount is the label.
- *
- * @param onClick optional row action (e.g. filter Activity by that category).
  */
 @Composable
 fun CategoryBars(
     rows: List<CategoryBar>,
     modifier: Modifier = Modifier,
-    onClick: ((Int) -> Unit)? = null,
 ) {
     if (rows.isEmpty()) {
         ChartEmpty(modifier)
@@ -209,7 +211,7 @@ fun CategoryBars(
     val motionEnabled = rememberMotionEnabled()
 
     Column(modifier) {
-        rows.forEachIndexed { index, row ->
+        rows.forEach { row ->
             val rowDescription = stringResource(
                 R.string.ui_chart_category_a11y,
                 row.label,
@@ -269,9 +271,9 @@ fun CategoryBars(
                     }
                 }
             }
-            if (onClick != null) {
+            if (row.onClick != null) {
                 Surface(
-                    onClick = { onClick(index) },
+                    onClick = row.onClick,
                     color = Color.Transparent,
                 ) {
                     Box(Modifier.clearAndSetSemantics { contentDescription = rowDescription }) {

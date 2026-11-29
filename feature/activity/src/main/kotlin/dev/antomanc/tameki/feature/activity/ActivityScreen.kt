@@ -286,79 +286,80 @@ fun ActivityScreen(
                 .fillMaxSize()
                 .padding(padding),
             contentPadding = PaddingValues(
-                start = spacing.gutter,
-                end = spacing.gutter,
                 top = spacing.group,
                 bottom = spacing.section + 72.dp,
             ),
         ) {
+            val gutter = Modifier.padding(horizontal = spacing.gutter)
             item(key = "header") {
-                TextField(
-                    value = state.queryText,
-                    onValueChange = onQueryChange,
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    shape = CircleShape,
-                    placeholder = { Text(stringResource(R.string.activity_search)) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = null,
+                Column(gutter) {
+                    TextField(
+                        value = state.queryText,
+                        onValueChange = onQueryChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        shape = CircleShape,
+                        placeholder = { Text(stringResource(R.string.activity_search)) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = null,
+                            )
+                        },
+                        // Search clears itself: "Clear filters" below must never erase a typed query.
+                        trailingIcon = if (state.queryText.isNotEmpty()) {
+                            {
+                                IconButton(onClick = { onQueryChange("") }) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = stringResource(R.string.activity_clear_search),
+                                    )
+                                }
+                            }
+                        } else {
+                            null
+                        },
+                        colors = TextFieldDefaults.colors(
+                            // Highest container shade: the pill must read on dark paper too.
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent,
+                            disabledIndicatorColor = Color.Transparent,
+                        ),
+                    )
+                    Spacer(Modifier.height(spacing.tight))
+                    PeriodChips(filters = state.filters, onApply = onApplyFilters)
+                    if (state.filters.hasSheetFacets) {
+                        Spacer(Modifier.height(spacing.tight))
+                        ActiveFilterChips(
+                            filters = state.filters,
+                            categories = state.categories,
+                            accounts = state.accounts,
+                            onApply = onApplyFilters,
                         )
-                    },
-                    // Search clears itself: "Clear filters" below must never erase a typed query.
-                    trailingIcon = if (state.queryText.isNotEmpty()) {
-                        {
-                            IconButton(onClick = { onQueryChange("") }) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = stringResource(R.string.activity_clear_search),
-                                )
+                        if (headerClearVisible) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End,
+                            ) {
+                                // The period chips above are a separate control: clearing the sheet's
+                                // facets must not silently move the period selection.
+                                TextButton(onClick = { onApplyFilters(state.filters.clearedSheetFacets()) }) {
+                                    Text(stringResource(R.string.activity_clear_filters))
+                                }
                             }
                         }
                     } else {
-                        null
-                    },
-                    colors = TextFieldDefaults.colors(
-                        // Highest container shade: the pill must read on dark paper too.
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent,
-                        disabledIndicatorColor = Color.Transparent,
-                    ),
-                )
-                Spacer(Modifier.height(spacing.tight))
-                PeriodChips(filters = state.filters, onApply = onApplyFilters)
-                if (state.filters.hasSheetFacets) {
-                    Spacer(Modifier.height(spacing.tight))
-                    ActiveFilterChips(
-                        filters = state.filters,
-                        categories = state.categories,
-                        accounts = state.accounts,
-                        onApply = onApplyFilters,
-                    )
-                    if (headerClearVisible) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End,
-                        ) {
-                            // The period chips above are a separate control: clearing the sheet's
-                            // facets must not silently move the period selection.
-                            TextButton(onClick = { onApplyFilters(state.filters.clearedSheetFacets()) }) {
-                                Text(stringResource(R.string.activity_clear_filters))
-                            }
-                        }
+                        Spacer(Modifier.height(spacing.tight))
                     }
-                } else {
-                    Spacer(Modifier.height(spacing.tight))
                 }
             }
             if (state.inbox.isNotEmpty()) {
                 item(key = "inbox-header") {
                     SectionHeader(
                         title = stringResource(R.string.activity_inbox),
-                        modifier = Modifier.animateItem(),
+                        modifier = Modifier.animateItem().then(gutter),
                     )
                 }
                 items(state.inbox, key = { "inbox-${it.item.id}" }) { row ->
@@ -367,7 +368,7 @@ fun ActivityScreen(
                         onAccept = { onAcceptInbox(row.item) },
                         onReview = { onReviewInbox(row.item) },
                         onDismiss = { onDismissInbox(row.item.id) },
-                        modifier = Modifier.animateItem(),
+                        modifier = Modifier.animateItem().then(gutter),
                     )
                 }
             }
@@ -383,7 +384,7 @@ fun ActivityScreen(
                         }
                         is ActivityListItem.Row -> item(key = "t-${peeked.transaction.id}") {
                             paging[index]
-                            SwipeRow(peeked, onDelete, onEdit, modifier = Modifier.animateItem())
+                            SwipeRow(peeked, onDelete, onEdit, modifier = Modifier.animateItem().then(gutter))
                         }
                         null -> item(key = "placeholder-$index") {
                             paging[index]
@@ -397,7 +398,7 @@ fun ActivityScreen(
                             StickyDay(item, state.baseCurrency)
                         }
                         is ActivityListItem.Row -> item(key = "t-${item.transaction.id}") {
-                            SwipeRow(item, onDelete, onEdit, modifier = Modifier.animateItem())
+                            SwipeRow(item, onDelete, onEdit, modifier = Modifier.animateItem().then(gutter))
                         }
                     }
                 }
@@ -410,7 +411,7 @@ fun ActivityScreen(
                     // the screen and this message would only repeat it.
                     item(key = "empty") {
                         EmptyState(
-                            modifier = Modifier.animateItem(),
+                            modifier = Modifier.animateItem().then(gutter),
                             title = stringResource(R.string.activity_empty_title),
                             actionLabel = stringResource(R.string.activity_add_movement),
                             onAction = onAddMovement,
@@ -421,12 +422,14 @@ fun ActivityScreen(
                     val noMatch = state.filters.noMatch
                     if (noMatch != null) {
                         item {
-                            NoMatchEmpty(
-                                reason = noMatch,
-                                filters = state.filters,
-                                onQueryChange = onQueryChange,
-                                onApplyFilters = onApplyFilters,
-                            )
+                            Box(gutter) {
+                                NoMatchEmpty(
+                                    reason = noMatch,
+                                    filters = state.filters,
+                                    onQueryChange = onQueryChange,
+                                    onApplyFilters = onApplyFilters,
+                                )
+                            }
                         }
                     }
                 }
@@ -434,6 +437,7 @@ fun ActivityScreen(
                 ActivityEmptyKind.ERROR -> item {
                     EmptyState(
                         title = stringResource(R.string.activity_load_failed),
+                        modifier = gutter,
                         actionLabel = stringResource(R.string.activity_retry),
                         onAction = { paging?.retry() },
                     )

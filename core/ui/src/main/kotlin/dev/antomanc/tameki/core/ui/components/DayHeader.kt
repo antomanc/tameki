@@ -13,6 +13,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.antomanc.tameki.core.model.CurrencyCode
@@ -20,13 +22,14 @@ import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.ui.R
 import dev.antomanc.tameki.core.ui.format.rememberMoneyFormatter
 import dev.antomanc.tameki.core.ui.theme.TamekiType
+import dev.antomanc.tameki.core.ui.theme.spacing
 
 /**
  * The sticky separator between days in Activity: the day on the left, its net total on the right.
  * The total is ink, not a verdict; the background is the paper colour so rows scroll underneath
  * without bleeding through.
  *
- * The caller supplies horizontal gutters and sticks the header (a `stickyHeader` in a lazy list).
+ * The background fills the list width. The text uses the same gutters as the surrounding rows.
  * [unconverted] is shown as muted lines when foreign amounts lack a rate (never dropped silently).
  */
 @Composable
@@ -38,21 +41,23 @@ fun DayHeader(
     baseCurrency: CurrencyCode? = null,
 ) {
     val formatter = rememberMoneyFormatter(baseCurrency = baseCurrency)
+    val spacing = MaterialTheme.spacing
     // A raised sticky surface, plus a hairline at the bottom edge: while rows scroll under it the
     // header keeps enough weight to read as a separator rather than as a floating row.
     Column(
         modifier = modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceContainer)
-            .padding(top = 20.dp, bottom = 8.dp),
+            .padding(start = spacing.gutter, end = spacing.gutter, top = spacing.between),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(spacing.tight),
         ) {
             Text(
                 text = label,
+                modifier = Modifier.weight(1f).semantics { heading() },
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -72,7 +77,7 @@ fun DayHeader(
             )
         }
         HorizontalDivider(
-            modifier = Modifier.padding(top = 6.dp),
+            modifier = Modifier.padding(top = spacing.tight),
             thickness = 1.dp,
             // `outline`, not `outlineVariant`: a sticky header needs a ≥3:1 edge against the paper
             // (≈3.8:1 light, ≈5.7:1 dark), so rows scrolling underneath have a visible boundary.
