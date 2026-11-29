@@ -45,6 +45,8 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxDefaults
+import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.Surface
@@ -54,7 +56,6 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberBottomSheetState
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -540,24 +541,24 @@ private fun SwipeRow(
     // only, deletion is feedback, not an error.
     // The dismissal is accepted: the row keeps its swiped-away position while Room and paging
     // catch up, instead of snapping back and then vanishing. The list removes it by key, so it
-    // cannot stay dismissed forever; a restored row (Undo) is reset below.
+    // cannot stay dismissed forever.
     key(item.transaction.id) {
         val haptics = LocalHapticFeedback.current
         val deleteLabel = stringResource(R.string.activity_delete)
-        val dismissState = rememberSwipeToDismissBoxState()
-        // A LazyColumn item keeps its saveable swipe state for the same key. An Undo brings the
-        // transaction back under that key; without this reset the restored row would be born
-        // already dismissed and look permanently empty.
-        LaunchedEffect(item.transaction.id) {
-            if (dismissState.currentValue != SwipeToDismissBoxValue.Settled) {
-                dismissState.reset()
-            }
-        }
+        val threshold = SwipeToDismissBoxDefaults.positionalThreshold
+        // Deliberately not saveable. Material calls onDismiss as soon as a box composes in a
+        // dismissed state, and a LazyColumn restores saveable state for a returning key: after
+        // Undo the row came back already swiped away and was deleted again on the spot.
+        val dismissState = remember { SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, threshold) }
+        // onDismiss also re-runs whenever its lambda changes while the row waits to leave the
+        // list: one swipe is one delete.
+        var deleteSent by remember { mutableStateOf(false) }
         SwipeToDismissBox(
             state = dismissState,
             modifier = modifier.clipToBounds(),
             onDismiss = { value ->
-                if (value == SwipeToDismissBoxValue.EndToStart) {
+                if (value == SwipeToDismissBoxValue.EndToStart && !deleteSent) {
+                    deleteSent = true
                     haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                     onDelete(item.transaction.id)
                 }
