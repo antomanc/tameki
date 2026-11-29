@@ -39,8 +39,11 @@ class TransactionRepositoryImpl(
             source = b.source,
             tag = b.tag,
             ftsQuery = b.ftsQuery,
+            transfersToFix = b.transfersToFix,
         ).map { list -> list.map { it.toDomain() } }
     }
+
+    override fun observeTransfersToFixCount(): Flow<Int> = dao.observeTransfersToFixCount()
 
     fun paging(filter: TransactionFilter = TransactionFilter()): Flow<PagingData<Transaction>> {
         val b = filter.bind()
@@ -55,6 +58,7 @@ class TransactionRepositoryImpl(
                     source = b.source,
                     tag = b.tag,
                     ftsQuery = b.ftsQuery,
+                    transfersToFix = b.transfersToFix,
                 )
             },
         ).flow.map { pagingData -> pagingData.map { it.toDomain() } }
@@ -70,6 +74,7 @@ class TransactionRepositoryImpl(
             source = b.source,
             tag = b.tag,
             ftsQuery = b.ftsQuery,
+            transfersToFix = b.transfersToFix,
         ).map { rows ->
             rows.groupBy { it.day to it.currency }
                 .map { (key, group) ->

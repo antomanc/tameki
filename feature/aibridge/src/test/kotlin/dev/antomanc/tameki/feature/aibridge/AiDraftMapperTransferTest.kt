@@ -86,4 +86,27 @@ class AiDraftMapperTransferTest {
         assertThat(resolved.problems).isEmpty()
         assertThat(AiDraftMapper.toTransaction(resolved, clock)?.toAccountId).isNull()
     }
+
+    @Test
+    fun transferWithoutASourceIsFlaggedAndSkipped() {
+        val resolved = resolve(transfer(to = "Bank").copy(accountHint = null))
+        assertThat(resolved.accountId).isNull()
+        assertThat(resolved.problems.map { it.code }).containsExactly(ProblemCode.NO_ACCOUNT)
+        assertThat(AiDraftMapper.toTransaction(resolved, clock)).isNull()
+    }
+
+    @Test
+    fun expenseWithoutASourceStillUsesTheFirstAccount() {
+        val resolved = resolve(transfer(to = null).copy(kind = TransactionKind.EXPENSE, accountHint = null))
+        assertThat(resolved.accountId).isEqualTo(1L)
+        assertThat(resolved.problems).isEmpty()
+    }
+
+    @Test
+    fun archivedDestinationIsNeverMatched() {
+        val withArchived = accounts + Account(id = 4, name = "Old", currency = eur, type = AccountType.SAVINGS, archived = true)
+        val resolved = AiDraftMapper.resolveTransaction(transfer(to = "Old"), emptyList(), withArchived, path = "transactions[0]")
+        assertThat(resolved.toAccountId).isNull()
+        assertThat(resolved.problems.single().code).isEqualTo(ProblemCode.TRANSFER_NO_DESTINATION)
+    }
 }

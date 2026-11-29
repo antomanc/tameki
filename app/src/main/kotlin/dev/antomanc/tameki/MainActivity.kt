@@ -79,7 +79,6 @@ import dev.antomanc.tameki.core.model.entity.Recurring
 import dev.antomanc.tameki.core.model.entity.Transaction
 import dev.antomanc.tameki.core.model.entity.TransactionKind
 import dev.antomanc.tameki.core.model.entity.TransactionSource
-import dev.antomanc.tameki.core.model.entity.TransferRules
 import dev.antomanc.tameki.core.model.lock.AppLockEvent
 import dev.antomanc.tameki.core.model.repository.AccountRepository
 import dev.antomanc.tameki.core.model.repository.CategoryRepository
@@ -422,27 +421,19 @@ private fun TamekiRoot(
                         val accs = accounts.observeAll().first()
                         val cats = categories.observeAll().first()
                         val memory = categories.observeMerchantCategoryMemory().first()
-                        val hint = result.draft.accountHint
-                        // A hint that names no account opens the sheet: a silent save must never
-                        // guess which account the money came from.
-                        val accountId = if (hint != null) {
-                            accs.firstOrNull { it.name.equals(hint, ignoreCase = true) }?.id
-                        } else {
-                            accs.firstOrNull()?.id
-                        }
-                        // A transfer saves silently only when it can credit its destination: a
-                        // missing, unknown or cross-currency target opens the sheet, which names
-                        // the problem, instead of booking one side.
+                        // Never a guess: an unknown hint, a transfer without both accounts named,
+                        // or one that breaks the transfer rule opens the sheet, which names the
+                        // problem, instead of booking one side.
                         val transfer = result.draft.kind == TransactionKind.TRANSFER
-                        val allAccounts = accounts.observeAll(includeArchived = true).first()
-                        val toAccountId = if (transfer) {
-                            TransferRules.accountByHint(result.draft.toAccountHint, accs)?.id
-                        } else {
-                            null
-                        }
-                        val transferValid = !transfer ||
-                            TransferRules.check(accountId, toAccountId, amount.currency, allAccounts) == null
-                        if (accountId != null && transferValid) {
+                        val target = SilentSavePolicy.target(
+                            draft = result.draft,
+                            amountCurrency = amount.currency,
+                            active = accs,
+                            all = accounts.observeAll(includeArchived = true).first(),
+                        )
+                        if (target != null) {
+                            val accountId = target.accountId
+                            val toAccountId = target.toAccountId
                             val categoryId = if (transfer) {
                                 null
                             } else {

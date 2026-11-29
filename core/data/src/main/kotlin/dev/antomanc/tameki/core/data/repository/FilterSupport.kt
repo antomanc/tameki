@@ -11,6 +11,7 @@ internal data class BoundFilter(
     val source: String?,
     val tag: String?,
     val ftsQuery: String?,
+    val transfersToFix: Boolean,
 )
 
 internal fun TransactionFilter.bind(): BoundFilter {
@@ -25,6 +26,7 @@ internal fun TransactionFilter.bind(): BoundFilter {
         source = source?.name,
         tag = tag?.trim()?.takeIf { it.isNotEmpty() },
         ftsQuery = fts,
+        transfersToFix = transfersToFix,
     )
 }
 

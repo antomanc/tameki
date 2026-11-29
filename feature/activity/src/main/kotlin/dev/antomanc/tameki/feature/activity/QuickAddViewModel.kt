@@ -329,12 +329,16 @@ class QuickAddViewModel(
     /**
      * Picks the account. The amount follows the account's currency only while it was in the old
      * account's currency: a foreign amount from a receipt, a draft or an edit keeps its currency.
+     * A transfer with a typed amount never follows: relabelling €50 as $50 would invent a
+     * conversion, so the sheet names the mismatch until the amount is cleared or retyped.
      */
     fun setAccount(id: Long) {
         _state.update { s ->
             val previous = s.accounts.firstOrNull { it.id == s.accountId }
             val next = s.accounts.firstOrNull { it.id == id }
-            val followAccount = next != null && (previous == null || s.currency == previous.currency)
+            val typedTransfer = s.kind == TransactionKind.TRANSFER && s.money().minor != 0L
+            val followAccount = next != null && !typedTransfer &&
+                (previous == null || s.currency == previous.currency)
             s.copy(accountId = id, currency = if (followAccount) next.currency else s.currency)
                 .withTransferCurrency()
         }

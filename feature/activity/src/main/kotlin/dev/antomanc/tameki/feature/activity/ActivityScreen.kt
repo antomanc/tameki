@@ -334,8 +334,12 @@ fun ActivityScreen(
                             disabledIndicatorColor = Color.Transparent,
                         ),
                     )
-                    Spacer(Modifier.height(spacing.tight))
-                    PeriodChips(filters = state.filters, onApply = onApplyFilters)
+                    // The fix list shows every broken transfer whatever the period, so the period
+                    // chips step aside while it is on instead of narrowing nothing.
+                    if (!state.filters.transfersToFix) {
+                        Spacer(Modifier.height(spacing.tight))
+                        PeriodChips(filters = state.filters, onApply = onApplyFilters)
+                    }
                     if (state.transfersToFix > 0 && !state.filters.transfersToFix) {
                         Spacer(Modifier.height(spacing.tight))
                         TransfersToFixNotice(
@@ -599,9 +603,11 @@ private fun SwipeRow(
                 modifier = Modifier.fillMaxWidth(),
                 containerColor = MaterialTheme.colorScheme.background,
                 meta = item.meta,
-                // A broken transfer says what is wrong on its own row; tapping it opens the edit
-                // sheet, where the same line explains why Save waits.
-                note = item.transferProblem?.let { transferProblemText(it) },
+                // A broken transfer says what is wrong on its own amber line, the same one the edit
+                // sheet shows under the accounts; tapping the row opens that sheet.
+                supporting = item.transferProblem?.let { problem ->
+                    { TransferProblemLine(problem = problem) }
+                },
                 income = item.income,
                 onClick = { onEdit(item.transaction.id) },
                 // TalkBack cannot swipe: the destructive action lives on the row's own merged
@@ -1017,7 +1023,7 @@ internal fun sampleActivityTransfersToFixItems(): List<ActivityListItem> {
         occurredAt = LocalDateTime.of(2026, 11, 18, 9, 30),
     )
     return listOf(
-        ActivityListItem.Header(date = day, label = "Oggi", net = Money(0, eur)),
+        ActivityListItem.Header(date = day, label = "Oggi", net = null),
         ActivityListItem.Row(
             transaction = transfer,
             title = "Carta",
@@ -1033,6 +1039,14 @@ internal fun sampleActivityTransfersToFixItems(): List<ActivityListItem> {
             meta = "Carta · 08:05",
             income = false,
             transferProblem = TransferProblem.AccountCurrenciesDiffer(eur, CurrencyCode("USD")),
+        ),
+        ActivityListItem.Row(
+            transaction = transfer.copy(id = 22, toAccountId = 5, amount = Money(30000, eur)),
+            title = "Carta",
+            categoryKey = "other",
+            meta = "Carta · 07:40",
+            income = false,
+            transferProblem = TransferProblem.ArchivedDestination,
         ),
     )
 }

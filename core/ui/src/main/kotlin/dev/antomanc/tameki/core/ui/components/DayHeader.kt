@@ -31,11 +31,12 @@ import dev.antomanc.tameki.core.ui.theme.spacing
  *
  * The background fills the list width. The text uses the same gutters as the surrounding rows.
  * [unconverted] is shown as muted lines when foreign amounts lack a rate (never dropped silently).
+ * A null [total] leaves the amount off, for lists where a day total means nothing.
  */
 @Composable
 fun DayHeader(
     label: String,
-    total: Money,
+    total: Money?,
     modifier: Modifier = Modifier,
     unconverted: List<Money> = emptyList(),
     baseCurrency: CurrencyCode? = null,
@@ -61,12 +62,14 @@ fun DayHeader(
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            AmountText(
-                amount = total,
-                style = TamekiType.amountSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                animateChanges = false,
-            )
+            if (total != null) {
+                AmountText(
+                    amount = total,
+                    style = TamekiType.amountSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    animateChanges = false,
+                )
+            }
         }
         unconverted.forEach { amount ->
             Text(

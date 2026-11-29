@@ -5,6 +5,8 @@ The app never calls an LLM API; the user copies a prompt, pastes JSON back (or o
 
 Machine-readable schema: [`ai-format.schema.json`](ai-format.schema.json).
 
+Settings → JSON export writes the journal in this format (with `time` and, for transfers, `to_account`), so an export comes back in through the AI import.
+
 ## Envelope
 
 ```json

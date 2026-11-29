@@ -58,9 +58,12 @@ data class ActivityFilters(
 internal val ActivityFilters.hasSheetFacets: Boolean
     get() = categoryId != null || accountId != null || source != null || tag != null || transfersToFix
 
-/** The period preset narrows the list even though the sheet does not own it. */
+/**
+ * The period preset narrows the list even though the sheet does not own it. The fix list ignores
+ * the period (and hides its chips), so there it narrows nothing.
+ */
 internal val ActivityFilters.hasPeriod: Boolean
-    get() = period != ActivityPeriod.ANY
+    get() = period != ActivityPeriod.ANY && !transfersToFix
 
 /** True when anything other than the free-text query narrows the list. */
 internal val ActivityFilters.hasFacets: Boolean
@@ -128,7 +131,8 @@ sealed interface ActivityListItem {
     data class Header(
         val date: LocalDate,
         val label: String,
-        val net: Money,
+        /** The day's net in the base currency; null where a day amount means nothing (fix list). */
+        val net: Money?,
         val unconverted: List<Money> = emptyList(),
     ) : ActivityListItem
     data class Row(

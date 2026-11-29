@@ -11,6 +11,15 @@ sealed interface TransferProblem {
     /** No destination, or one that names no known account. */
     data object NoDestination : TransferProblem
 
+    /**
+     * The destination is archived. Balances only count active accounts, so the source would be
+     * debited and no visible account credited.
+     */
+    data object ArchivedDestination : TransferProblem
+
+    /** No source, or one that names no known account. */
+    data object NoSource : TransferProblem
+
     /** Source and destination are the same account. */
     data object SameAccount : TransferProblem
 
@@ -24,13 +33,18 @@ sealed interface TransferProblem {
 /**
  * The one rule every transfer writer (Quick add, edit, CSV, AI, automation, capture) checks before
  * saving, and the one the journal uses to flag stored transfers that need a fix. Pure.
+ *
+ * The database counts and lists the same rows in SQL (`TransactionDao`); a test in core:data keeps
+ * the two in step.
  */
 object TransferRules {
     /**
      * Checks a transfer from [fromAccountId] to [toAccountId] carrying an amount in
      * [amountCurrency]. [accounts] must include archived accounts, so a transfer to an archived
-     * account is not mistaken for one without a destination. An unknown source is not this rule's
-     * concern: only the destination side and the shared currency are.
+     * account is named as such rather than mistaken for one without a destination.
+     *
+     * The destination is checked first (missing, same as the source, unknown, archived), then the
+     * source (missing or unknown), then the currencies once both accounts are known.
      *
      * @return null when the transfer is valid.
      */
@@ -43,7 +57,8 @@ object TransferRules {
         if (toAccountId == null) return TransferProblem.NoDestination
         if (toAccountId == fromAccountId) return TransferProblem.SameAccount
         val to = accounts.firstOrNull { it.id == toAccountId } ?: return TransferProblem.NoDestination
-        val from = accounts.firstOrNull { it.id == fromAccountId } ?: return null
+        if (to.archived) return TransferProblem.ArchivedDestination
+        val from = accounts.firstOrNull { it.id == fromAccountId } ?: return TransferProblem.NoSource
         if (from.currency != to.currency) {
             return TransferProblem.AccountCurrenciesDiffer(from = from.currency, to = to.currency)
         }
@@ -69,13 +84,16 @@ object TransferRules {
         transactions.filter { problemOf(it, accounts) != null }
 
     /**
-     * Resolves a destination hint (CSV cell, AI field, automation extra) to an account by name or
-     * custom name, ignoring case and surrounding blanks. Never guesses: no match is null.
+     * Resolves an account hint (CSV cell, AI field, automation extra) to an active account by name
+     * or custom name, ignoring case and surrounding blanks. Archived accounts never match: an old
+     * archived "Cash" must not win over the active one, and a transfer into an archived account
+     * would credit nothing. Never guesses: no match is null.
      */
     fun accountByHint(hint: String?, accounts: Collection<Account>): Account? {
         val key = hint?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         return accounts.firstOrNull {
-            it.name.equals(key, ignoreCase = true) || it.customName?.equals(key, ignoreCase = true) == true
+            !it.archived &&
+                (it.name.equals(key, ignoreCase = true) || it.customName?.equals(key, ignoreCase = true) == true)
         }
     }
 }

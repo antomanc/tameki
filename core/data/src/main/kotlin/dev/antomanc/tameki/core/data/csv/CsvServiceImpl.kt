@@ -135,15 +135,16 @@ class CsvServiceImpl(
             val money = if (amount.currency == currency) amount else Money(amount.minor, currency)
             val kind = resolveKind(row.kind, money, options.signConvention) ?: continue
             val transfer = kind == TransactionKind.TRANSFER
-            // The preview already rejected invalid transfers; never book one on a single side.
+            val absolute = if (money.minor < 0) Money(-money.minor, money.currency) else money
+            // The preview already reported invalid transfers; the import applies the same full rule
+            // again (destination, archive, currencies), so none is ever booked on a single side.
             val toAccountId = if (transfer) {
-                TransferRules.accountByHint(row.toAccount, accountList)?.id
-                    ?.takeIf { it != accountId }
-                    ?: continue
+                val to = TransferRules.accountByHint(row.toAccount, accountList)
+                if (TransferRules.check(accountId, to?.id, absolute.currency, accountList) != null) continue
+                to?.id
             } else {
                 null
             }
-            val absolute = if (money.minor < 0) Money(-money.minor, money.currency) else money
             val occurredAt = LocalDateTime.of(date, LocalTime.NOON)
             val merchant = row.merchant
             val existing = if (db != null) {
@@ -312,8 +313,11 @@ class CsvServiceImpl(
         val to = TransferRules.accountByHint(toHint, accountList)
         return when (val problem = TransferRules.check(fromId, to?.id, amountCurrency, accountList)) {
             null -> null
-            TransferProblem.NoDestination ->
+            // Hints resolve to active accounts only, so an archived name reads as unknown here.
+            TransferProblem.NoDestination, TransferProblem.ArchivedDestination ->
                 CsvProblem(lineNumber, CsvProblemKind.TRANSFER_NO_DESTINATION, toHint)
+            // The caller passes a resolved source, so this only guards the exhaustive when.
+            TransferProblem.NoSource -> CsvProblem(lineNumber, CsvProblemKind.UNKNOWN_ACCOUNT)
             TransferProblem.SameAccount ->
                 CsvProblem(lineNumber, CsvProblemKind.TRANSFER_SAME_ACCOUNT, toHint)
             is TransferProblem.AccountCurrenciesDiffer -> CsvProblem(

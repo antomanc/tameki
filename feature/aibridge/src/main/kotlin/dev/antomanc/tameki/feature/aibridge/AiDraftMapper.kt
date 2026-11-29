@@ -60,9 +60,16 @@ object AiDraftMapper {
                 draft.categoryHint,
             )
         }
+        val transfer = draft.kind == TransactionKind.TRANSFER
         val accountId = draft.accountHint?.let { hint ->
             accounts.firstOrNull { it.name.equals(hint, ignoreCase = true) }?.id
-        } ?: accounts.firstOrNull()?.id
+        } ?: if (transfer) {
+            // A transfer never borrows the first account as its source: without a named source
+            // the row carries NO_ACCOUNT and is skipped until the user picks one.
+            null
+        } else {
+            accounts.firstOrNull()?.id
+        }
         if (draft.accountHint != null && accounts.none { it.name.equals(draft.accountHint, ignoreCase = true) }) {
             problems += Problem(
                 path,
@@ -74,7 +81,7 @@ object AiDraftMapper {
         if (accountId == null) {
             problems += Problem(path, "No account", ProblemCode.NO_ACCOUNT)
         }
-        val toAccountId = if (draft.kind == TransactionKind.TRANSFER) {
+        val toAccountId = if (transfer) {
             TransferRules.accountByHint(draft.toAccountHint, accounts)?.id
         } else {
             null
@@ -107,12 +114,15 @@ object AiDraftMapper {
             ?: return emptyList()
         return listOf(
             when (problem) {
-                TransferProblem.NoDestination -> Problem(
+                // Hints resolve to active accounts only, so an archived name reads as unknown.
+                TransferProblem.NoDestination, TransferProblem.ArchivedDestination -> Problem(
                     "$path.to_account",
                     "No destination account",
                     ProblemCode.TRANSFER_NO_DESTINATION,
                     draft.toAccountHint?.trim()?.takeIf { it.isNotEmpty() },
                 )
+                // Only reachable with a source id outside [accounts]; NO_ACCOUNT names it.
+                TransferProblem.NoSource -> Problem(path, "No account", ProblemCode.NO_ACCOUNT)
                 TransferProblem.SameAccount -> Problem(
                     "$path.to_account",
                     "Same source and destination account",

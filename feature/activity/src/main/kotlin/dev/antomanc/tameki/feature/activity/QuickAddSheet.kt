@@ -294,10 +294,16 @@ fun QuickAddContent(
             // Each dropdown is anchored inside its own Box so it opens directly under its chip.
             FadingScrollRow(modifier = Modifier.fillMaxWidth()) {
                 val selectedAccount = state.accounts.firstOrNull { it.id == state.accountId }
-                val accountName = selectedAccount?.displayName()
+                // An edit may point at an archived account the pickers no longer offer: the chip
+                // still names it, and the amber line below says why Save waits.
+                val accountName = (selectedAccount ?: state.allAccounts.firstOrNull { it.id == state.accountId })
+                    ?.displayName()
                     ?: stringResource(R.string.activity_chip_account)
                 if (state.kind == TransactionKind.TRANSFER) {
-                    val toName = state.accounts.firstOrNull { it.id == state.toAccountId }?.displayName()
+                    val toName = (
+                        state.accounts.firstOrNull { it.id == state.toAccountId }
+                            ?: state.allAccounts.firstOrNull { it.id == state.toAccountId }
+                        )?.displayName()
                         ?: stringResource(R.string.activity_chip_to_account)
                     TransferAccountsControl(
                         fromName = accountName,
@@ -633,23 +639,27 @@ private fun ReceiptChip(
     }
 }
 
-/** One fact about why a transfer cannot be saved, in amber: attention, never error red. */
+/**
+ * One fact about why a transfer cannot be saved, in amber: attention, never error red. Shared by
+ * the sheet (under the accounts) and the journal's fix list (under the row).
+ */
 @Composable
-private fun TransferProblemLine(problem: TransferProblem) {
+internal fun TransferProblemLine(problem: TransferProblem, modifier: Modifier = Modifier) {
     val text = transferProblemText(problem)
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(top = MaterialTheme.spacing.tight)
             .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-        verticalAlignment = Alignment.CenterVertically,
+        // Top: at 200% the reason wraps, and the icon belongs to its first line.
+        verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Icon(
             imageVector = Icons.Outlined.ErrorOutline,
             contentDescription = null,
             tint = MaterialTheme.tamekiColors.amber,
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.padding(top = 1.dp).size(18.dp),
         )
         Text(
             text = text,
@@ -664,6 +674,8 @@ private fun TransferProblemLine(problem: TransferProblem) {
 @Composable
 internal fun transferProblemText(problem: TransferProblem): String = when (problem) {
     TransferProblem.NoDestination -> stringResource(R.string.activity_transfer_no_destination)
+    TransferProblem.ArchivedDestination -> stringResource(R.string.activity_transfer_archived_destination)
+    TransferProblem.NoSource -> stringResource(R.string.activity_transfer_no_source)
     TransferProblem.SameAccount -> stringResource(R.string.activity_transfer_same_account)
     is TransferProblem.AccountCurrenciesDiffer -> stringResource(
         R.string.activity_transfer_currencies_differ,
@@ -938,6 +950,17 @@ internal fun sampleQuickAddTransfer(): QuickAddUiState = sampleQuickAddEmpty().c
     accountId = 1,
     toAccountId = 3,
 )
+
+/** Editing a stored transfer into an archived account: the chip names it, Save waits for a fix. */
+internal fun sampleQuickAddTransferArchived(): QuickAddUiState = sampleQuickAddTransfer().let { base ->
+    val archived = Account(5, "Libretto", CurrencyCode("EUR"), AccountType.SAVINGS, archived = true)
+    base.copy(
+        mode = QuickAddMode.Edit(8),
+        allAccounts = base.accounts + archived,
+        toAccountId = 5,
+        flagMissingDestination = true,
+    )
+}
 
 /** Editing a stored transfer whose destination holds another currency: Save waits for a fix. */
 internal fun sampleQuickAddTransferInvalid(): QuickAddUiState = sampleQuickAddTransfer().copy(

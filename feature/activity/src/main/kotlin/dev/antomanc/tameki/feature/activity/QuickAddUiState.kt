@@ -111,9 +111,14 @@ data class QuickAddUiState(
             TransferRules.check(accountId, toAccountId, currency, allAccounts.ifEmpty { accounts })
         }
 
-    /** The problem the sheet names under the accounts, if any. */
+    /**
+     * The problem the sheet names under the accounts, if any. A missing side on a transfer the
+     * user is still building is unfinished, not wrong, so it is named only for prefilled sheets.
+     */
     val visibleTransferProblem: TransferProblem?
-        get() = transferProblem?.takeIf { it != TransferProblem.NoDestination || flagMissingDestination }
+        get() = transferProblem?.takeIf {
+            flagMissingDestination || (it != TransferProblem.NoDestination && it != TransferProblem.NoSource)
+        }
 
     /** The form is complete: an account, a positive amount, and for a transfer a valid target. */
     val formValid: Boolean

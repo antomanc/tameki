@@ -497,6 +497,7 @@ class ActivityViewModelTest {
                 4L to transfer(4, 3),
                 9L to expense,
             ),
+            ledger = ledger,
         )
         val vm = viewModel(transactions, accounts = ledger)
         val keys = mutableListOf<ActivityViewModel.PagingKey>()
@@ -549,5 +550,100 @@ class ActivityViewModelTest {
         assertThat(rows.getValue(1L).transferProblem).isNull()
         assertThat(rows.getValue(2L).transferProblem)
             .isEqualTo(dev.antomanc.tameki.core.model.entity.TransferProblem.NoDestination)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun theFixListIgnoresThePeriodAndItsHeadersCarryNoAmount() = runTest {
+        val ledger = listOf(Account(1, "Card", eur, AccountType.CARD))
+        val old = Transaction(
+            id = 1L,
+            kind = TransactionKind.TRANSFER,
+            amount = Money(5_000, eur),
+            accountId = 1L,
+            occurredAt = LocalDateTime.of(2025, 3, 2, 9, 0),
+        )
+        val transactions = FakeTransactionRepository(mutableMapOf(1L to old), ledger = ledger)
+        val vm = viewModel(transactions, accounts = ledger)
+        val keys = mutableListOf<ActivityViewModel.PagingKey>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.pagingKeys.collect { keys += it } }
+        advanceUntilIdle()
+
+        // A period picked inside the fix list (or left from before) narrows nothing.
+        vm.applyFilters(ActivityFilters(transfersToFix = true, period = ActivityPeriod.THIS_MONTH))
+        advanceUntilIdle()
+        val filter = transactions.filters.last()
+        assertThat(filter.transfersToFix).isTrue()
+        assertThat(filter.from).isNull()
+        assertThat(filter.to).isNull()
+        assertThat(vm.uiState.value.filters.hasPeriod).isFalse()
+        assertThat(keys.last().transactions.map { it.id }).containsExactly(1L)
+
+        val header = ActivityViewModel.buildItems(
+            transactions = keys.last().transactions,
+            categories = emptyList(),
+            accounts = ledger,
+            totals = emptyList(),
+            today = today,
+            base = eur,
+            rates = FakeExchangeRates(),
+            locale = Locale.ENGLISH,
+            dayAmounts = false,
+        ).first() as ActivityListItem.Header
+        assertThat(header.net).isNull()
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun inAppAcceptBooksAValidTransferAndSendsAnInvalidOneToReview() = runTest {
+        fun item(id: Long, to: String?) = InboxItem(
+            id = id,
+            draft = TransactionDraft(
+                kind = TransactionKind.TRANSFER,
+                amount = Money(5_000, eur),
+                accountHint = "Card",
+                toAccountHint = to,
+                categoryHint = "coffee",
+            ),
+            origin = TransactionSource.NOTIFICATION,
+            rawText = "Giroconto 50,00 EUR",
+            receivedAt = Instant.parse("2026-11-18T08:00:00Z"),
+        )
+        val valid = item(5, "Bank")
+        val invalid = item(6, "Dollars")
+        val transactions = FakeTransactionRepository()
+        val inbox = FakeInboxRepository(listOf(valid, invalid))
+        val vm = ActivityViewModel(
+            transactions = transactions,
+            categories = FakeCategoryRepository(listOf(Category(3, "Caffè", CategoryKind.EXPENSE, "coffee", 1))),
+            accounts = FakeAccountRepository(
+                listOf(
+                    Account(1, "Card", eur, AccountType.CARD),
+                    Account(2, "Bank", eur, AccountType.BANK),
+                    Account(3, "Dollars", usd, AccountType.BANK),
+                ),
+            ),
+            inbox = inbox,
+            settings = FakeSettingsRepository(eur),
+            exchangeRates = FakeExchangeRates(),
+            clock = clock,
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        assertThat(vm.confirmInbox(valid)).isTrue()
+        advanceUntilIdle()
+        val booked = transactions.get(1)
+        assertThat(booked?.accountId).isEqualTo(1L)
+        assertThat(booked?.toAccountId).isEqualTo(2L)
+        assertThat(booked?.categoryId).isNull()
+        assertThat(inbox.statuses[5]).isEqualTo(InboxStatus.ACCEPTED)
+
+        // False makes the screen open the review sheet, which names the problem.
+        assertThat(vm.confirmInbox(invalid)).isFalse()
+        advanceUntilIdle()
+        assertThat(inbox.statuses[6]).isNull()
+        assertThat(transactions.contains(2)).isFalse()
     }
 }

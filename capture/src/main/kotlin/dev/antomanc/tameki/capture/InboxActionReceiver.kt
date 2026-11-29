@@ -25,11 +25,17 @@ class InboxActionReceiver : BroadcastReceiver(), KoinComponent {
         val pending = goAsync()
         scope.launch {
             try {
-                when (intent.action) {
-                    ACTION_ADD -> accept.accept(itemId)
-                    ACTION_DISMISS -> accept.dismiss(itemId)
+                val blocked = when (intent.action) {
+                    ACTION_ADD -> (accept.acceptWithOutcome(itemId) as? InboxAcceptOutcome.InvalidTransfer)
+                        ?.let { itemId to it.problem }
+                    ACTION_DISMISS -> {
+                        accept.dismiss(itemId)
+                        null
+                    }
+                    else -> null
                 }
-                notifier.refresh()
+                // A refused Add changes the notification text to the reason, never nothing.
+                notifier.refresh(blocked)
             } finally {
                 pending.finish()
             }

@@ -40,6 +40,7 @@ class TransactionPagingTest : DbTestRule() {
             source = b.source,
             tag = b.tag,
             ftsQuery = b.ftsQuery,
+            transfersToFix = b.transfersToFix,
         )
         val loaded = source.load(PagingSource.LoadParams.Refresh(key = null, loadSize = 20, placeholdersEnabled = false))
         val page = loaded as PagingSource.LoadResult.Page

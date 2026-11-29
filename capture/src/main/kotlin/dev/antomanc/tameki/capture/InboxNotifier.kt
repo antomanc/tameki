@@ -13,6 +13,7 @@ import androidx.core.content.ContextCompat
 import dev.antomanc.tameki.core.model.TamekiIntents
 import dev.antomanc.tameki.core.model.entity.InboxItem
 import dev.antomanc.tameki.core.model.entity.InboxStatus
+import dev.antomanc.tameki.core.model.entity.TransferProblem
 import dev.antomanc.tameki.core.model.repository.InboxRepository
 import kotlinx.coroutines.flow.first
 
@@ -35,7 +36,12 @@ class InboxNotifier(
         manager.createNotificationChannel(channel)
     }
 
-    suspend fun refresh() {
+    /**
+     * Rebuilds the notification. [blocked] names a capture whose Add was refused (an invalid
+     * transfer) and why: while it is still the one the actions act on, the text says so instead of
+     * the summary, so the tap is never silent.
+     */
+    suspend fun refresh(blocked: Pair<Long, TransferProblem>? = null) {
         ensureChannel()
         val pending = inbox.observe(InboxStatus.PENDING).first()
         if (pending.isEmpty()) {
@@ -43,7 +49,8 @@ class InboxNotifier(
             return
         }
         val head = pending.first()
-        val summary = if (pending.size == 1) {
+        val reason = blocked?.takeIf { it.first == head.id }?.let { context.transferProblemText(it.second) }
+        val summary = reason ?: if (pending.size == 1) {
             context.getString(R.string.capture_inbox_summary_one)
         } else {
             context.getString(R.string.capture_inbox_summary_many, pending.size)
@@ -60,7 +67,10 @@ class InboxNotifier(
         val add = actionPending(InboxActionReceiver.ACTION_ADD, head, requestCode = 1)
         val dismiss = actionPending(InboxActionReceiver.ACTION_DISMISS, head, requestCode = 2)
 
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+        // A reason may not fit one line; the expanded style shows all of it.
+        if (reason != null) builder.setStyle(NotificationCompat.BigTextStyle().bigText(reason))
+        val notification = builder
             .setSmallIcon(dev.antomanc.tameki.core.data.R.drawable.ic_stat_tameki)
             .setContentTitle(context.getString(R.string.capture_inbox_title))
             .setContentText(summary)

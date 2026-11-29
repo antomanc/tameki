@@ -74,4 +74,6 @@
         <item quantity="other">Split across %1$d categories · changing the amount rescales them</item>
     </plurals>
     <string name="activity_receipt_engine_heuristic">Text rules</string>
+    <string name="activity_transfer_archived_destination">The destination account is archived</string>
+    <string name="activity_transfer_no_source">No source account</string>
 </resources>

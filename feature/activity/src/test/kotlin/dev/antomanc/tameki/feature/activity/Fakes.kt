@@ -8,6 +8,7 @@ import dev.antomanc.tameki.core.model.entity.InboxStatus
 import dev.antomanc.tameki.core.model.entity.Receipt
 import dev.antomanc.tameki.core.model.entity.Transaction
 import dev.antomanc.tameki.core.model.entity.TransactionDraft
+import dev.antomanc.tameki.core.model.entity.TransferRules
 import dev.antomanc.tameki.core.model.insight.InsightRules
 import dev.antomanc.tameki.core.model.repository.AccountRepository
 import dev.antomanc.tameki.core.model.repository.CategoryRepository
@@ -50,14 +51,24 @@ internal class FakeCategoryRepository(
 
 internal class FakeTransactionRepository(
     private val stored: MutableMap<Long, Transaction> = mutableMapOf(),
+    /** The accounts the transfer-fix filter judges against, as Room joins them in SQL. */
+    private val ledger: List<Account> = emptyList(),
 ) : TransactionRepository {
+    /** Every filter the observers asked for, newest last. */
+    val filters = mutableListOf<TransactionFilter>()
+
     // Every write bumps the revision, like Room's invalidation tracker: an observer that is not
     // told about it would cache a stale row forever. The map stays the store so tests can inspect
     // exactly what was persisted.
     private val revision = MutableStateFlow(0L)
 
-    override fun observe(filter: TransactionFilter): Flow<List<Transaction>> =
-        revision.map { stored.values.toList() }
+    override fun observe(filter: TransactionFilter): Flow<List<Transaction>> {
+        filters += filter
+        return revision.map {
+            val rows = stored.values.toList()
+            if (filter.transfersToFix) TransferRules.needingFix(rows, ledger) else rows
+        }
+    }
     override fun observeDayTotals(filter: TransactionFilter): Flow<List<DayTotal>> = flowOf(emptyList())
     override suspend fun get(id: Long): Transaction? = stored[id]
     override suspend fun upsert(transaction: Transaction): Long {

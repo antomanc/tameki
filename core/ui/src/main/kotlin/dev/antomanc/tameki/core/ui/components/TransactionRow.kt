@@ -60,6 +60,8 @@ fun TransactionRow(
     containerColor: Color = MaterialTheme.colorScheme.background,
     meta: String? = null,
     note: String? = null,
+    /** An extra line under the text, e.g. a problem to fix; it never replaces [note]. */
+    supporting: (@Composable () -> Unit)? = null,
     income: Boolean = false,
     pending: Boolean = false,
     onClick: (() -> Unit)? = null,
@@ -114,6 +116,7 @@ fun TransactionRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                supporting?.invoke()
                 if (pending) {
                     PendingTag()
                 }

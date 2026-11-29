@@ -181,6 +181,21 @@ class ActivityScreenshotTest {
 
     @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
     @Test
+    fun quickAddTransferArchivedLight() =
+        captureQuickAdd("quickadd_transfer_archived_light", sampleQuickAddTransferArchived(), false, 1f)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun quickAddTransferArchivedDark() =
+        captureQuickAdd("quickadd_transfer_archived_dark", sampleQuickAddTransferArchived(), true, 1f)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun quickAddTransferArchivedFont200() =
+        captureQuickAdd("quickadd_transfer_archived_font200", sampleQuickAddTransferArchived(), false, 2f)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
     fun quickAddTransferInvalidLight() =
         captureQuickAdd("quickadd_transfer_invalid_light", sampleQuickAddTransferInvalid(), false, 1f)
 

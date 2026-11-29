@@ -13,6 +13,7 @@ import dev.antomanc.tameki.core.model.entity.Transaction
 import dev.antomanc.tameki.core.model.entity.TransactionDraft
 import dev.antomanc.tameki.core.model.entity.TransactionKind
 import dev.antomanc.tameki.core.model.entity.TransactionSource
+import dev.antomanc.tameki.core.model.entity.TransferProblem
 import dev.antomanc.tameki.core.model.repository.AccountRepository
 import dev.antomanc.tameki.core.model.repository.CategoryRepository
 import dev.antomanc.tameki.core.model.repository.DayTotal
@@ -142,6 +143,30 @@ class InboxAcceptTest {
         assertThat(accept.accept(itemId)).isTrue()
         assertThat(txs.stored.single().accountId).isEqualTo(10L)
         assertThat(txs.stored.single().toAccountId).isEqualTo(12L)
+    }
+
+    @Test
+    fun invalidTransferSaysWhyAndBooksNothing() = runTest {
+        val inbox = FakeInbox()
+        val txs = FakeTransactions()
+        val accounts = FakeAccounts(
+            listOf(
+                Account(10L, "Card", eur, AccountType.CARD, false, 0),
+                Account(11L, "Savings", eur, AccountType.SAVINGS, true, 1),
+                Account(12L, "Bank", eur, AccountType.BANK, false, 2),
+            ),
+        )
+        val accept = InboxAccept(inbox, txs, FakeCategories(emptyList()), accounts, clock)
+        // An archived destination resolves to nothing: hints only match active accounts.
+        val archived = inbox.upsert(transferItem("Savings"))
+        assertThat(accept.acceptWithOutcome(archived))
+            .isEqualTo(InboxAcceptOutcome.InvalidTransfer(TransferProblem.NoDestination))
+        // No source hint: the preferred card is never borrowed as the source of a transfer.
+        val noSource = inbox.upsert(transferItem("Bank").let { it.copy(draft = it.draft.copy(accountHint = null)) })
+        assertThat(accept.acceptWithOutcome(noSource))
+            .isEqualTo(InboxAcceptOutcome.InvalidTransfer(TransferProblem.NoSource))
+        assertThat(inbox.get(noSource)?.status).isEqualTo(InboxStatus.PENDING)
+        assertThat(txs.stored).isEmpty()
     }
 
     @Test

@@ -14,6 +14,27 @@ import dev.antomanc.tameki.core.data.db.entity.TransactionTagEntity
 import java.time.LocalDateTime
 import kotlinx.coroutines.flow.Flow
 
+/**
+ * SQL twin of `TransferRules.problemOf(t, accounts) != null` for a row aliased `t`: a transfer
+ * whose destination is null, the source itself, unknown, archived or in another currency than the
+ * amount, or whose source is unknown or in another currency than the amount. Both accounts sharing
+ * the amount's currency is exactly "same currencies, amount in that currency". `TransferSqlTest`
+ * keeps it in step with the Kotlin rule.
+ */
+internal const val TRANSFER_NEEDS_FIX: String = """(
+          t.kind = 'TRANSFER' AND (
+            t.toAccountId IS NULL
+            OR t.toAccountId = t.accountId
+            OR NOT EXISTS (
+              SELECT 1 FROM accounts dest
+              WHERE dest.id = t.toAccountId AND dest.archived = 0 AND dest.currency = t.currency
+            )
+            OR NOT EXISTS (
+              SELECT 1 FROM accounts src WHERE src.id = t.accountId AND src.currency = t.currency
+            )
+          )
+        )"""
+
 data class DayTotalRow(
     val day: String,
     val kind: String,
@@ -45,6 +66,7 @@ interface TransactionDao {
             :ftsQuery IS NULL
             OR t.id IN (SELECT rowid FROM transactions_fts WHERE transactions_fts MATCH :ftsQuery)
           )
+          AND (:transfersToFix = 0 OR """ + TRANSFER_NEEDS_FIX + """)
         ORDER BY t.occurredAt DESC, t.id DESC
         """,
     )
@@ -56,6 +78,7 @@ interface TransactionDao {
         source: String?,
         tag: String?,
         ftsQuery: String?,
+        transfersToFix: Boolean,
     ): Flow<List<TransactionAggregate>>
 
     @Transaction
@@ -80,6 +103,7 @@ interface TransactionDao {
             :ftsQuery IS NULL
             OR t.id IN (SELECT rowid FROM transactions_fts WHERE transactions_fts MATCH :ftsQuery)
           )
+          AND (:transfersToFix = 0 OR """ + TRANSFER_NEEDS_FIX + """)
         ORDER BY t.occurredAt DESC, t.id DESC
         """,
     )
@@ -91,6 +115,7 @@ interface TransactionDao {
         source: String?,
         tag: String?,
         ftsQuery: String?,
+        transfersToFix: Boolean,
     ): PagingSource<Int, TransactionAggregate>
 
     @Query(
@@ -130,6 +155,7 @@ interface TransactionDao {
             :ftsQuery IS NULL
             OR t.id IN (SELECT rowid FROM transactions_fts WHERE transactions_fts MATCH :ftsQuery)
           )
+          AND (:transfersToFix = 0 OR """ + TRANSFER_NEEDS_FIX + """)
         GROUP BY day, t.kind, t.currency
         ORDER BY day DESC
         """,
@@ -142,7 +168,12 @@ interface TransactionDao {
         source: String?,
         tag: String?,
         ftsQuery: String?,
+        transfersToFix: Boolean,
     ): Flow<List<DayTotalRow>>
+
+    /** Stored transfers that break the transfer rule; feeds the journal's notice. */
+    @Query("SELECT COUNT(*) FROM transactions t WHERE " + TRANSFER_NEEDS_FIX)
+    fun observeTransfersToFixCount(): Flow<Int>
 
     @Query("SELECT * FROM transactions WHERE id = :id")
     suspend fun get(id: Long): TransactionEntity?

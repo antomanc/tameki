@@ -200,6 +200,44 @@ class CsvServiceTest : DbTestRule() {
     }
 
     @Test
+    fun transferDestinationsResolveAgainstActiveAccountsOnly() = runTest {
+        val cardId = accounts.upsert(Account(name = "Card", currency = eur, type = AccountType.CARD))
+        accounts.upsert(
+            Account(name = "Savings", currency = eur, type = AccountType.SAVINGS, archived = true, sortOrder = 1),
+        )
+        accounts.upsert(Account(name = "Old", currency = eur, type = AccountType.BANK, archived = true, sortOrder = 2))
+        val savingsId = accounts.upsert(
+            Account(name = "Savings", currency = eur, type = AccountType.SAVINGS, sortOrder = 3),
+        )
+        val file = File(context.cacheDir, "archived.csv")
+        file.writeText(
+            """
+            Date,Amount,Currency,Account,Kind,To
+            2026-11-18,50.00,EUR,Card,transfer,savings
+            2026-11-18,10.00,EUR,Card,transfer,Old
+            """.trimIndent(),
+        )
+        val mapping = mapOf(
+            CsvColumns.DATE to "Date",
+            CsvColumns.AMOUNT to "Amount",
+            CsvColumns.CURRENCY to "Currency",
+            CsvColumns.ACCOUNT to "Account",
+            CsvColumns.KIND to "Kind",
+            CsvColumns.TO_ACCOUNT to "To",
+        )
+        val preview = csv.previewImport(file, mapping)
+        assertThat(preview.problems.map { it.lineNumber to it.kind })
+            .containsExactly(3 to CsvProblemKind.TRANSFER_NO_DESTINATION)
+        assertThat(preview.problems.single().detail).isEqualTo("Old")
+
+        val result = csv.importTransactions(file, mapping)
+        assertThat(result.imported).isEqualTo(1)
+        val stored = transactions.observe().first().single()
+        assertThat(stored.accountId).isEqualTo(cardId)
+        assertThat(stored.toAccountId).isEqualTo(savingsId)
+    }
+
+    @Test
     fun exportKeepsTheTransferDestination() = runTest {
         val cardId = accounts.upsert(Account(name = "Card", currency = eur, type = AccountType.CARD))
         val bankId = accounts.upsert(Account(name = "Bank", currency = eur, type = AccountType.BANK, sortOrder = 1))

@@ -22,8 +22,14 @@ class TransferRulesTest {
     }
 
     @Test
-    fun archivedDestinationIsStillAnAccount() {
-        assertThat(TransferRules.check(1, 4, eur, accounts)).isNull()
+    fun archivedDestinationIsFlagged() {
+        // Balances count active accounts only: crediting an archived one would credit nothing.
+        assertThat(TransferRules.check(1, 4, eur, accounts)).isEqualTo(TransferProblem.ArchivedDestination)
+    }
+
+    @Test
+    fun archivedSourceIsStillASource() {
+        assertThat(TransferRules.check(4, 1, eur, accounts)).isNull()
     }
 
     @Test
@@ -59,8 +65,10 @@ class TransferRulesTest {
     }
 
     @Test
-    fun unknownSourceLeavesOnlyTheDestinationChecks() {
-        assertThat(TransferRules.check(42, 2, usd, accounts)).isNull()
+    fun unknownOrMissingSourceIsFlagged() {
+        assertThat(TransferRules.check(42, 2, eur, accounts)).isEqualTo(TransferProblem.NoSource)
+        assertThat(TransferRules.check(null, 2, eur, accounts)).isEqualTo(TransferProblem.NoSource)
+        // The destination is named first: it is the side the sheet asks for.
         assertThat(TransferRules.check(42, null, usd, accounts)).isEqualTo(TransferProblem.NoDestination)
     }
 
@@ -79,8 +87,13 @@ class TransferRulesTest {
         val loop = ok.copy(id = 3, toAccountId = 1)
         val crossCurrency = ok.copy(id = 4, toAccountId = 3)
         val expense = ok.copy(id = 5, kind = TransactionKind.EXPENSE, toAccountId = null)
-        val result = TransferRules.needingFix(listOf(ok, oneSided, loop, crossCurrency, expense), accounts)
-        assertThat(result.map { it.id }).containsExactly(2L, 3L, 4L).inOrder()
+        val toArchived = ok.copy(id = 6, toAccountId = 4)
+        val ghostSource = ok.copy(id = 7, accountId = 42)
+        val result = TransferRules.needingFix(
+            listOf(ok, oneSided, loop, crossCurrency, expense, toArchived, ghostSource),
+            accounts,
+        )
+        assertThat(result.map { it.id }).containsExactly(2L, 3L, 4L, 6L, 7L).inOrder()
     }
 
     @Test
@@ -88,6 +101,14 @@ class TransferRulesTest {
         assertThat(TransferRules.accountByHint(" card ", accounts)).isEqualTo(card)
         assertThat(TransferRules.accountByHint("conto", accounts)).isEqualTo(bank)
         assertThat(TransferRules.accountByHint("BANK", accounts)).isEqualTo(bank)
+    }
+
+    @Test
+    fun accountByHintSkipsArchivedAccounts() {
+        val oldCash = Account(id = 10, name = "Cash", currency = eur, type = AccountType.CASH, archived = true)
+        val cash = Account(id = 11, name = "Cash", currency = eur, type = AccountType.CASH, sortOrder = 5)
+        assertThat(TransferRules.accountByHint("cash", listOf(oldCash, cash))).isEqualTo(cash)
+        assertThat(TransferRules.accountByHint("Old", accounts)).isNull()
     }
 
     @Test

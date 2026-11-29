@@ -16,6 +16,7 @@ import dev.antomanc.tameki.core.model.insight.InsightRules
 import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 /** Persistence boundary for accounts; Room implements this in core:data. */
 interface AccountRepository {
@@ -44,6 +45,12 @@ data class TransactionFilter(
     val text: String? = null,
     val tag: String? = null,
     val source: TransactionSource? = null,
+    /**
+     * Only stored transfers that break [dev.antomanc.tameki.core.model.entity.TransferRules]
+     * (null, unknown or archived destination, unknown source, same account on both sides, or an
+     * amount currency different from either account's). Selected by the database, not in memory.
+     */
+    val transfersToFix: Boolean = false,
 )
 
 /** Expense/income totals for one calendar day in a single currency (caller converts if needed). */
@@ -56,6 +63,13 @@ data class DayTotal(
 
 interface TransactionRepository {
     fun observe(filter: TransactionFilter = TransactionFilter()): Flow<List<Transaction>>
+
+    /**
+     * How many stored transfers break the transfer rule. Room counts them in SQL; the default
+     * serves test doubles, which honour [TransactionFilter.transfersToFix] in [observe].
+     */
+    fun observeTransfersToFixCount(): Flow<Int> =
+        observe(TransactionFilter(transfersToFix = true)).map { it.size }
     fun observeDayTotals(filter: TransactionFilter = TransactionFilter()): Flow<List<DayTotal>>
     suspend fun get(id: Long): Transaction?
     suspend fun upsert(transaction: Transaction): Long

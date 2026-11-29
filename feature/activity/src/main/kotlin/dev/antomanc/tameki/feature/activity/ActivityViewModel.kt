@@ -48,6 +48,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -128,11 +129,8 @@ class ActivityViewModel(
     /** Every account, archived too: the transfer rule must know a destination that was archived. */
     private val ledger: Flow<List<Account>> = accounts.observeAll(includeArchived = true)
 
-    /** How many stored transfers break the rule; the journal's notice shows it. */
-    private val transfersToFixCount: Flow<Int> = combine(
-        transactions.observe(TransactionFilter()),
-        ledger,
-    ) { rows, all -> TransferRules.needingFix(rows, all).size }.distinctUntilChanged()
+    /** How many stored transfers break the rule; counted by the database, never in memory. */
+    private val transfersToFixCount: Flow<Int> = transactions.observeTransfersToFixCount().distinctUntilChanged()
 
     val uiState: StateFlow<ActivityUiState> = combine(
         combine(
@@ -197,11 +195,14 @@ class ActivityViewModel(
         exchangeRates.updates,
     ) { w, cats, (accs, all), base, rates -> ListCatalog(w, cats, accs, base, rates, all) }
         .flatMapLatest { catalog ->
+            val toFix = catalog.window.transfersToFix
             combine(
+                // The database selects the broken transfers itself when the fix filter is on.
                 transactions.observe(catalog.window.repositoryFilter).distinctUntilChanged(),
-                transactions.observeDayTotals(catalog.window.repositoryFilter),
+                // A transfer moves no money in or out of the day, so the fix list's headers carry
+                // no amount at all, and its totals are never queried.
+                if (toFix) flowOf(emptyList()) else transactions.observeDayTotals(catalog.window.repositoryFilter),
             ) { rows, totals ->
-                val toFix = catalog.window.transfersToFix
                 PagingKey(
                     filter = catalog.window.repositoryFilter,
                     day = catalog.window.day,
@@ -209,10 +210,8 @@ class ActivityViewModel(
                     accounts = catalog.accounts,
                     base = catalog.base,
                     ratesRevision = catalog.ratesRevision,
-                    // A transfer moves no money in or out of the day, so the fix list's headers
-                    // carry no totals rather than the unfiltered day's.
-                    totals = if (toFix) emptyList() else totals,
-                    transactions = if (toFix) TransferRules.needingFix(rows, catalog.ledger) else rows,
+                    totals = totals,
+                    transactions = rows,
                     ledger = catalog.ledger,
                     transfersToFix = toFix,
                 )
@@ -246,6 +245,7 @@ class ActivityViewModel(
                             base = key.base,
                             rates = exchangeRates,
                             ledger = key.ledger,
+                            dayAmounts = !key.transfersToFix,
                         ),
                         prevKey = null,
                         nextKey = null,
@@ -344,18 +344,32 @@ class ActivityViewModel(
      */
     fun confirmInbox(item: InboxItem): Boolean {
         val draft = item.draft
-        // A transfer needs a destination the capture never carries; review it instead.
-        if (draft.kind == TransactionKind.TRANSFER) return false
         val amount = draft.amount ?: return false
         val accountList = uiState.value.accounts
+        val transfer = draft.kind == TransactionKind.TRANSFER
         // Decided synchronously from the loaded catalog: with no account the editor opens, rather
         // than a tap that silently does nothing.
-        val account = draft.accountHint?.let { hint ->
-            accountList.firstOrNull {
-                it.name.equals(hint, ignoreCase = true) ||
-                    it.customName?.equals(hint, ignoreCase = true) == true
-            }
-        } ?: accountList.firstOrNull() ?: return false
+        val account = if (transfer) {
+            // A transfer never borrows the first account as its source, the same rule as the
+            // notification's Add.
+            TransferRules.accountByHint(draft.accountHint, accountList)
+        } else {
+            draft.accountHint?.let { hint ->
+                accountList.firstOrNull {
+                    it.name.equals(hint, ignoreCase = true) ||
+                        it.customName?.equals(hint, ignoreCase = true) == true
+                }
+            } ?: accountList.firstOrNull()
+        } ?: return false
+        // A valid transfer books both sides like the notification's Add. An invalid one opens the
+        // review sheet, which names the problem under the accounts and keeps Save disabled.
+        val toAccount = if (transfer) {
+            val to = TransferRules.accountByHint(draft.toAccountHint, accountList)
+            if (TransferRules.check(account.id, to?.id, amount.currency, accountList) != null) return false
+            to
+        } else {
+            null
+        }
         // Already being written: the second tap is the same confirm, not a second booking.
         if (item.id in confirming.value) return true
         confirming.update { it + item.id }
@@ -363,12 +377,13 @@ class ActivityViewModel(
             try {
                 // Claim first: the notification's own "Add" may be racing this tap.
                 if (!inbox.claim(item.id, InboxStatus.PENDING, InboxStatus.ACCEPTED)) return@launch
-                val category = matchCategory(draft.categoryHint, categories.observeAll().first())
+                val category = if (transfer) null else matchCategory(draft.categoryHint, categories.observeAll().first())
                 val transactionId = transactions.upsert(
                     Transaction(
                         kind = draft.kind,
                         amount = amount,
                         accountId = account.id,
+                        toAccountId = toAccount?.id,
                         categoryId = category?.id,
                         merchant = draft.merchant,
                         note = draft.note,
@@ -444,7 +459,8 @@ class ActivityViewModel(
     )
 
     private fun ActivityFilters.toRepo(day: LocalDate): TransactionFilter {
-        val (from, to) = period.bounds(day)
+        // The fix list is every broken transfer: a period chosen earlier must not hide old ones.
+        val (from, to) = if (transfersToFix) null to null else period.bounds(day)
         return TransactionFilter(
             from = from,
             to = to,
@@ -453,6 +469,7 @@ class ActivityViewModel(
             text = query.ifBlank { null },
             tag = tag,
             source = source,
+            transfersToFix = transfersToFix,
         )
     }
 
@@ -470,6 +487,8 @@ class ActivityViewModel(
             locale: Locale = Locale.getDefault(),
             /** Every account, archived too, for the transfer rule; defaults to [accounts]. */
             ledger: List<Account> = accounts,
+            /** False for the fix list: its day headers carry no amount. */
+            dayAmounts: Boolean = true,
         ): List<ActivityListItem> {
             val catById = categories.associateBy { it.id }
             val accById = accounts.associateBy { it.id }
@@ -481,14 +500,19 @@ class ActivityViewModel(
             for ((date, txs) in grouped) {
                 // Same sign convention as the rows: income is "+", spending is "−".
                 // DayTotal keeps the two magnitudes apart, so the net is income minus expense.
-                val dayNets = totalsByDate[date].orEmpty().map { it.income - it.expense }
-                val converted = sumConverting(dayNets, base, date, rates)
-                out += ActivityListItem.Header(
-                    date = date,
-                    label = dayLabel(date, today, locale),
-                    net = converted.converted,
-                    unconverted = converted.unconverted,
-                )
+                val label = dayLabel(date, today, locale)
+                out += if (dayAmounts) {
+                    val dayNets = totalsByDate[date].orEmpty().map { it.income - it.expense }
+                    val converted = sumConverting(dayNets, base, date, rates)
+                    ActivityListItem.Header(
+                        date = date,
+                        label = label,
+                        net = converted.converted,
+                        unconverted = converted.unconverted,
+                    )
+                } else {
+                    ActivityListItem.Header(date = date, label = label, net = null)
+                }
                 for (tx in txs) {
                     val cat = tx.categoryId?.let { catById[it] }
                     val account = accById[tx.accountId]

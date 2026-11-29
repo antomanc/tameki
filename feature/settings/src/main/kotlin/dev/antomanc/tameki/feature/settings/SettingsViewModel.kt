@@ -17,6 +17,7 @@ import dev.antomanc.tameki.core.model.repository.AccountRepository
 import dev.antomanc.tameki.core.model.repository.BackupPasswordStore
 import dev.antomanc.tameki.core.model.repository.BackupService
 import dev.antomanc.tameki.core.model.repository.CategoryRepository
+import dev.antomanc.tameki.core.model.ai.AiExchangeExport
 import dev.antomanc.tameki.core.model.repository.CsvColumns
 import dev.antomanc.tameki.core.model.repository.CsvImportOptions
 import dev.antomanc.tameki.core.model.repository.CsvService
@@ -35,10 +36,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.buildJsonArray
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 
 class SettingsViewModel(
     private val settings: SettingsRepository,
@@ -63,7 +60,6 @@ class SettingsViewModel(
     val uiState: StateFlow<SettingsUiState> = _state.asStateFlow()
 
     private var csvSource: File? = null
-    private val json = Json { prettyPrint = true }
 
     init {
         viewModelScope.launch {
@@ -362,25 +358,9 @@ class SettingsViewModel(
             val txs = transactions.observe().first()
             val accountNames = accounts.observeAll(true).first().associate { it.id to it.name }
             val categoryNames = categories.observeAll(true).first().associate { it.id to it.name }
-            val array = buildJsonArray {
-                for (tx in txs) {
-                    add(
-                        buildJsonObject {
-                            put("date", tx.occurredAt.toLocalDate().toString())
-                            put("amount", tx.amount.minor)
-                            put("currency", tx.amount.currency.value)
-                            put("kind", tx.kind.name.lowercase())
-                            put("merchant", tx.merchant.orEmpty())
-                            put("category", tx.categoryId?.let { categoryNames[it] }.orEmpty())
-                            put("account", accountNames[tx.accountId].orEmpty())
-                            put("note", tx.note.orEmpty())
-                        },
-                    )
-                }
-            }
-            destination.writeText(
-                json.encodeToString(kotlinx.serialization.json.JsonElement.serializer(), array),
-            )
+            // tameki v1, the format the AI import reads: the export comes back in, transfers
+            // included (`to_account`), like the CSV export.
+            destination.writeText(AiExchangeExport.transactions(txs, accountNames, categoryNames))
         }.mapCatching { check(deliver(destination)) { "Could not write the export" } }
         _state.update {
             it.copy(

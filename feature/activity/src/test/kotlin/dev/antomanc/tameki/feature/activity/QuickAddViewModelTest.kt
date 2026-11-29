@@ -754,4 +754,72 @@ class QuickAddViewModelTest {
         vm.digit('7')
         assertThat(vm.uiState.value.canSave).isTrue()
     }
+
+    @Test
+    fun changingTheSourceOfATypedTransferNeverRelabelsTheAmount() = runTest {
+        val usd = CurrencyCode("USD")
+        val vm = viewModel(
+            accounts = listOf(
+                Account(1, "Cash", eur, AccountType.CASH),
+                Account(3, "Dollars", usd, AccountType.BANK),
+                Account(4, "Wallet", usd, AccountType.CARD),
+            ),
+        )
+        advanceUntilIdle()
+        vm.openNew()
+        advanceUntilIdle()
+        vm.selectKind(dev.antomanc.tameki.core.ui.components.TransactionKind.TRANSFER)
+        vm.digit('5')
+        vm.setToAccount(4)
+        vm.setAccount(3)
+        // €5 stays €5: moving it to a dollar account would invent a conversion.
+        assertThat(vm.uiState.value.currency).isEqualTo(eur)
+        assertThat(vm.uiState.value.visibleTransferProblem).isEqualTo(
+            dev.antomanc.tameki.core.model.entity.TransferProblem.AmountCurrencyDiffers(eur, usd),
+        )
+        assertThat(vm.uiState.value.canSave).isFalse()
+        vm.clearAmount()
+        assertThat(vm.uiState.value.currency).isEqualTo(usd)
+        vm.digit('5')
+        assertThat(vm.uiState.value.canSave).isTrue()
+    }
+
+    @Test
+    fun editingATransferIntoAnArchivedAccountNamesIt() = runTest {
+        val stored = mutableMapOf(7L to storedTransfer(toAccountId = 4L))
+        val vm = viewModel(
+            accounts = listOf(
+                Account(1, "Cash", eur, AccountType.CASH),
+                Account(2, "Card", eur, AccountType.CARD),
+                Account(4, "Old savings", eur, AccountType.SAVINGS, archived = true),
+            ),
+            transactions = FakeTransactionRepository(stored),
+        )
+        advanceUntilIdle()
+        vm.openEdit(7)
+        advanceUntilIdle()
+        assertThat(vm.uiState.value.visibleTransferProblem)
+            .isEqualTo(dev.antomanc.tameki.core.model.entity.TransferProblem.ArchivedDestination)
+        assertThat(vm.uiState.value.canSave).isFalse()
+        vm.setToAccount(2)
+        assertThat(vm.uiState.value.canSave).isTrue()
+    }
+
+    @Test
+    fun aDraftTransferNeverMatchesAnArchivedDestination() = runTest {
+        val vm = viewModel(
+            accounts = listOf(
+                Account(1, "Cash", eur, AccountType.CASH),
+                Account(4, "Savings", eur, AccountType.SAVINGS, archived = true),
+                Account(5, "Savings", eur, AccountType.SAVINGS, sortOrder = 2),
+            ),
+        )
+        advanceUntilIdle()
+        vm.openFromDraft(
+            TransactionDraft(kind = TransactionKind.TRANSFER, amount = Money(5_000, eur), accountHint = "Cash", toAccountHint = "savings"),
+        )
+        advanceUntilIdle()
+        assertThat(vm.uiState.value.toAccountId).isEqualTo(5L)
+        assertThat(vm.uiState.value.canSave).isTrue()
+    }
 }

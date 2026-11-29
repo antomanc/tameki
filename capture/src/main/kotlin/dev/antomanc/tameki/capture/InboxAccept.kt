@@ -8,6 +8,7 @@ import dev.antomanc.tameki.core.model.entity.Transaction
 import dev.antomanc.tameki.core.model.entity.TransactionDraft
 import dev.antomanc.tameki.core.model.entity.TransactionKind
 import dev.antomanc.tameki.core.model.entity.TransactionSource
+import dev.antomanc.tameki.core.model.entity.TransferProblem
 import dev.antomanc.tameki.core.model.entity.TransferRules
 import dev.antomanc.tameki.core.model.repository.AccountRepository
 import dev.antomanc.tameki.core.model.repository.CategoryRepository
@@ -16,6 +17,18 @@ import dev.antomanc.tameki.core.model.repository.TransactionRepository
 import java.time.Clock
 import java.time.LocalDateTime
 import kotlinx.coroutines.flow.first
+
+/** What one Accept did. */
+sealed interface InboxAcceptOutcome {
+    /** Booked; the item is ACCEPTED. */
+    data object Accepted : InboxAcceptOutcome
+
+    /** Nothing booked: gone, already handled, no amount, no account, or a racing accept won. */
+    data object NotAccepted : InboxAcceptOutcome
+
+    /** Nothing booked: a transfer the rule rejects. The item stays PENDING; [problem] says why. */
+    data class InvalidTransfer(val problem: TransferProblem) : InboxAcceptOutcome
+}
 
 /**
  * Accepts a PENDING inbox item: creates a transaction with [CategoryMatcher] suggestion
@@ -28,17 +41,30 @@ class InboxAccept(
     private val accounts: AccountRepository,
     private val clock: Clock = Clock.systemDefaultZone(),
 ) {
-    suspend fun accept(itemId: Long): Boolean {
-        val item = inbox.get(itemId) ?: return false
-        if (item.status != InboxStatus.PENDING) return false
-        val amount = item.draft.amount ?: return false
-        val accountId = resolveAccount(item.draft) ?: return false
+    suspend fun accept(itemId: Long): Boolean = acceptWithOutcome(itemId) == InboxAcceptOutcome.Accepted
+
+    suspend fun acceptWithOutcome(itemId: Long): InboxAcceptOutcome {
+        val notAccepted = InboxAcceptOutcome.NotAccepted
+        val item = inbox.get(itemId) ?: return notAccepted
+        if (item.status != InboxStatus.PENDING) return notAccepted
+        val amount = item.draft.amount ?: return notAccepted
+        val transfer = item.draft.kind == TransactionKind.TRANSFER
+        val accountId = if (transfer) {
+            // A transfer never borrows the preferred account as its source: which account the
+            // money left is a fact the capture must carry, like the destination.
+            TransferRules.accountByHint(item.draft.accountHint, accounts.observeAll().first())?.id
+                ?: return InboxAcceptOutcome.InvalidTransfer(TransferProblem.NoSource)
+        } else {
+            resolveAccount(item.draft) ?: return notAccepted
+        }
         // A one-tap accept never books a transfer it cannot credit: without a valid destination the
-        // capture stays pending, and the in-app review sheet says what is wrong.
-        val toAccountId = if (item.draft.kind == TransactionKind.TRANSFER) {
+        // capture stays pending, and the caller says what is wrong (notification text, review sheet).
+        val toAccountId = if (transfer) {
             val all = accounts.observeAll(includeArchived = true).first()
             val to = TransferRules.accountByHint(item.draft.toAccountHint, all)
-            if (TransferRules.check(accountId, to?.id, amount.currency, all) != null) return false
+            TransferRules.check(accountId, to?.id, amount.currency, all)?.let {
+                return InboxAcceptOutcome.InvalidTransfer(it)
+            }
             to?.id
         } else {
             null
@@ -47,7 +73,7 @@ class InboxAccept(
         val memory = categories.observeMerchantCategoryMemory().first()
         // Claim the capture before booking it: a second Accept (a double tap on the notification
         // action, or the in-app button at the same time) loses the claim and books nothing.
-        if (!inbox.claim(itemId, InboxStatus.PENDING, InboxStatus.ACCEPTED)) return false
+        if (!inbox.claim(itemId, InboxStatus.PENDING, InboxStatus.ACCEPTED)) return notAccepted
         val categoryId = if (toAccountId != null) {
             null
         } else {
@@ -83,7 +109,7 @@ class InboxAccept(
         if (!merchant.isNullOrBlank() && categoryId != null) {
             categories.rememberMerchantCategory(merchant, categoryId)
         }
-        return true
+        return InboxAcceptOutcome.Accepted
     }
 
     suspend fun dismiss(itemId: Long) {
