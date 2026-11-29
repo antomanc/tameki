@@ -22,7 +22,7 @@ import dev.antomanc.tameki.core.model.insight.InsightRules
 import dev.antomanc.tameki.core.model.insight.SavingsInsights
 import dev.antomanc.tameki.core.model.money.baseWithRateUpdates
 import dev.antomanc.tameki.core.model.money.ExchangeRates
-import dev.antomanc.tameki.core.model.money.sumConverting
+import dev.antomanc.tameki.core.model.money.sumConvertingDated
 import dev.antomanc.tameki.core.model.money.toBaseOrNull
 import dev.antomanc.tameki.core.model.recurring.CostNormalizer
 import dev.antomanc.tameki.core.model.repository.BudgetRepository
@@ -335,10 +335,10 @@ class InsightsViewModel(
                 ?: return@mapNotNull if (tx.amount.currency == currency) tx else null
             if (converted == tx.amount) tx else tx.copy(amount = converted)
         }
-        val unconverted = sumConverting(
-            allTransactions.map { it.amount },
+        // Each movement on its own date, exactly as `normalized` above converted it.
+        val unconverted = sumConvertingDated(
+            allTransactions.map { it.amount to it.occurredAt.toLocalDate() },
             currency,
-            day,
             exchangeRates,
         ).unconverted
         val expenses = normalized.filter { it.kind == TransactionKind.EXPENSE }

@@ -183,6 +183,66 @@ class ExchangeRatesTest : DbTestRule() {
     }
 
     @Test
+    fun aCachedOlderMonthDoesNotStandInForAMissingOne() = runTest {
+        // Cache: November (fetched back then) and today's latest. 3 December was never fetched.
+        val dao = db.exchangeRateDao()
+        dao.upsert(ExchangeRateEntity("EUR", "USD", LocalDate.of(2026, 11, 18), "1.10", ExchangeRateEntity.SOURCE_ECB))
+        dao.upsert(ExchangeRateEntity("EUR", "USD", LocalDate.of(2026, 12, 10), "1.30", ExchangeRateEntity.SOURCE_ECB))
+        val requests = mutableListOf<String>()
+        val engine = MockEngine { request ->
+            requests += request.url.toString()
+            respond("""[{"date":"2026-12-03","base":"EUR","quote":"USD","rate":1.25}]""", HttpStatusCode.OK, jsonHeaders)
+        }
+        val job = SupervisorJob()
+        val rates = FrankfurterExchangeRates(
+            dao,
+            HttpClient(engine) { installJson() },
+            clock = Clock.fixed(Instant.parse("2026-12-10T12:00:00Z"), ZoneOffset.UTC),
+            scope = CoroutineScope(job + Dispatchers.IO),
+        )
+
+        rates.convert(Money(1_000L, usd), eur, LocalDate.of(2026, 12, 3))
+        job.children.toList().joinAll()
+
+        assertThat(requests.single()).contains("from=2026-11-24")
+        assertThat(rates.convert(Money(1_000L, usd), eur, LocalDate.of(2026, 12, 3)))
+            .isEqualTo(Money(800L, eur))
+    }
+
+    @Test
+    fun updateRatesRetriesAMonthThatFailedOffline() = runTest {
+        db.exchangeRateDao().upsert(
+            ExchangeRateEntity("EUR", "USD", LocalDate.of(2026, 11, 18), "1.25", ExchangeRateEntity.SOURCE_ECB),
+        )
+        var online = false
+        val engine = MockEngine { request ->
+            if (!online) return@MockEngine respond("offline", HttpStatusCode.ServiceUnavailable)
+            val body = if (request.url.parameters["from"] != null) {
+                """[{"date":"2026-10-02","base":"EUR","quote":"USD","rate":1.1225}]"""
+            } else {
+                """[{"date":"2026-11-18","base":"EUR","quote":"USD","rate":1.25}]"""
+            }
+            respond(body, HttpStatusCode.OK, jsonHeaders)
+        }
+        val job = SupervisorJob()
+        val rates = FrankfurterExchangeRates(
+            db.exchangeRateDao(),
+            HttpClient(engine) { installJson() },
+            clock = nov18,
+            scope = CoroutineScope(job + Dispatchers.IO),
+        )
+
+        assertThat(rates.convert(Money(11_225L, usd), eur, LocalDate.of(2026, 10, 4))).isNull()
+        job.children.toList().joinAll()
+
+        // Back online: the button fetches the month the conversion is still waiting for.
+        online = true
+        rates.refreshRemoteRates(eur)
+        assertThat(rates.convert(Money(11_225L, usd), eur, LocalDate.of(2026, 10, 4)))
+            .isEqualTo(Money(10_000L, eur))
+    }
+
+    @Test
     fun offlineRefreshIsNotRetriedForEveryAmount() = runTest {
         var calls = 0
         val engine = MockEngine {

@@ -33,13 +33,11 @@ interface ExchangeRateDao {
 
     @Query(
         """
-        SELECT * FROM exchange_rates
-        WHERE source = :source
-        ORDER BY rateDate ASC
-        LIMIT 1
+        SELECT MAX(rateDate) FROM exchange_rates
+        WHERE source = :source AND rateDate <= :on
         """,
     )
-    suspend fun oldestBySource(source: String): ExchangeRateEntity?
+    suspend fun newestDateOnOrBefore(source: String, on: LocalDate): LocalDate?
 
     @Upsert
     suspend fun upsert(entity: ExchangeRateEntity)

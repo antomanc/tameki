@@ -15,8 +15,8 @@ interface ExchangeRates {
 
     /**
      * User-supplied rate applying from [since] onward: how many units of [to] equal 1 unit of [from]
-     * (decimal string, e.g. "1.08"). Latest manual rate on or before the conversion date wins over
-     * an ECB rate only when its [since] is strictly newer.
+     * (decimal string, e.g. "1.08"). The newest rate on or before the conversion date wins, in
+     * either direction; on the same date a manual rate beats the ECB one (see [RateResolver]).
      */
     suspend fun setManualRate(from: CurrencyCode, to: CurrencyCode, rate: String, since: LocalDate)
 

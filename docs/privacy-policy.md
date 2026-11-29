@@ -34,7 +34,7 @@ L'app usa la rete in due casi soltanto.
 1. **Cambi di riferimento BCE.** Quando converti un importo in una valuta diversa da quella di
    base, Tameki chiede i tassi giornalieri a `api.frankfurter.dev`, che pubblica i tassi di
    riferimento della Banca Centrale Europea. La richiesta chiede i tassi in euro della BCE e, per
-   un movimento passato, l'intervallo di date del mese che serve; come ogni richiesta HTTP, il
+   un movimento passato, l'intervallo di date del mese che serve, più la settimana prima; come ogni richiesta HTTP, il
    server vede l'indirizzo IP da cui arriva. I tassi ricevuti vengono
    salvati sul telefono e riusati.
 2. **Modello Gemini Nano.** Sui dispositivi che lo supportano, la lettura degli scontrini può usare
@@ -130,7 +130,7 @@ The app uses the network in two cases only.
 1. **ECB reference rates.** When you convert an amount into a currency other than your base one,
    Tameki asks `api.frankfurter.dev` for the daily rates, which republish the European Central Bank
    reference rates. The request asks for the ECB euro rates and, for a past movement, the date
-   range of the month it needs; like every HTTP request, the server sees the IP address it comes
+   range of the month it needs plus the week before it; like every HTTP request, the server sees the IP address it comes
    from. The rates are stored on the phone and reused.
 2. **Gemini Nano model.** On devices that support it, receipt reading can use Gemini Nano. The
    model download and execution are handled by the system (Google Play services) under Google's

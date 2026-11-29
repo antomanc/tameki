@@ -36,6 +36,7 @@ class TamekiApp : Application() {
             transactions = koin.get(),
             budgets = koin.get(),
             recurrings = koin.get(),
+            rates = koin.get(),
         )
         val balanceReveal: BalanceReveal = koin.get()
         // The process, not a screen: ON_STOP fires only once every activity is in the background

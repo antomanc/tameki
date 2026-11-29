@@ -119,7 +119,10 @@ class SubscriptionsReviewViewModel(
         decisions,
         pendingCancel,
         exchangeRates.baseWithRateUpdates(settings.observeBaseCurrency()),
-    ) { list, decided, pending, currency ->
+    ) { loaded, decided, pending, currency ->
+        // Converted here, not once in start(): a rate that lands mid-review joins the saving.
+        val today = LocalDate.now(clock)
+        val list = loaded?.map { it.copy(yearlyInBase = exchangeRates.toBaseOrNull(it.yearly, currency, today)) }
         val queue = list.orEmpty()
         val cancelled = queue.filter { decided[it.id] == ReviewDecision.CANCEL }
         // Only amounts in the base currency add up: a plan with no known rate is left out of the
@@ -133,7 +136,7 @@ class SubscriptionsReviewViewModel(
             rarely = queue.count { decided[it.id] == ReviewDecision.RARELY },
             cancelled = cancelled.size,
             yearlySaving = saving,
-            today = LocalDate.now(clock),
+            today = today,
             decidedIds = decided.keys,
             undoToken = pending?.token,
         )

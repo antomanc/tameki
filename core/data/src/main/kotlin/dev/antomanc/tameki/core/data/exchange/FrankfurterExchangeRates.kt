@@ -6,6 +6,7 @@ import dev.antomanc.tameki.core.model.CurrencyCode
 import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.money.Currencies
 import dev.antomanc.tameki.core.model.money.ExchangeRates
+import dev.antomanc.tameki.core.model.money.RateCoverage
 import dev.antomanc.tameki.core.model.money.RateQuote
 import dev.antomanc.tameki.core.model.money.RateResolver
 import io.ktor.client.HttpClient
@@ -43,7 +44,8 @@ import kotlinx.serialization.json.contentOrNull
  *
  * ECB quotes are stored as EUR→X exactly as published; [RateResolver] derives reciprocals and
  * crosses, so one EUR download serves every pair. Rates for an older date are fetched a month at a
- * time the first time a conversion needs them. Cache lives in Room; [convert] answers from it at
+ * time (plus a week of lead-in) whenever a conversion falls on a stretch the cache does not cover
+ * ([RateCoverage]). Cache lives in Room; [convert] answers from it at
  * once, network failures leave the last good cache, and nothing here throws to UI callers.
  */
 class FrankfurterExchangeRates(
@@ -55,7 +57,11 @@ class FrankfurterExchangeRates(
 ) : ExchangeRates {
     private val networkMutex = Mutex()
     private var lastLatestAttempt: Instant? = null
-    private val attemptedMonths = mutableSetOf<YearMonth>()
+    private var lastLatestSuccess: Instant? = null
+    /** Months downloaded in this process: never asked for again. */
+    private val storedMonths = mutableSetOf<YearMonth>()
+    /** Months whose download failed, with when: retried after [RETRY_AFTER] or by «Aggiorna cambio». */
+    private val failedMonths = mutableMapOf<YearMonth, Instant>()
     private val revision = MutableStateFlow(0L)
 
     override val updates: Flow<Long> = revision.asStateFlow()
@@ -64,9 +70,10 @@ class FrankfurterExchangeRates(
     override suspend fun convert(money: Money, to: CurrencyCode, on: LocalDate): Money? {
         if (money.currency == to) return money
         refreshInBackgroundIfStale()
-        val quote = resolve(money.currency, to, on)
-        if (quote == null) fetchHistoryInBackground(on)
-        val rate = quote?.rate ?: return null
+        // Independent of whether an older quote resolves: 3 December must not settle for
+        // 18 November just because November happens to be cached.
+        fetchHistoryInBackgroundIfMissing(on)
+        val rate = resolve(money.currency, to, on)?.rate ?: return null
         val fromDigits = Currencies.fractionDigits(money.currency)
         val toDigits = Currencies.fractionDigits(to)
         val major = BigDecimal.valueOf(money.minor, fromDigits)
@@ -91,10 +98,15 @@ class FrankfurterExchangeRates(
         revision.update { it + 1 }
     }
 
-    /** ECB publishes EUR-based quotes only; every other base is derived, so [base] needs no request of its own. */
+    /**
+     * «Aggiorna cambio»: the latest rates plus every past month a conversion asked for and could
+     * not get. ECB publishes EUR-based quotes only; every other base is derived, so [base] needs no
+     * request of its own.
+     */
     override suspend fun refreshRemoteRates(base: CurrencyCode): Boolean = networkMutex.withLock {
-        lastLatestAttempt = Instant.now(clock)
-        download(from = null, to = null)
+        val latest = downloadLatest()
+        failedMonths.keys.toList().forEach { month -> downloadMonth(month) }
+        latest
     }
 
     private suspend fun resolve(from: CurrencyCode, to: CurrencyCode, on: LocalDate): RateQuote? =
@@ -107,40 +119,71 @@ class FrankfurterExchangeRates(
         }
 
     private suspend fun refreshInBackgroundIfStale() {
-        val latest = dao.latestBySource(ExchangeRateEntity.SOURCE_ECB)
+        val now = Instant.now(clock)
+        // A successful download is fresh until the next publication, even when the quote it
+        // returned is old (a long ECB closure): no refetch every few minutes over Easter.
+        lastLatestSuccess?.let { if (Duration.between(it, now) < FRESH_AFTER_SUCCESS) return }
         val today = LocalDate.now(clock)
-        if (latest != null && !latest.rateDate.isBefore(today.minusDays(ECB_MAX_AGE_DAYS))) return
+        val newest = dao.latestBySource(ExchangeRateEntity.SOURCE_ECB)?.rateDate
+        if (!RateCoverage.latestIsStale(newest, today)) return
         scope.launch {
             networkMutex.withLock {
-                val now = Instant.now(clock)
                 val last = lastLatestAttempt
                 // Offline: one attempt per window, not one per converted amount.
-                if (last != null && Duration.between(last, now) < RETRY_AFTER) return@withLock
-                lastLatestAttempt = now
-                download(from = null, to = null)
+                if (last != null && Duration.between(last, Instant.now(clock)) < RETRY_AFTER) return@withLock
+                downloadLatest()
             }
         }
     }
 
     /**
-     * Downloads the month around [on] when it predates everything cached. A month is tried at most
-     * once per process, so a currency ECB does not publish cannot cause a request loop.
+     * Downloads the month around [on] when the cache has no quote close enough to it. A month is
+     * stored once per process; a failed one waits [RETRY_AFTER] (or «Aggiorna cambio»), so a
+     * currency ECB does not publish cannot cause a request loop.
      */
-    private suspend fun fetchHistoryInBackground(on: LocalDate) {
+    private suspend fun fetchHistoryInBackgroundIfMissing(on: LocalDate) {
         val today = LocalDate.now(clock)
-        if (on.isAfter(today)) return
-        val oldest = dao.oldestBySource(ExchangeRateEntity.SOURCE_ECB)
-        if (oldest != null && !on.isBefore(oldest.rateDate)) return
+        val newest = dao.newestDateOnOrBefore(ExchangeRateEntity.SOURCE_ECB, on)
+        if (!RateCoverage.needsHistory(on, today, newest)) return
         val month = YearMonth.from(on)
+        if (!monthDue(month)) return
         scope.launch {
             networkMutex.withLock {
-                if (!attemptedMonths.add(month)) return@withLock
-                // A week of lead-in covers a month that opens on a weekend or holiday.
-                val from = month.atDay(1).minusDays(HISTORY_LEAD_IN_DAYS)
-                val to = minOf(month.atEndOfMonth(), today)
-                download(from, to)
+                // Checked again under the lock: launches queued behind one download share its result.
+                if (monthDue(month)) downloadMonth(month)
             }
         }
+    }
+
+    private fun monthDue(month: YearMonth): Boolean {
+        if (month in storedMonths) return false
+        val failedAt = failedMonths[month] ?: return true
+        return Duration.between(failedAt, Instant.now(clock)) >= RETRY_AFTER
+    }
+
+    /** Caller holds [networkMutex]. */
+    private suspend fun downloadLatest(): Boolean {
+        val now = Instant.now(clock)
+        lastLatestAttempt = now
+        val ok = download(from = null, to = null)
+        if (ok) lastLatestSuccess = now
+        return ok
+    }
+
+    /** Caller holds [networkMutex]. A week of lead-in covers a month that opens on a weekend or holiday. */
+    private suspend fun downloadMonth(month: YearMonth): Boolean {
+        val today = LocalDate.now(clock)
+        val ok = download(
+            from = month.atDay(1).minusDays(HISTORY_LEAD_IN_DAYS),
+            to = minOf(month.atEndOfMonth(), today),
+        )
+        if (ok) {
+            storedMonths += month
+            failedMonths -= month
+        } else {
+            failedMonths[month] = Instant.now(clock)
+        }
+        return ok
     }
 
     private suspend fun download(from: LocalDate?, to: LocalDate?): Boolean = withContext(Dispatchers.IO) {
@@ -176,10 +219,9 @@ class FrankfurterExchangeRates(
     }
 
     companion object {
-        /** ECB skips weekends and holidays, so a few days old is still the latest published rate. */
-        const val ECB_MAX_AGE_DAYS = 3L
         private const val HISTORY_LEAD_IN_DAYS = 7L
         private val RETRY_AFTER: Duration = Duration.ofMinutes(10)
+        private val FRESH_AFTER_SUCCESS: Duration = Duration.ofHours(12)
 
         fun defaultClient(): HttpClient = HttpClient {
             install(HttpTimeout) {

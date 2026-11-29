@@ -52,6 +52,7 @@ class ActivityViewModelTest {
     private fun viewModel(
         transactions: FakeTransactionRepository,
         clock: Clock = this.clock,
+        rates: FakeExchangeRates = FakeExchangeRates(),
     ): ActivityViewModel =
         ActivityViewModel(
             transactions = transactions,
@@ -59,7 +60,7 @@ class ActivityViewModelTest {
             accounts = FakeAccountRepository(emptyList()),
             inbox = FakeInboxRepository(),
             settings = FakeSettingsRepository(eur),
-            exchangeRates = FakeExchangeRates(),
+            exchangeRates = rates,
             clock = clock,
         )
 
@@ -207,6 +208,36 @@ class ActivityViewModelTest {
 
         assertThat(keys).hasSize(2)
         assertThat(keys.last().transactions.single().merchant).isEqualTo("Esselunga Market")
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `a rate landing later rebuilds the pager so day totals convert`() = runTest {
+        val usd = CurrencyCode("USD")
+        val stored = Transaction(
+            id = 9L,
+            kind = TransactionKind.EXPENSE,
+            amount = Money(1_000, usd),
+            accountId = 1L,
+            merchant = "Steam",
+            occurredAt = today.atTime(9, 0),
+        )
+        val rates = FakeExchangeRates()
+        val vm = viewModel(FakeTransactionRepository(mutableMapOf(9L to stored)), rates = rates)
+        val keys = mutableListOf<ActivityViewModel.PagingKey>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            vm.pagingKeys.collect { keys += it }
+        }
+        advanceUntilIdle()
+        val before = keys.size
+
+        // Rates live outside the transactions table: without the revision in the key, the pager
+        // kept the "not converted" header after the download finished.
+        rates.setManualRate(eur, usd, "1.25", today)
+        advanceUntilIdle()
+
+        assertThat(keys.size).isGreaterThan(before)
+        assertThat(keys.last().ratesRevision).isGreaterThan(keys[before - 1].ratesRevision)
     }
 
     @Test

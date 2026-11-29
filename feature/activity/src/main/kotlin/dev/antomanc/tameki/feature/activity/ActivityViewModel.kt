@@ -15,7 +15,6 @@ import dev.antomanc.tameki.core.model.entity.InboxItem
 import dev.antomanc.tameki.core.model.entity.InboxStatus
 import dev.antomanc.tameki.core.model.entity.Transaction
 import dev.antomanc.tameki.core.model.entity.TransactionKind
-import dev.antomanc.tameki.core.model.money.baseWithRateUpdates
 import dev.antomanc.tameki.core.model.money.ExchangeRates
 import dev.antomanc.tameki.core.model.money.sumConverting
 import dev.antomanc.tameki.core.model.money.toBaseOrNull
@@ -175,9 +174,11 @@ class ActivityViewModel(
         window,
         categories.observeAll(),
         accounts.observeAll(),
-        // Day totals recompute when a missing rate lands in the background.
-        exchangeRates.baseWithRateUpdates(settings.observeBaseCurrency()),
-    ) { w, cats, accs, base -> ListCatalog(w, cats, accs, base) }
+        settings.observeBaseCurrency(),
+        // A rate landing in the background must rebuild the day totals: rates live outside the
+        // transactions table, so Room would never invalidate the pager for them.
+        exchangeRates.updates,
+    ) { w, cats, accs, base, rates -> ListCatalog(w, cats, accs, base, rates) }
         .flatMapLatest { catalog ->
             combine(
                 transactions.observe(catalog.window.repositoryFilter).distinctUntilChanged(),
@@ -189,6 +190,7 @@ class ActivityViewModel(
                     categories = catalog.categories,
                     accounts = catalog.accounts,
                     base = catalog.base,
+                    ratesRevision = catalog.ratesRevision,
                     totals = totals,
                     transactions = rows,
                 )
@@ -397,6 +399,7 @@ class ActivityViewModel(
         val categories: List<Category>,
         val accounts: List<Account>,
         val base: CurrencyCode,
+        val ratesRevision: Long,
     )
 
     /**
@@ -409,6 +412,7 @@ class ActivityViewModel(
         val categories: List<Category>,
         val accounts: List<Account>,
         val base: CurrencyCode,
+        val ratesRevision: Long,
         val totals: List<DayTotal>,
         val transactions: List<Transaction>,
     )

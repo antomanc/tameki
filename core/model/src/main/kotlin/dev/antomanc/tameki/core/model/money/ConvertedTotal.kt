@@ -25,10 +25,21 @@ suspend fun sumConverting(
     base: CurrencyCode,
     on: LocalDate,
     rates: ExchangeRates,
+): ConvertedTotal = sumConvertingDated(amounts.map { it to on }, base, rates)
+
+/**
+ * Like [sumConverting], but each amount converts on its own date: a movement uses the rate of the
+ * day it happened. Use the same dates the total itself was built with, or the partial notice and
+ * the figure will disagree about what was left out.
+ */
+suspend fun sumConvertingDated(
+    amounts: Iterable<Pair<Money, LocalDate>>,
+    base: CurrencyCode,
+    rates: ExchangeRates,
 ): ConvertedTotal {
     var converted = Money.zero(base)
     val unconverted = linkedMapOf<CurrencyCode, Long>()
-    for (amount in amounts) {
+    for ((amount, on) in amounts) {
         if (amount.currency == base) {
             converted += amount
             continue
@@ -37,8 +48,7 @@ suspend fun sumConverting(
         if (asBase != null) {
             converted += asBase
         } else {
-            unconverted[amount.currency] =
-                (unconverted[amount.currency] ?: 0L) + amount.minor
+            unconverted[amount.currency] = (unconverted[amount.currency] ?: 0L) + amount.minor
         }
     }
     return ConvertedTotal(

@@ -22,7 +22,7 @@ import dev.antomanc.tameki.core.model.insight.InsightRules
 import dev.antomanc.tameki.core.model.insight.SavingsInsights
 import dev.antomanc.tameki.core.model.money.baseWithRateUpdates
 import dev.antomanc.tameki.core.model.money.ExchangeRates
-import dev.antomanc.tameki.core.model.money.sumConverting
+import dev.antomanc.tameki.core.model.money.sumConvertingDated
 import dev.antomanc.tameki.core.model.money.toBaseOrNull
 import dev.antomanc.tameki.core.model.privacy.BalanceReveal
 import dev.antomanc.tameki.core.model.recurring.RecurrenceCalculator
@@ -222,11 +222,6 @@ class HomeViewModel(
         initialValue = HomeUiState(),
     )
 
-    /**
-     * Puts the card away for thirty days — the same snooze the Save tab uses — so the next-best
-     * insight can take its place without resurrecting one the user already dismissed, and the
-     * choice survives process death and tab switches.
-     */
     /** «Aggiorna cambio» beside a partial total: the hero follows through [ExchangeRates.updates]. */
     fun refreshRates() {
         viewModelScope.launch { runCatchingCancellable { exchangeRates.refreshRemoteRates() } }
@@ -235,6 +230,11 @@ class HomeViewModel(
     /** The eye beside the hero: reveals or masks every balance on Today together. */
     fun toggleBalances() = balanceReveal.toggle()
 
+    /**
+     * Puts the card away for thirty days — the same snooze the Save tab uses — so the next-best
+     * insight can take its place without resurrecting one the user already dismissed, and the
+     * choice survives process death and tab switches.
+     */
     fun dismissInsight() {
         val id = uiState.value.topInsight?.insight?.id ?: return
         viewModelScope.launch { snoozes.snooze(id, today.plusDays(30)) }
@@ -273,11 +273,12 @@ class HomeViewModel(
         base: CurrencyCode,
         day: LocalDate,
     ): List<Money> {
+        // The same dates the hero converts with: a movement on its own day, a plan on today.
         val amounts = buildList {
-            monthTx.forEach { add(it.amount) }
-            recurrings.forEach { add(it.amount) }
+            monthTx.forEach { add(it.amount to it.occurredAt.toLocalDate()) }
+            recurrings.forEach { add(it.amount to day) }
         }
-        return sumConverting(amounts, base, day, exchangeRates).unconverted
+        return sumConvertingDated(amounts, base, exchangeRates).unconverted
     }
 
     private fun monthTransactions(): Flow<List<Transaction>> {
