@@ -14,6 +14,8 @@ import dev.antomanc.tameki.core.data.repository.BudgetRepositoryImpl
 import dev.antomanc.tameki.core.data.repository.CategoryRepositoryImpl
 import dev.antomanc.tameki.core.data.repository.GoalRepositoryImpl
 import dev.antomanc.tameki.core.data.repository.InboxRepositoryImpl
+import dev.antomanc.tameki.core.data.repository.RoomInboxLedger
+import dev.antomanc.tameki.core.model.capture.InboxLedger
 import dev.antomanc.tameki.core.data.repository.ReceiptRepositoryImpl
 import dev.antomanc.tameki.core.data.repository.RecurringRepositoryImpl
 import dev.antomanc.tameki.core.data.repository.TransactionRepositoryImpl
@@ -71,6 +73,7 @@ val dataModule = module {
     singleOf(::GoalRepositoryImpl) bind GoalRepository::class
     singleOf(::ReceiptRepositoryImpl) bind ReceiptRepository::class
     singleOf(::InboxRepositoryImpl) bind InboxRepository::class
+    single<InboxLedger> { RoomInboxLedger(get(), get()) }
     single { SettingsRepositoryImpl(androidContext()) } bind SettingsRepository::class
     single<InsightSnoozeRepository> { InsightSnoozeRepositoryImpl(androidContext()) }
 

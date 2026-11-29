@@ -6,6 +6,7 @@
     <string name="capture_inbox_summary_one">1 payment ready to add</string>
     <string name="capture_inbox_summary_many">%d payments ready to add</string>
     <string name="capture_action_add">Add</string>
+    <string name="capture_action_compare">Compare</string>
     <string name="capture_action_dismiss">Dismiss</string>
     <string name="capture_transfer_no_destination">No destination account</string>
     <string name="capture_transfer_archived_destination">The destination account is archived</string>
@@ -13,5 +14,5 @@
     <string name="capture_transfer_same_account">From and to are the same account</string>
     <string name="capture_transfer_currencies_differ">Accounts use different currencies: %1$s and %2$s</string>
     <string name="capture_transfer_amount_currency">Amount is in %1$s, the accounts use %2$s</string>
-    <string name="capture_inbox_duplicate">Looks already recorded. Open Tameki to compare.</string>
+    <string name="capture_inbox_duplicate">Looks already recorded. Compare before you add it.</string>
 </resources>

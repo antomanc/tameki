@@ -9,4 +9,7 @@ object TamekiIntents {
 
     /** [EXTRA_OPEN] value: show the payment-capture inbox. */
     const val OPEN_INBOX: String = "inbox"
+
+    /** Extra key (Long), with [OPEN_INBOX]: the capture whose «Same payment?» comparison to open. */
+    const val EXTRA_INBOX_ITEM: String = "tameki.inbox_item"
 }

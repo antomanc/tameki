@@ -42,6 +42,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import androidx.lifecycle.SavedStateHandle
+import dev.antomanc.tameki.core.model.capture.InboxLedger
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
@@ -136,8 +137,10 @@ class KoinGraphSmokeTest {
         assertThat(koin.get<DocumentScanLauncher>()).isNotNull()
 
         assertThat(koin.get<HomeViewModel>()).isNotNull()
-        assertThat(koin.get<ActivityViewModel>()).isNotNull()
-        assertThat(koin.get<QuickAddViewModel>()).isNotNull()
+        assertThat(koin.get<InboxLedger>()).isNotNull()
+        // Both keep an open «Same payment?» question in the SavedStateHandle koinViewModel() supplies.
+        assertThat(koin.get<ActivityViewModel> { parametersOf(SavedStateHandle()) }).isNotNull()
+        assertThat(koin.get<QuickAddViewModel> { parametersOf(SavedStateHandle()) }).isNotNull()
         assertThat(koin.get<SubscriptionsViewModel>()).isNotNull()
         // koinViewModel() supplies the SavedStateHandle from the back stack entry; here we do.
         assertThat(koin.get<SubscriptionsReviewViewModel> { parametersOf(SavedStateHandle()) }).isNotNull()

@@ -6,6 +6,7 @@
     <string name="capture_inbox_summary_one">1 novo plaćanje za unos</string>
     <string name="capture_inbox_summary_many">Nova plaćanja za unos: %d</string>
     <string name="capture_action_add">Dodaj</string>
+    <string name="capture_action_compare">Usporedi</string>
     <string name="capture_action_dismiss">Odbaci</string>
     <string name="capture_transfer_no_destination">Nedostaje odredišni račun</string>
     <string name="capture_transfer_archived_destination">Odredišni račun je arhiviran</string>
@@ -13,5 +14,5 @@
     <string name="capture_transfer_same_account">Prijenos je s istog računa na isti račun</string>
     <string name="capture_transfer_currencies_differ">Računi su u različitim valutama: %1$s i %2$s</string>
     <string name="capture_transfer_amount_currency">Iznos je u %1$s, a računi u %2$s</string>
-    <string name="capture_inbox_duplicate">Čini se da je već uneseno. Otvori Tameki i usporedi.</string>
+    <string name="capture_inbox_duplicate">Čini se da je već uneseno. Usporedi prije nego što dodaš.</string>
 </resources>

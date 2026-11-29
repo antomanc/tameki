@@ -4,8 +4,10 @@ import android.app.Application
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import dev.antomanc.tameki.capture.InboxNotifier
 import dev.antomanc.tameki.capture.captureModule
 import dev.antomanc.tameki.core.data.di.dataModule
+import dev.antomanc.tameki.core.model.coroutines.runCatchingCancellable
 import dev.antomanc.tameki.core.model.privacy.BalanceReveal
 import dev.antomanc.tameki.feature.activity.activityModule
 import dev.antomanc.tameki.feature.aibridge.aibridgeModule
@@ -21,6 +23,7 @@ import dev.antomanc.tameki.widget.WidgetRefresher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class TamekiApp : Application() {
     override fun onCreate() {
@@ -38,6 +41,11 @@ class TamekiApp : Application() {
             recurrings = koin.get(),
             rates = koin.get(),
         )
+        // A capture handled in the app (confirmed, dismissed, compared) leaves the notification
+        // too, so its Add never acts on something already decided.
+        val inboxNotifier: InboxNotifier = koin.get()
+        // Best effort: a failed read only leaves the notification as it was, never the app down.
+        appScope.launch { runCatchingCancellable { inboxNotifier.follow() } }
         val balanceReveal: BalanceReveal = koin.get()
         // The process, not a screen: ON_STOP fires only once every activity is in the background
         // (and not on rotation), so tab switches keep revealed balances while reopening masks them.

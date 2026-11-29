@@ -81,6 +81,22 @@ class ActivityScreenshotTest {
     @Test
     fun duplicateFont200() = captureDuplicate("activity_duplicate_font200", dark = false, fontScale = 2f)
 
+    /** A narrow phone and a seven-figure amount: the cards stack instead of cutting the figure. */
+    @Config(qualifiers = "it-rIT-w320dp-h640dp-xhdpi")
+    @Test
+    fun duplicateNarrowLongAmountLight() =
+        captureDuplicate("activity_duplicate_narrow_light", dark = false, fontScale = 1f, prompt = longAmountPrompt)
+
+    @Config(qualifiers = "it-rIT-w320dp-h640dp-xhdpi")
+    @Test
+    fun duplicateNarrowLongAmountDark() =
+        captureDuplicate("activity_duplicate_narrow_dark", dark = true, fontScale = 1f, prompt = longAmountPrompt)
+
+    @Config(qualifiers = "it-rIT-w320dp-h640dp-xhdpi")
+    @Test
+    fun duplicateNarrowLongAmountFont200() =
+        captureDuplicate("activity_duplicate_narrow_font200", dark = false, fontScale = 2f, prompt = longAmountPrompt)
+
     @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
     @Test
     fun quickAddEmptyLight() = captureQuickAdd("quickadd_empty_light", sampleQuickAddEmpty(), false, 1f)
@@ -335,9 +351,21 @@ class ActivityScreenshotTest {
         recorded = DuplicateSide("Esselunga", Money(4_250, CurrencyCode("EUR")), "Ieri · 19:30"),
     )
 
+    private val longAmountPrompt = DuplicatePrompt(
+        inboxItemId = 5,
+        matchId = 1,
+        captured = DuplicateSide("CONCESSIONARIA AUTO SPA", Money(123_456_789, CurrencyCode("EUR")), "Oggi · 09:12"),
+        recorded = DuplicateSide("Concessionaria Auto", Money(123_456_789, CurrencyCode("EUR")), "Ieri · 19:30"),
+    )
+
     /** The question is its own window over the journal, so the whole screen is captured. */
     @OptIn(ExperimentalRoborazziApi::class)
-    private fun captureDuplicate(name: String, dark: Boolean, fontScale: Float) {
+    private fun captureDuplicate(
+        name: String,
+        dark: Boolean,
+        fontScale: Float,
+        prompt: DuplicatePrompt = samplePrompt,
+    ) {
         // A dialog is its own window: it takes its font scale from the configuration, not from
         // the parent's LocalDensity, so the system setting is scaled too.
         RuntimeEnvironment.setFontScale(fontScale)
@@ -351,7 +379,7 @@ class ActivityScreenshotTest {
                             .background(MaterialTheme.colorScheme.background),
                     ) {
                         ActivityScreen(
-                            state = sampleActivityState().copy(duplicate = samplePrompt),
+                            state = sampleActivityState().copy(duplicate = prompt),
                             paging = null,
                             staticItems = sampleActivityItems(),
                             onQueryChange = {},

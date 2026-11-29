@@ -81,6 +81,7 @@
     <string name="activity_duplicate_recorded">Recorded</string>
     <string name="activity_duplicate_already">Already recorded</string>
     <string name="activity_duplicate_record_anyway">Record anyway</string>
+    <string name="activity_inbox_already_handled">This payment was already handled</string>
     <string name="activity_refund_chip">Refund of…</string>
     <string name="activity_refund_chip_linked">Refund · %1$s</string>
     <string name="activity_refund_picker_empty">No recent %1$s expenses to link</string>

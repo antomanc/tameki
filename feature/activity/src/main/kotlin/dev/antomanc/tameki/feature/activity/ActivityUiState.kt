@@ -166,6 +166,9 @@ sealed interface ActivityNotice {
 
     data class Deleted(override val token: Long) : ActivityNotice
     data class InboxAccepted(override val token: Long) : ActivityNotice
+
+    /** A confirm found the capture already handled (the notification or the sheet won); nothing to undo. */
+    data class AlreadyHandled(override val token: Long) : ActivityNotice
 }
 
 data class ActivityUiState(

@@ -1,6 +1,7 @@
 package dev.antomanc.tameki.feature.activity
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,15 +15,19 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.capture.PendingBooking
 import dev.antomanc.tameki.core.model.entity.Transaction
 import dev.antomanc.tameki.core.ui.components.AmountText
 import dev.antomanc.tameki.core.ui.format.TimeOfDay
+import dev.antomanc.tameki.core.ui.format.rememberMoneyFormatter
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.Locale
@@ -97,18 +102,42 @@ internal fun DuplicateDialog(
 internal fun DuplicateComparison(prompt: DuplicatePrompt, modifier: Modifier = Modifier) {
     val captured = stringResource(R.string.activity_duplicate_captured)
     val recorded = stringResource(R.string.activity_duplicate_recorded)
-    // Two columns while they fit; at large text sizes they stack, so no amount is ever cut.
-    val stacked = LocalDensity.current.fontScale >= STACK_FONT_SCALE
-    val scroll = modifier.verticalScroll(rememberScrollState())
-    if (stacked) {
-        Column(scroll, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            DuplicateCard(captured, prompt.captured, Modifier.fillMaxWidth())
-            DuplicateCard(recorded, prompt.recorded, Modifier.fillMaxWidth())
+    val amountStyle = MaterialTheme.typography.titleMedium
+    val formatter = rememberMoneyFormatter()
+    val measurer = rememberTextMeasurer()
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(modifier) {
+        // Two columns only while both amounts fit whole in theirs: a narrow window or a long
+        // amount (1.234.567,89 €) stacks the cards, like large text does, so no figure is cut.
+        val titleStyle = MaterialTheme.typography.bodyLarge
+        // The widest thing a column must hold unbroken: an amount, or one word of a name (a
+        // word split mid-letter reads as two shops).
+        val widest = remember(prompt, formatter, amountStyle, titleStyle, fontScale) {
+            fun width(text: String, style: TextStyle) =
+                measurer.measure(text = text, style = style, maxLines = 1, softWrap = false).size.width
+            val amounts = listOf(prompt.captured.amount, prompt.recorded.amount).map {
+                width(formatter.parts(it).text, amountStyle.copy(fontFeatureSettings = "tnum"))
+            }
+            val words = listOf(prompt.captured.title, prompt.recorded.title)
+                .flatMap { it.split(' ') }
+                .filter { it.isNotBlank() }
+                .map { width(it, titleStyle) }
+            (amounts + words).max()
         }
-    } else {
-        Row(scroll, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            DuplicateCard(captured, prompt.captured, Modifier.weight(1f))
-            DuplicateCard(recorded, prompt.recorded, Modifier.weight(1f))
+        val density = LocalDensity.current
+        val columnPx = with(density) { ((maxWidth - CARD_GAP) / 2 - CARD_PADDING * 2).toPx() }
+        val stacked = fontScale >= STACK_FONT_SCALE || widest > columnPx
+        val scroll = Modifier.verticalScroll(rememberScrollState())
+        if (stacked) {
+            Column(scroll, verticalArrangement = Arrangement.spacedBy(CARD_GAP)) {
+                DuplicateCard(captured, prompt.captured, Modifier.fillMaxWidth())
+                DuplicateCard(recorded, prompt.recorded, Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(scroll, horizontalArrangement = Arrangement.spacedBy(CARD_GAP)) {
+                DuplicateCard(captured, prompt.captured, Modifier.weight(1f))
+                DuplicateCard(recorded, prompt.recorded, Modifier.weight(1f))
+            }
         }
     }
 }
@@ -120,7 +149,7 @@ private fun DuplicateCard(label: String, side: DuplicateSide, modifier: Modifier
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
         modifier = modifier,
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(CARD_PADDING), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
@@ -147,3 +176,5 @@ private fun DuplicateCard(label: String, side: DuplicateSide, modifier: Modifier
 }
 
 private const val STACK_FONT_SCALE = 1.5f
+private val CARD_GAP = 8.dp
+private val CARD_PADDING = 12.dp

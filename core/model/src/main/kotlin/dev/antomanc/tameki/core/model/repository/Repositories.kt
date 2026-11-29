@@ -74,8 +74,32 @@ interface TransactionRepository {
     fun observeDayTotals(filter: TransactionFilter = TransactionFilter()): Flow<List<DayTotal>>
     suspend fun get(id: Long): Transaction?
     suspend fun upsert(transaction: Transaction): Long
+
+    /**
+     * Deletes [id]. An inbox item tied to it keeps its status but loses the tie: no link ever
+     * points at a movement that is gone.
+     */
     suspend fun delete(id: Long)
+
+    /**
+     * Deletes [id] like [delete] and returns what [restore] needs to undo it, the inbox ties
+     * included; null when there is no such movement. The default serves test doubles.
+     */
+    suspend fun deleteForUndo(id: Long): DeletedTransaction? {
+        val transaction = get(id) ?: return null
+        delete(id)
+        return DeletedTransaction(transaction)
+    }
+
+    /** Undo of [deleteForUndo]: the movement comes back with its id, and its inbox items are tied to it again. */
+    suspend fun restore(deleted: DeletedTransaction): Long = upsert(deleted.transaction)
 }
+
+/** A deleted movement and the inbox items that were tied to it, kept for Undo. */
+data class DeletedTransaction(
+    val transaction: Transaction,
+    val inboxItemIds: Set<Long> = emptySet(),
+)
 
 interface RecurringRepository {
     fun observeAll(): Flow<List<Recurring>>

@@ -81,6 +81,7 @@
     <string name="activity_duplicate_recorded">Registrato</string>
     <string name="activity_duplicate_already">Già registrato</string>
     <string name="activity_duplicate_record_anyway">Registra comunque</string>
+    <string name="activity_inbox_already_handled">Questo pagamento è già stato gestito</string>
     <string name="activity_refund_chip">Rimborso di…</string>
     <string name="activity_refund_chip_linked">Rimborso · %1$s</string>
     <string name="activity_refund_picker_empty">Nessuna spesa recente in %1$s da collegare</string>

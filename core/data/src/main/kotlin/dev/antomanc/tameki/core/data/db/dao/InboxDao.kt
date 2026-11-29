@@ -50,6 +50,21 @@ interface InboxDao {
     @Query("SELECT DISTINCT transactionId FROM inbox_items WHERE transactionId IS NOT NULL")
     suspend fun linkedTransactionIds(): List<Long>
 
+    /** Items tied to [transactionId], other than [exceptId]. */
+    @Query("SELECT id FROM inbox_items WHERE transactionId = :transactionId AND id != :exceptId")
+    suspend fun idsLinkedTo(transactionId: Long, exceptId: Long = 0L): List<Long>
+
+    /** The movement is gone: every item tied to it loses the tie and keeps its status. */
+    @Query("UPDATE inbox_items SET transactionId = NULL WHERE transactionId = :transactionId")
+    suspend fun unlinkTransaction(transactionId: Long)
+
+    /** Undo of a delete: ties [ids] to [transactionId] again, unless they were handled since (back to PENDING, or tied anew). */
+    @Query(
+        "UPDATE inbox_items SET transactionId = :transactionId " +
+            "WHERE id IN (:ids) AND transactionId IS NULL AND status != 'PENDING'",
+    )
+    suspend fun relink(ids: List<Long>, transactionId: Long)
+
     @Query("DELETE FROM inbox_items")
     suspend fun deleteAll()
 }

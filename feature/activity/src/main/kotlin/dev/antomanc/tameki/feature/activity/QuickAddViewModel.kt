@@ -1,12 +1,20 @@
 package dev.antomanc.tameki.feature.activity
 
 import android.content.Context
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.antomanc.tameki.core.model.CurrencyCode
+import dev.antomanc.tameki.core.model.Money
+import dev.antomanc.tameki.core.model.capture.DuplicateAnswerResult
+import dev.antomanc.tameki.core.model.capture.InboxAcceptResult
+import dev.antomanc.tameki.core.model.capture.InboxBookingRules
 import dev.antomanc.tameki.core.model.capture.InboxDuplicateCheck
+import dev.antomanc.tameki.core.model.capture.InboxLedger
 import dev.antomanc.tameki.core.model.capture.PendingBooking
+import dev.antomanc.tameki.core.model.capture.SequentialInboxLedger
 import dev.antomanc.tameki.core.model.entity.CategoryKind
+import dev.antomanc.tameki.core.model.entity.InboxItem
 import dev.antomanc.tameki.core.model.entity.InboxStatus
 import dev.antomanc.tameki.core.model.entity.SplitAllocator
 import dev.antomanc.tameki.core.model.entity.Transaction
@@ -16,6 +24,7 @@ import dev.antomanc.tameki.core.model.entity.TransactionSource
 import dev.antomanc.tameki.core.model.entity.TransferRules
 import dev.antomanc.tameki.core.model.repository.AccountRepository
 import dev.antomanc.tameki.core.model.repository.CategoryRepository
+import dev.antomanc.tameki.core.model.repository.DeletedTransaction
 import dev.antomanc.tameki.core.model.repository.InboxRepository
 import dev.antomanc.tameki.core.model.repository.ReceiptRepository
 import dev.antomanc.tameki.core.model.repository.SettingsRepository
@@ -57,6 +66,9 @@ class QuickAddViewModel(
     private val clock: Clock,
     private val appContext: Context,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** Holds an open «Same payment?» question and the reviewed form across process death. */
+    private val savedState: SavedStateHandle = SavedStateHandle(),
+    private val inboxLedger: InboxLedger = SequentialInboxLedger(inbox, transactions),
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(QuickAddUiState())
@@ -70,8 +82,11 @@ class QuickAddViewModel(
         /** An edit: Undo puts the row back as it was. */
         data class Restore(val before: Transaction) : UndoAction
 
-        /** A delete: Undo puts the deleted row back. */
-        data class Reinsert(val tx: Transaction) : UndoAction
+        /** A delete: Undo puts the deleted row back, with the inbox items tied to it. */
+        data class Reinsert(val deleted: DeletedTransaction) : UndoAction
+
+        /** A reviewed capture was booked: Undo deletes the row and puts the capture back in the inbox. */
+        data class UnbookInbox(val inboxId: Long, val transactionId: Long) : UndoAction
     }
 
     private val duplicates = InboxDuplicateCheck(transactions, inbox)
@@ -84,6 +99,15 @@ class QuickAddViewModel(
      * provenance, tags and recurring link of the original entry survive the edit.
      */
     private var editingOriginal: Transaction? = null
+
+    /**
+     * When the capture under review happened ([InboxBookingRules.occurredAt]). The sheet edits
+     * only the day, so saving keeps this clock time instead of the moment of the tap.
+     */
+    private var reviewedCapture: LocalDateTime? = null
+
+    /** What «Record anyway» books, and the fallback for «Already recorded», while the question is open. */
+    private var questionBooking: Transaction? = null
 
     private val scanOrchestrator = ReceiptScanOrchestrator(
         copyToReceiptStorage = { source -> withContext(io) { copyReceipt(source).absolutePath } },
@@ -136,6 +160,11 @@ class QuickAddViewModel(
                 }
             }
         }
+    }
+
+    init {
+        // A question that was open when the process died comes back, checked against storage.
+        if (savedState.contains(KEY_INBOX)) restoreQuestion()
     }
 
     private data class CatalogSnapshot(
@@ -214,17 +243,31 @@ class QuickAddViewModel(
         }
     }
 
-    fun openFromDraft(draft: TransactionDraft, inboxId: Long? = null) {
+    /**
+     * Reviews an inbox capture: the sheet opens on what one-tap confirm or the notification's Add
+     * would book (same account and time rules), and saving books it and accepts the item.
+     */
+    fun openFromInbox(item: InboxItem) {
+        openFromDraft(item.draft, item.id, capturedAt = InboxBookingRules.occurredAt(item, clock.zone))
+    }
+
+    fun openFromDraft(draft: TransactionDraft, inboxId: Long? = null, capturedAt: LocalDateTime? = null) {
         editingOriginal = null
+        reviewedCapture = if (inboxId != null) capturedAt ?: draft.occurredAt else null
         viewModelScope.launch {
             val base = settings.observeBaseCurrency().first()
             val accountList = accounts.observeAll().first()
             val money = draft.amount
             // A prefilled draft (deep link, notification, AI) needs an account like a new entry,
-            // otherwise Save stays disabled: match the hint by name, else the first account.
-            val account = draft.accountHint?.let { hint ->
+            // otherwise Save stays disabled: match the hint by name, else a default. A capture
+            // takes the inbox's rule ([InboxBookingRules.account]); a transfer capture with no
+            // source hint still shows the first account, as a visible suggestion to check.
+            val hinted = draft.accountHint?.let { hint ->
                 accountList.firstOrNull { it.resolvedName().equals(hint.trim(), ignoreCase = true) }
-            } ?: accountList.firstOrNull()
+            }
+            val account = hinted
+                ?: (if (inboxId != null) InboxBookingRules.account(draft, accountList) else null)
+                ?: accountList.firstOrNull()
             // The destination is matched by name too, never guessed: no match leaves it empty and
             // the sheet says the transfer has no destination.
             val toAccount = if (draft.kind == ModelKind.TRANSFER) {
@@ -243,7 +286,7 @@ class QuickAddViewModel(
                     toAccountId = toAccount?.id,
                     flagMissingDestination = draft.kind == ModelKind.TRANSFER,
                     accounts = accountList,
-                    date = draft.occurredAt?.toLocalDate() ?: LocalDate.now(clock),
+                    date = (reviewedCapture ?: draft.occurredAt)?.toLocalDate() ?: LocalDate.now(clock),
                     today = LocalDate.now(clock),
                     note = draft.note,
                     merchant = draft.merchant,
@@ -400,6 +443,83 @@ class QuickAddViewModel(
      */
     fun save() = save(checkDuplicates = true)
 
+    /** The movement a save writes, and how it treated the splits it could not show. */
+    private data class Built(
+        val tx: Transaction,
+        val existing: Transaction?,
+        val splitsScaled: Boolean,
+        val splitsDropped: Boolean,
+    )
+
+    private suspend fun build(s: QuickAddUiState, accountId: Long): Built {
+        val mode = s.mode
+        val editingId = (mode as? QuickAddMode.Edit)?.id
+        val existing = editingId?.let { editingOriginal ?: transactions.get(it) }
+        val day = s.date ?: LocalDate.now(clock)
+        val captured = reviewedCapture.takeIf { mode is QuickAddMode.FromInbox }
+        val occurred = if (captured != null) {
+            InboxBookingRules.reviewedAt(captured, day)
+        } else {
+            day.atTime(existing?.occurredAt?.toLocalTime() ?: LocalDateTime.now(clock).toLocalTime())
+        }
+        val money = s.money()
+        val modelKind = s.kind.toModel()
+        val dayMoved = existing != null && day != existing.occurredAt.toLocalDate()
+        val categoryId = if (modelKind == ModelKind.TRANSFER) null else s.selectedCategoryId
+        // Splits have no editor yet. They are never dropped silently: a category change only
+        // moves the parent category, and an amount change rescales the stored breakdown in
+        // proportion (the sheet says it will). A kind change is the one incompatible edit,
+        // because a transfer has no expense breakdown at all; the sheet's split line has
+        // already told the user there is one. Never invent splits on create.
+        val splitSource = existing?.splits.orEmpty()
+        val splitsScaled = existing != null &&
+            splitSource.isNotEmpty() &&
+            modelKind == ModelKind.EXPENSE &&
+            existing.kind == ModelKind.EXPENSE &&
+            money != existing.amount
+        val splits = if (existing == null || splitSource.isEmpty()) {
+            emptyList()
+        } else if (modelKind != ModelKind.EXPENSE || existing.kind != ModelKind.EXPENSE) {
+            emptyList()
+        } else if (money == existing.amount) {
+            splitSource
+        } else {
+            SplitAllocator.scaleTo(splitSource, money)
+        }
+        val splitsDropped = existing != null && splitSource.isNotEmpty() && splits.isEmpty()
+        val tx = Transaction(
+            id = editingId ?: 0L,
+            kind = modelKind,
+            amount = money,
+            accountId = accountId,
+            toAccountId = if (modelKind == ModelKind.TRANSFER) s.toAccountId else null,
+            categoryId = categoryId,
+            splits = splits,
+            merchant = s.merchant,
+            note = s.note,
+            tags = existing?.tags ?: emptySet(),
+            occurredAt = occurred,
+            receiptId = s.receiptId,
+            recurringId = existing?.recurringId?.takeIf { !dayMoved },
+            refundOf = s.refundTarget?.expense?.id?.takeIf { modelKind == ModelKind.INCOME },
+            source = existing?.source
+                ?: if (mode is QuickAddMode.FromInbox) TransactionSource.NOTIFICATION else TransactionSource.MANUAL,
+        )
+        return Built(tx, existing, splitsScaled, splitsDropped)
+    }
+
+    private fun bookingOf(tx: Transaction) =
+        PendingBooking(tx.kind, tx.amount, tx.accountId, tx.merchant, tx.occurredAt, tx.toAccountId)
+
+    private suspend fun findDuplicate(tx: Transaction): Transaction? = try {
+        duplicates.find(bookingOf(tx))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        // A failed read is no evidence: the save goes ahead as it always did.
+        null
+    }
+
     private fun save(checkDuplicates: Boolean) {
         val s = _state.value
         // Only an editable, valid form saves; entering Saving makes a second tap a no-op.
@@ -408,73 +528,23 @@ class QuickAddViewModel(
         _state.update { it.copy(phase = SheetPhase.Saving) }
         val mode = s.mode
         viewModelScope.launch {
-            val editingId = (mode as? QuickAddMode.Edit)?.id
-            val existing = editingId?.let { editingOriginal ?: transactions.get(it) }
-            val day = s.date ?: LocalDate.now(clock)
-            val occurred = day.atTime(
-                existing?.occurredAt?.toLocalTime() ?: LocalDateTime.now(clock).toLocalTime(),
-            )
-            val money = s.money()
-            val modelKind = s.kind.toModel()
-            val dayMoved = existing != null && day != existing.occurredAt.toLocalDate()
-            val categoryId = if (modelKind == ModelKind.TRANSFER) null else s.selectedCategoryId
-            // Splits have no editor yet. They are never dropped silently: a category change only
-            // moves the parent category, and an amount change rescales the stored breakdown in
-            // proportion (the sheet says it will). A kind change is the one incompatible edit,
-            // because a transfer has no expense breakdown at all; the sheet's split line has
-            // already told the user there is one. Never invent splits on create.
-            val splitSource = existing?.splits.orEmpty()
-            val splitsScaled = existing != null &&
-                splitSource.isNotEmpty() &&
-                modelKind == ModelKind.EXPENSE &&
-                existing.kind == ModelKind.EXPENSE &&
-                money != existing.amount
-            val splits = if (existing == null || splitSource.isEmpty()) {
-                emptyList()
-            } else if (modelKind != ModelKind.EXPENSE || existing.kind != ModelKind.EXPENSE) {
-                emptyList()
-            } else if (money == existing.amount) {
-                splitSource
-            } else {
-                SplitAllocator.scaleTo(splitSource, money)
-            }
-            val splitsDropped = existing != null && splitSource.isNotEmpty() && splits.isEmpty()
-            val tx = Transaction(
-                id = editingId ?: 0L,
-                kind = modelKind,
-                amount = money,
-                accountId = accountId,
-                toAccountId = if (modelKind == ModelKind.TRANSFER) s.toAccountId else null,
-                categoryId = categoryId,
-                splits = splits,
-                merchant = s.merchant,
-                note = s.note,
-                tags = existing?.tags ?: emptySet(),
-                occurredAt = occurred,
-                receiptId = s.receiptId,
-                recurringId = existing?.recurringId?.takeIf { !dayMoved },
-                refundOf = s.refundTarget?.expense?.id?.takeIf { modelKind == ModelKind.INCOME },
-                source = existing?.source
-                    ?: if (mode is QuickAddMode.FromInbox) TransactionSource.NOTIFICATION else TransactionSource.MANUAL,
-            )
+            val built = build(s, accountId)
+            val tx = built.tx
             if (checkDuplicates && mode is QuickAddMode.FromInbox) {
-                val booking = PendingBooking(modelKind, money, accountId, s.merchant, occurred)
-                val match = try {
-                    duplicates.find(booking)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    // A failed read is no evidence: the save goes ahead as it always did.
-                    null
-                }
+                val match = findDuplicate(tx)
                 if (match != null) {
-                    val prompt = DuplicatePrompt.of(mode.inboxId, booking, match, today = LocalDate.now(clock))
-                    _state.update { it.copy(phase = SheetPhase.Editing, duplicate = prompt) }
+                    ask(mode.inboxId, tx, match)
                     return@launch
                 }
             }
-            val id = try {
-                transactions.upsert(tx)
+            val written = try {
+                if (mode is QuickAddMode.FromInbox) {
+                    // Claim, booking and link in one write. The notification's Add (or the
+                    // in-app confirm) may have booked this capture while the sheet was open.
+                    inboxLedger.accept(mode.inboxId, tx)
+                } else {
+                    InboxAcceptResult.Booked(transactions.upsert(tx))
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -482,61 +552,194 @@ class QuickAddViewModel(
                 _state.update { it.copy(phase = SheetPhase.Editing) }
                 return@launch
             }
+            val id = when (written) {
+                is InboxAcceptResult.Booked -> written.transactionId
+                InboxAcceptResult.AlreadyHandled -> {
+                    closeAlreadyHandled()
+                    return@launch
+                }
+            }
             if (!s.merchant.isNullOrBlank() && s.selectedCategoryId != null) {
                 categories.rememberMerchantCategory(s.merchant, s.selectedCategoryId)
             }
-            if (mode is QuickAddMode.FromInbox) {
-                inbox.setStatus(mode.inboxId, InboxStatus.ACCEPTED)
-                inbox.link(mode.inboxId, id)
-            }
             editingOriginal = null
-            // Both paths get "Saved · Undo"; what Undo means differs: an edit puts the snapshot
-            // back, a create deletes the new row.
-            val token = ++nextToken
-            undoable = token to if (existing != null) UndoAction.Restore(existing) else UndoAction.DeleteCreated(id)
-            _state.update {
-                it.copy(
-                    phase = SheetPhase.Hidden,
-                    mode = QuickAddMode.New,
-                    notice = QuickAddNotice.Saved(
-                        token,
-                        when {
-                            splitsScaled -> SavedVariant.SplitsScaled
-                            splitsDropped -> SavedVariant.SplitsDropped
-                            else -> SavedVariant.Plain
-                        },
-                    ),
-                )
+            // Every path gets "Saved · Undo"; what Undo means differs: an edit puts the snapshot
+            // back, a create deletes the new row, a reviewed capture also goes back to the inbox.
+            val action = when {
+                built.existing != null -> UndoAction.Restore(built.existing)
+                mode is QuickAddMode.FromInbox -> UndoAction.UnbookInbox(mode.inboxId, id)
+                else -> UndoAction.DeleteCreated(id)
             }
+            closeSaved(
+                action,
+                when {
+                    built.splitsScaled -> SavedVariant.SplitsScaled
+                    built.splitsDropped -> SavedVariant.SplitsDropped
+                    else -> SavedVariant.Plain
+                },
+            )
         }
+    }
+
+    private fun closeSaved(action: UndoAction, variant: SavedVariant) {
+        val token = ++nextToken
+        undoable = token to action
+        reviewedCapture = null
+        _state.update {
+            it.copy(phase = SheetPhase.Hidden, mode = QuickAddMode.New, notice = QuickAddNotice.Saved(token, variant))
+        }
+    }
+
+    /** The capture was handled elsewhere first: nothing was written, and the sheet says so as it closes. */
+    private fun closeAlreadyHandled() {
+        editingOriginal = null
+        reviewedCapture = null
+        clearQuestion()
+        _state.update {
+            it.copy(
+                phase = SheetPhase.Hidden,
+                mode = QuickAddMode.New,
+                notice = QuickAddNotice.AlreadyHandled(++nextToken),
+            )
+        }
+    }
+
+    private fun ask(inboxId: Long, tx: Transaction, match: Transaction) {
+        val prompt = DuplicatePrompt.of(inboxId, bookingOf(tx), match, today = LocalDate.now(clock))
+        questionBooking = tx
+        saveQuestion(inboxId)
+        _state.update { it.copy(phase = SheetPhase.Editing, duplicate = prompt) }
     }
 
     /**
      * «Already recorded» on a reviewed capture: it is dismissed and tied to the movement it
-     * repeats, nothing is booked, and the sheet closes.
+     * repeats, nothing is booked, and the sheet closes. If that movement went away (or was tied
+     * to another capture) while the question was open, the answer no longer holds: the capture
+     * is booked as the sheet shows it, with Undo.
      */
     fun alreadyRecorded() {
         val prompt = _state.value.duplicate ?: return
+        val fallback = questionBooking ?: return
         _state.update { it.copy(duplicate = null, phase = SheetPhase.Saving) }
         viewModelScope.launch {
-            if (inbox.claim(prompt.inboxItemId, InboxStatus.PENDING, InboxStatus.DISMISSED)) {
-                inbox.link(prompt.inboxItemId, prompt.matchId)
+            val result = try {
+                inboxLedger.dismissAsDuplicate(prompt.inboxItemId, prompt.matchId, fallback)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Nothing was written: the question comes back so the user can answer again.
+                _state.update { it.copy(phase = SheetPhase.Editing, duplicate = prompt) }
+                return@launch
             }
-            editingOriginal = null
-            _state.update { it.copy(phase = SheetPhase.Hidden, mode = QuickAddMode.New) }
+            clearQuestion()
+            when (result) {
+                DuplicateAnswerResult.Dismissed -> {
+                    editingOriginal = null
+                    reviewedCapture = null
+                    _state.update { it.copy(phase = SheetPhase.Hidden, mode = QuickAddMode.New) }
+                }
+                is DuplicateAnswerResult.BookedInstead ->
+                    closeSaved(UndoAction.UnbookInbox(prompt.inboxItemId, result.transactionId), SavedVariant.Plain)
+                DuplicateAnswerResult.AlreadyHandled -> closeAlreadyHandled()
+            }
         }
     }
 
     /** «Record anyway»: saves the sheet as it stands. */
     fun recordAnyway() {
         if (_state.value.duplicate == null) return
+        clearQuestion()
         _state.update { it.copy(duplicate = null) }
         save(checkDuplicates = false)
     }
 
     /** The question was closed without an answer: the sheet stays open as it was. */
     fun closeDuplicate() {
+        clearQuestion()
         _state.update { it.copy(duplicate = null) }
+    }
+
+    /**
+     * Keeps the question and the inputs it compared, so a process death does not drop it. The
+     * form is saved field by field; the comparison itself is rebuilt from storage on return.
+     */
+    private fun saveQuestion(inboxId: Long) {
+        val s = _state.value
+        savedState[KEY_INBOX] = inboxId
+        savedState[KEY_KIND] = s.kind.name
+        savedState[KEY_AMOUNT] = s.money().minor
+        savedState[KEY_CURRENCY] = s.currency.value
+        savedState[KEY_ACCOUNT] = s.accountId
+        savedState[KEY_TO_ACCOUNT] = s.toAccountId
+        savedState[KEY_CATEGORY] = s.selectedCategoryId
+        savedState[KEY_MERCHANT] = s.merchant
+        savedState[KEY_NOTE] = s.note
+        savedState[KEY_DATE] = s.date?.toString()
+        savedState[KEY_CAPTURED] = reviewedCapture?.toString()
+    }
+
+    private fun clearQuestion() {
+        questionBooking = null
+        for (key in QUESTION_KEYS) savedState.remove<Any>(key)
+    }
+
+    /**
+     * After process death: the sheet comes back on the reviewed inputs and the question is asked
+     * again against what is stored now. A capture handled meanwhile closes it; a capture that no
+     * longer looks like a recorded movement leaves the sheet open, ready to save.
+     */
+    private fun restoreQuestion() {
+        val inboxId = savedState.get<Long>(KEY_INBOX) ?: return
+        val kind = savedState.get<String>(KEY_KIND)?.let { name -> TransactionKind.entries.firstOrNull { it.name == name } }
+        val currency = savedState.get<String>(KEY_CURRENCY)?.let(::CurrencyCode)
+        val minor = savedState.get<Long>(KEY_AMOUNT)
+        if (kind == null || currency == null || minor == null) {
+            clearQuestion()
+            return
+        }
+        reviewedCapture = savedState.get<String>(KEY_CAPTURED)?.let(LocalDateTime::parse)
+        val day = savedState.get<String>(KEY_DATE)?.let(LocalDate::parse)
+        _state.value = fresh {
+            copy(
+                phase = SheetPhase.Saving,
+                mode = QuickAddMode.FromInbox(inboxId),
+                kind = kind,
+                amount = AmountDraft.fromMoney(Money(minor, currency)),
+                currency = currency,
+                accountId = savedState.get<Long>(KEY_ACCOUNT),
+                toAccountId = savedState.get<Long>(KEY_TO_ACCOUNT),
+                flagMissingDestination = kind == TransactionKind.TRANSFER,
+                selectedCategoryId = savedState.get<Long>(KEY_CATEGORY),
+                merchant = savedState.get<String>(KEY_MERCHANT),
+                note = savedState.get<String>(KEY_NOTE),
+                date = day,
+                today = LocalDate.now(clock),
+            )
+        }
+        viewModelScope.launch {
+            val item = inbox.get(inboxId)
+            if (item == null || item.status != InboxStatus.PENDING) {
+                closeAlreadyHandled()
+                return@launch
+            }
+            _state.update { it.copy(accounts = accounts.observeAll().first()) }
+            val s = _state.value
+            val accountId = s.accountId
+            if (accountId == null) {
+                clearQuestion()
+                _state.update { it.copy(phase = SheetPhase.Editing) }
+                return@launch
+            }
+            val tx = build(s, accountId).tx
+            val match = findDuplicate(tx)
+            if (match == null) {
+                clearQuestion()
+                _state.update { it.copy(phase = SheetPhase.Editing) }
+            } else {
+                ask(inboxId, tx, match)
+            }
+            refreshCategories()
+        }
     }
 
     /** Undo on the snackbar for [token]: reverts exactly the action that snackbar offered. */
@@ -548,7 +751,9 @@ class QuickAddViewModel(
             when (action) {
                 is UndoAction.DeleteCreated -> transactions.delete(action.id)
                 is UndoAction.Restore -> transactions.upsert(action.before)
-                is UndoAction.Reinsert -> transactions.upsert(action.tx)
+                is UndoAction.Reinsert -> transactions.restore(action.deleted)
+                // One write: the row goes and the capture is back in the inbox, untied.
+                is UndoAction.UnbookInbox -> inboxLedger.undoAccept(action.inboxId, action.transactionId)
             }
         }
     }
@@ -720,17 +925,17 @@ class QuickAddViewModel(
         if (_state.value.phase == SheetPhase.Saving) return
         _state.update { it.copy(phase = SheetPhase.Saving) }
         viewModelScope.launch {
-            val tx = transactions.get(id)
-            if (tx == null) {
+            // The inbox ties go with the row and come back with it on Undo.
+            val deleted = transactions.deleteForUndo(id)
+            if (deleted == null) {
                 _state.update { it.copy(phase = SheetPhase.Hidden, mode = QuickAddMode.New) }
                 return@launch
             }
-            transactions.delete(id)
             editingOriginal = null
             // A delete supersedes the "Saved · Undo" that may still be on screen: its snapshot
             // would resurrect a row the user has just removed, so the new token replaces it.
             val token = ++nextToken
-            undoable = token to UndoAction.Reinsert(tx)
+            undoable = token to UndoAction.Reinsert(deleted)
             _state.update {
                 it.copy(
                     phase = SheetPhase.Hidden,
@@ -760,6 +965,24 @@ class QuickAddViewModel(
         ReceiptEngine.GEMINI_NANO -> "Gemini Nano"
         ReceiptEngine.ML_KIT_OCR -> "ML Kit"
         ReceiptEngine.HEURISTIC -> appContext.getString(R.string.activity_receipt_engine_heuristic)
+    }
+
+    private companion object {
+        const val KEY_INBOX = "quickAdd.question.inboxId"
+        const val KEY_KIND = "quickAdd.question.kind"
+        const val KEY_AMOUNT = "quickAdd.question.amountMinor"
+        const val KEY_CURRENCY = "quickAdd.question.currency"
+        const val KEY_ACCOUNT = "quickAdd.question.accountId"
+        const val KEY_TO_ACCOUNT = "quickAdd.question.toAccountId"
+        const val KEY_CATEGORY = "quickAdd.question.categoryId"
+        const val KEY_MERCHANT = "quickAdd.question.merchant"
+        const val KEY_NOTE = "quickAdd.question.note"
+        const val KEY_DATE = "quickAdd.question.date"
+        const val KEY_CAPTURED = "quickAdd.question.capturedAt"
+        val QUESTION_KEYS = listOf(
+            KEY_INBOX, KEY_KIND, KEY_AMOUNT, KEY_CURRENCY, KEY_ACCOUNT, KEY_TO_ACCOUNT,
+            KEY_CATEGORY, KEY_MERCHANT, KEY_NOTE, KEY_DATE, KEY_CAPTURED,
+        )
     }
 
     private fun ModelKind.toUi(): TransactionKind = when (this) {

@@ -116,6 +116,8 @@ fun ActivityRoute(
     openInbox: Boolean = false,
     categoryId: Long? = null,
     accountId: Long? = null,
+    /** From the inbox notification: the capture whose «Same payment?» comparison to show. */
+    compareInboxId: Long? = null,
     onAddMovement: () -> Unit,
     onEditTransaction: (Long) -> Unit,
     onAcceptInbox: (InboxItem) -> Unit,
@@ -136,6 +138,7 @@ fun ActivityRoute(
         // dropping the user into an unfiltered list they have to narrow again.
         if (categoryId != null) viewModel.setCategoryFilter(categoryId)
         if (accountId != null) viewModel.setAccountFilter(accountId)
+        if (compareInboxId != null) viewModel.openComparison(compareInboxId)
     }
     // A preset's bounds are relative to the clock. Re-resolve them when the screen comes back
     // (opening the app the next day is the usual case) and again at midnight if it stays open,
@@ -201,6 +204,7 @@ fun ActivityScreen(
     val deletedLabel = stringResource(R.string.activity_deleted)
     val savedLabel = stringResource(R.string.activity_saved)
     val undoLabel = stringResource(R.string.activity_undo)
+    val alreadyHandledLabel = stringResource(R.string.activity_inbox_already_handled)
     val listState = rememberLazyListState()
 
     // One decision for the whole list area, taken outside the lazy scope. A refresh that is still
@@ -226,9 +230,10 @@ fun ActivityScreen(
         host = snackbarHostState,
         message = when (state.notice) {
             is ActivityNotice.InboxAccepted -> savedLabel
+            is ActivityNotice.AlreadyHandled -> alreadyHandledLabel
             else -> deletedLabel
         },
-        actionLabel = undoLabel,
+        actionLabel = undoLabel.takeIf { state.notice !is ActivityNotice.AlreadyHandled },
         onAction = onUndo,
         onResolved = onAcknowledgeNotice,
     )

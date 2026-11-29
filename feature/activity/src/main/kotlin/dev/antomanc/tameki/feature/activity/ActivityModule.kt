@@ -18,6 +18,8 @@ val activityModule = module {
             receiptReader = get(),
             clock = get(),
             appContext = androidContext(),
+            savedState = get(),
+            inboxLedger = get(),
         )
     }
 }

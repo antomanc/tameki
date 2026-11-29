@@ -45,6 +45,14 @@ class IntentRouterTest {
     }
 
     @Test
+    fun inboxNotificationOnALikelyDuplicateOpensItsComparison() {
+        val intent = Intent()
+            .putExtra(TamekiIntents.EXTRA_OPEN, TamekiIntents.OPEN_INBOX)
+            .putExtra(TamekiIntents.EXTRA_INBOX_ITEM, 42L)
+        assertThat(IntentRouter.route(intent)).isEqualTo(IntentAction.CompareInbox(42L))
+    }
+
+    @Test
     fun shareText() {
         val intent = Intent(Intent.ACTION_SEND).setType("text/plain")
             .putExtra(Intent.EXTRA_TEXT, "hello")

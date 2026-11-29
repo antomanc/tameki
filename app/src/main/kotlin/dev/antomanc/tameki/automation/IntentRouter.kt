@@ -36,7 +36,10 @@ object IntentRouter {
             AutomationIntents.OPEN_PASTE_AI, AutomationIntents.OPEN_IMPORT, "paste_ai", "import" ->
                 return IntentAction.OpenPasteAi
             AutomationIntents.OPEN_SCAN, "scan" -> return IntentAction.OpenScan
-            TamekiIntents.OPEN_INBOX, "inbox" -> return IntentAction.OpenInbox
+            TamekiIntents.OPEN_INBOX, "inbox" -> {
+                val item = intent.getLongExtra(TamekiIntents.EXTRA_INBOX_ITEM, -1L)
+                return if (item > 0L) IntentAction.CompareInbox(item) else IntentAction.OpenInbox
+            }
         }
 
         val data = intent.data
@@ -61,6 +64,9 @@ sealed interface IntentAction {
     data object OpenPasteAi : IntentAction
     data object OpenScan : IntentAction
     data object OpenInbox : IntentAction
+
+    /** The inbox notification said a capture looks already recorded: open its comparison. */
+    data class CompareInbox(val itemId: Long) : IntentAction
     data object AddTransaction : IntentAction
     data class ShareText(val text: String) : IntentAction
     data class ShareImage(val uri: Uri?) : IntentAction

@@ -16,6 +16,7 @@ val captureModule = module {
             categories = get(),
             accounts = get(),
             clock = get(),
+            ledger = get(),
         )
     }
     single {

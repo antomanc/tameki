@@ -12,6 +12,10 @@ import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.entity.Account
 import dev.antomanc.tameki.core.model.entity.AccountType
 import dev.antomanc.tameki.core.model.entity.Cycle
+import dev.antomanc.tameki.core.model.entity.InboxItem
+import dev.antomanc.tameki.core.model.entity.InboxStatus
+import dev.antomanc.tameki.core.model.entity.TransactionDraft
+import dev.antomanc.tameki.core.model.entity.TransactionSource
 import dev.antomanc.tameki.core.model.entity.CycleUnit
 import dev.antomanc.tameki.core.model.entity.Recurring
 import dev.antomanc.tameki.core.model.entity.RecurringType
@@ -42,6 +46,45 @@ class BackupServiceTest : DbTestRule() {
         settings = testSettings()
         passwordStore = InMemoryBackupPasswordStore()
         backup = BackupServiceImpl(context, db, settings, passwordStore)
+    }
+
+    @Test
+    fun linkedInboxItemsSurviveARoundTripAndATieToAMissingMovementIsDropped() = runTest {
+        val accountId = accounts.upsert(Account(name = "Card", currency = eur, type = AccountType.CARD))
+        val booked = transactions.upsert(
+            Transaction(
+                kind = TransactionKind.EXPENSE,
+                amount = Money(1_250, eur),
+                accountId = accountId,
+                merchant = "ESSELUNGA SPA",
+                occurredAt = LocalDateTime.of(2026, 11, 18, 10, 0),
+            ),
+        )
+        fun capture(status: InboxStatus, linkedTo: Long?) = InboxItem(
+            draft = TransactionDraft(amount = Money(1_250, eur), merchant = "ESSELUNGA SPA"),
+            origin = TransactionSource.NOTIFICATION,
+            rawText = "",
+            receivedAt = Instant.parse("2026-11-18T09:00:00Z"),
+            status = status,
+            transactionId = linkedTo,
+        )
+        val accepted = inbox.upsert(capture(InboxStatus.ACCEPTED, booked))
+        val dismissed = inbox.upsert(capture(InboxStatus.DISMISSED, booked))
+        // Written straight to storage: an older build could leave a tie to a deleted movement.
+        val dangling = inbox.upsert(capture(InboxStatus.DISMISSED, 999L))
+
+        val file = File(context.cacheDir, "inbox-links.tameki")
+        backup.export(file, password)
+        db.inboxDao().deleteAll()
+        db.transactionDao().deleteAll()
+        backup.import(file, password)
+
+        assertThat(inbox.get(accepted)?.transactionId).isEqualTo(booked)
+        assertThat(inbox.get(accepted)?.status).isEqualTo(InboxStatus.ACCEPTED)
+        assertThat(inbox.get(dismissed)?.transactionId).isEqualTo(booked)
+        assertThat(inbox.get(dangling)?.transactionId).isNull()
+        assertThat(inbox.get(dangling)?.status).isEqualTo(InboxStatus.DISMISSED)
+        assertThat(inbox.linkedTransactionIds()).containsExactly(booked)
     }
 
     @Test

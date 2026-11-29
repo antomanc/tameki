@@ -45,8 +45,11 @@ sealed interface QuickAddNotice {
     data class Deleted(override val token: Long) : QuickAddNotice
     data class ReceiptFailed(override val token: Long) : QuickAddNotice
 
+    /** Save found the capture already handled (by the notification or a one-tap confirm); nothing was written. */
+    data class AlreadyHandled(override val token: Long) : QuickAddNotice
+
     /** Whether the snackbar offers Undo. */
-    val undoable: Boolean get() = this !is ReceiptFailed
+    val undoable: Boolean get() = this !is ReceiptFailed && this !is AlreadyHandled
 }
 
 /**

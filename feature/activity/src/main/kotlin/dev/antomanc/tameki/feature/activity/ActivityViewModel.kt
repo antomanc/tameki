@@ -1,5 +1,6 @@
 package dev.antomanc.tameki.feature.activity
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.Pager
@@ -9,8 +10,14 @@ import androidx.paging.PagingSource
 import androidx.paging.PagingState
 import androidx.paging.cachedIn
 import dev.antomanc.tameki.core.model.CurrencyCode
+import dev.antomanc.tameki.core.model.Money
+import dev.antomanc.tameki.core.model.capture.DuplicateAnswerResult
+import dev.antomanc.tameki.core.model.capture.InboxAcceptResult
+import dev.antomanc.tameki.core.model.capture.InboxBookingRules
 import dev.antomanc.tameki.core.model.capture.InboxDuplicateCheck
+import dev.antomanc.tameki.core.model.capture.InboxLedger
 import dev.antomanc.tameki.core.model.capture.PendingBooking
+import dev.antomanc.tameki.core.model.capture.SequentialInboxLedger
 import dev.antomanc.tameki.core.model.entity.Account
 import dev.antomanc.tameki.core.model.entity.Category
 import dev.antomanc.tameki.core.model.entity.InboxItem
@@ -24,6 +31,7 @@ import dev.antomanc.tameki.core.model.money.toBaseOrNull
 import dev.antomanc.tameki.core.model.repository.AccountRepository
 import dev.antomanc.tameki.core.model.repository.CategoryRepository
 import dev.antomanc.tameki.core.model.repository.DayTotal
+import dev.antomanc.tameki.core.model.repository.DeletedTransaction
 import dev.antomanc.tameki.core.model.repository.InboxRepository
 import dev.antomanc.tameki.core.model.repository.SettingsRepository
 import dev.antomanc.tameki.core.model.repository.TransactionFilter
@@ -64,6 +72,9 @@ class ActivityViewModel(
     private val settings: SettingsRepository,
     private val exchangeRates: ExchangeRates,
     private val clock: Clock,
+    /** Holds the open «Same payment?» question across process death; see [restoreComparison]. */
+    private val savedState: SavedStateHandle = SavedStateHandle(),
+    private val inboxLedger: InboxLedger = SequentialInboxLedger(inbox, transactions),
 ) : ViewModel() {
 
     private val filters = MutableStateFlow(ActivityFilters())
@@ -76,12 +87,15 @@ class ActivityViewModel(
     private sealed interface UndoOffer {
         val notice: ActivityNotice
 
-        data class Delete(override val notice: ActivityNotice.Deleted, val tx: Transaction) : UndoOffer
+        data class Delete(override val notice: ActivityNotice.Deleted, val deleted: DeletedTransaction) : UndoOffer
         data class Accept(
             override val notice: ActivityNotice.InboxAccepted,
             val transactionId: Long,
             val inboxItemId: Long,
         ) : UndoOffer
+
+        /** A message with nothing to revert. */
+        data class Info(override val notice: ActivityNotice.AlreadyHandled) : UndoOffer
     }
 
     private val undo = MutableStateFlow<UndoOffer?>(null)
@@ -92,10 +106,18 @@ class ActivityViewModel(
 
     private val duplicates = InboxDuplicateCheck(transactions, inbox)
 
-    /** The capture whose confirm stopped on a likely duplicate, and the question it raised. */
-    private data class PendingDuplicate(val item: InboxItem, val prompt: DuplicatePrompt)
+    /**
+     * The capture whose confirm stopped on a likely duplicate, the question it raised, and the
+     * movement «Record anyway» books (also the fallback when the compared one is gone).
+     */
+    private data class PendingDuplicate(val item: InboxItem, val prompt: DuplicatePrompt, val booking: Transaction)
 
     private val duplicate = MutableStateFlow<PendingDuplicate?>(null)
+
+    init {
+        // A question that was open when the process died comes back, checked against storage.
+        savedState.get<Long>(KEY_DUPLICATE_ITEM)?.let { openComparison(it) }
+    }
 
     /**
      * The clock's day. A period preset is relative to it ("this month" is a different window
@@ -335,11 +357,11 @@ class ActivityViewModel(
 
     fun delete(transactionId: Long) {
         viewModelScope.launch {
-            val tx = transactions.get(transactionId) ?: return@launch
-            transactions.delete(transactionId)
+            // The inbox ties go with the movement and come back with it on Undo.
+            val deleted = transactions.deleteForUndo(transactionId) ?: return@launch
             // A token, not a sticky flag: two swipes in a row are two events, and each one raises
             // its own Undo snackbar. The offer replaces any earlier one.
-            undo.value = UndoOffer.Delete(ActivityNotice.Deleted(++nextToken), tx)
+            undo.value = UndoOffer.Delete(ActivityNotice.Deleted(++nextToken), deleted)
         }
     }
 
@@ -351,75 +373,29 @@ class ActivityViewModel(
      * One-tap confirm for a capture that already carries an amount: match the hinted account and
      * category, book it, mark the inbox item accepted, and raise Undo. A draft with no amount is
      * not confirmable without inventing a number, so the caller opens the editor instead.
+     * Account and time follow [InboxBookingRules], like the notification's Add and the review sheet.
      *
      * A capture that looks like a movement already recorded is not booked: the screen asks
      * ([ActivityUiState.duplicate]) and [alreadyRecorded] or [recordAnyway] answers.
      *
      * @return false when [item] cannot be booked here, so the screen falls back to review.
      */
-    fun confirmInbox(item: InboxItem): Boolean = confirmInbox(item, checkDuplicates = true)
-
-    private fun confirmInbox(item: InboxItem, checkDuplicates: Boolean): Boolean {
-        val draft = item.draft
-        val amount = draft.amount ?: return false
-        val accountList = uiState.value.accounts
-        val transfer = draft.kind == TransactionKind.TRANSFER
+    fun confirmInbox(item: InboxItem): Boolean {
         // Decided synchronously from the loaded catalog: with no account the editor opens, rather
         // than a tap that silently does nothing.
-        val account = if (transfer) {
-            // A transfer never borrows the first account as its source, the same rule as the
-            // notification's Add.
-            TransferRules.accountByHint(draft.accountHint, accountList)
-        } else {
-            draft.accountHint?.let { hint ->
-                accountList.firstOrNull {
-                    it.name.equals(hint, ignoreCase = true) ||
-                        it.customName?.equals(hint, ignoreCase = true) == true
-                }
-            } ?: accountList.firstOrNull()
-        } ?: return false
-        // A valid transfer books both sides like the notification's Add. An invalid one opens the
-        // review sheet, which names the problem under the accounts and keeps Save disabled.
-        val toAccount = if (transfer) {
-            val to = TransferRules.accountByHint(draft.toAccountHint, accountList)
-            if (TransferRules.check(account.id, to?.id, amount.currency, accountList) != null) return false
-            to
-        } else {
-            null
-        }
+        val resolved = resolve(item, uiState.value.accounts) ?: return false
         // Already being written: the second tap is the same confirm, not a second booking.
         if (item.id in confirming.value) return true
         confirming.update { it + item.id }
-        val occurredAt = draft.occurredAt ?: LocalDateTime.now(clock)
         viewModelScope.launch {
             try {
-                if (checkDuplicates) {
-                    val booking = PendingBooking(draft.kind, amount, account.id, draft.merchant, occurredAt)
-                    val match = duplicates.find(booking)
-                    if (match != null) {
-                        val prompt = DuplicatePrompt.of(item.id, booking, match, today = LocalDate.now(clock))
-                        duplicate.value = PendingDuplicate(item, prompt)
-                        return@launch
-                    }
+                val prepared = prepare(item, resolved)
+                val match = duplicates.find(prepared.booking)
+                if (match != null) {
+                    ask(item, prepared, match)
+                    return@launch
                 }
-                // Claim first: the notification's own "Add" may be racing this tap.
-                if (!inbox.claim(item.id, InboxStatus.PENDING, InboxStatus.ACCEPTED)) return@launch
-                val category = if (transfer) null else matchCategory(draft.categoryHint, categories.observeAll().first())
-                val transactionId = transactions.upsert(
-                    Transaction(
-                        kind = draft.kind,
-                        amount = amount,
-                        accountId = account.id,
-                        toAccountId = toAccount?.id,
-                        categoryId = category?.id,
-                        merchant = draft.merchant,
-                        note = draft.note,
-                        occurredAt = occurredAt,
-                        source = item.origin,
-                    ),
-                )
-                inbox.link(item.id, transactionId)
-                undo.value = UndoOffer.Accept(ActivityNotice.InboxAccepted(++nextToken), transactionId, item.id)
+                book(item.id, prepared.transaction)
             } finally {
                 confirming.update { it - item.id }
             }
@@ -427,13 +403,26 @@ class ActivityViewModel(
         return true
     }
 
+    /**
+     * The inbox notification's Compare (or a tap on it): shows the «Same payment?» question for
+     * [itemId] again. Nothing is asked when the capture was handled since or no longer looks
+     * like a recorded movement; it simply waits in the inbox.
+     */
+    fun openComparison(itemId: Long) {
+        viewModelScope.launch { restoreComparison(itemId) }
+    }
+
     /** «Already recorded»: the capture is dismissed, tied to the movement it repeats, and nothing is booked. */
     fun alreadyRecorded() {
         val pending = duplicate.value ?: return
-        duplicate.value = null
+        clearQuestion()
         viewModelScope.launch {
-            if (inbox.claim(pending.item.id, InboxStatus.PENDING, InboxStatus.DISMISSED)) {
-                inbox.link(pending.item.id, pending.prompt.matchId)
+            // Checked again where the answer is written: if the compared movement went away or
+            // was tied to another capture meanwhile, the answer no longer holds and this books.
+            when (val result = inboxLedger.dismissAsDuplicate(pending.item.id, pending.prompt.matchId, pending.booking)) {
+                DuplicateAnswerResult.Dismissed -> Unit
+                is DuplicateAnswerResult.BookedInstead -> offerUndo(result.transactionId, pending.item.id)
+                DuplicateAnswerResult.AlreadyHandled -> alreadyHandled()
             }
         }
     }
@@ -441,13 +430,21 @@ class ActivityViewModel(
     /** «Record anyway»: books the capture as a one-tap confirm would have. */
     fun recordAnyway() {
         val pending = duplicate.value ?: return
-        duplicate.value = null
-        confirmInbox(pending.item, checkDuplicates = false)
+        clearQuestion()
+        if (pending.item.id in confirming.value) return
+        confirming.update { it + pending.item.id }
+        viewModelScope.launch {
+            try {
+                book(pending.item.id, pending.booking)
+            } finally {
+                confirming.update { it - pending.item.id }
+            }
+        }
     }
 
     /** The question was closed without an answer: the capture keeps waiting. */
     fun closeDuplicate() {
-        duplicate.value = null
+        clearQuestion()
     }
 
     /** Undo on the snackbar for [token]: reverts exactly the event that snackbar offered. */
@@ -456,13 +453,103 @@ class ActivityViewModel(
         undo.value = null
         viewModelScope.launch {
             when (offer) {
-                is UndoOffer.Delete -> transactions.upsert(offer.tx)
-                is UndoOffer.Accept -> {
-                    transactions.delete(offer.transactionId)
-                    inbox.setStatus(offer.inboxItemId, InboxStatus.PENDING)
-                }
+                is UndoOffer.Delete -> transactions.restore(offer.deleted)
+                // One write: the movement goes and the capture is back in the inbox, untied.
+                is UndoOffer.Accept -> inboxLedger.undoAccept(offer.inboxItemId, offer.transactionId)
+                is UndoOffer.Info -> Unit
             }
         }
+    }
+
+    /** The account (and destination, for a transfer) [item] books on, or null when it needs review. */
+    private data class Resolved(val amount: Money, val account: Account, val toAccount: Account?)
+
+    /** What a confirm of one capture writes, and what the duplicate check compares. */
+    private data class Prepared(val booking: PendingBooking, val transaction: Transaction)
+
+    private fun resolve(item: InboxItem, accountList: List<Account>): Resolved? {
+        val draft = item.draft
+        val amount = draft.amount ?: return null
+        // A transfer never borrows an account as its source (the same rule as the notification's
+        // Add); anything else falls back to the preferred account.
+        val account = InboxBookingRules.account(draft, accountList) ?: return null
+        // A valid transfer books both sides like the notification's Add. An invalid one opens the
+        // review sheet, which names the problem under the accounts and keeps Save disabled.
+        val toAccount = if (draft.kind == TransactionKind.TRANSFER) {
+            val to = TransferRules.accountByHint(draft.toAccountHint, accountList)
+            if (TransferRules.check(account.id, to?.id, amount.currency, accountList) != null) return null
+            to
+        } else {
+            null
+        }
+        return Resolved(amount, account, toAccount)
+    }
+
+    private suspend fun prepare(item: InboxItem, resolved: Resolved): Prepared {
+        val draft = item.draft
+        val transfer = draft.kind == TransactionKind.TRANSFER
+        val occurredAt = InboxBookingRules.occurredAt(item, clock.zone)
+        val category = if (transfer) null else matchCategory(draft.categoryHint, categories.observeAll().first())
+        val transaction = Transaction(
+            kind = draft.kind,
+            amount = resolved.amount,
+            accountId = resolved.account.id,
+            toAccountId = resolved.toAccount?.id,
+            categoryId = category?.id,
+            merchant = draft.merchant,
+            note = draft.note,
+            occurredAt = occurredAt,
+            source = item.origin,
+        )
+        val booking = PendingBooking(
+            draft.kind, resolved.amount, resolved.account.id, draft.merchant, occurredAt, resolved.toAccount?.id,
+        )
+        return Prepared(booking, transaction)
+    }
+
+    /** Claim, booking and link in one write; the notification's Add or the review sheet may have won. */
+    private suspend fun book(itemId: Long, transaction: Transaction) {
+        when (val result = inboxLedger.accept(itemId, transaction)) {
+            is InboxAcceptResult.Booked -> offerUndo(result.transactionId, itemId)
+            InboxAcceptResult.AlreadyHandled -> alreadyHandled()
+        }
+    }
+
+    private fun offerUndo(transactionId: Long, itemId: Long) {
+        undo.value = UndoOffer.Accept(ActivityNotice.InboxAccepted(++nextToken), transactionId, itemId)
+    }
+
+    private fun alreadyHandled() {
+        undo.value = UndoOffer.Info(ActivityNotice.AlreadyHandled(++nextToken))
+    }
+
+    private fun ask(item: InboxItem, prepared: Prepared, match: Transaction) {
+        val prompt = DuplicatePrompt.of(item.id, prepared.booking, match, today = LocalDate.now(clock))
+        duplicate.value = PendingDuplicate(item, prompt, prepared.transaction)
+        // Only the id: everything else is rebuilt from storage, so a question restored after
+        // process death compares what is stored now, not a stale snapshot.
+        savedState[KEY_DUPLICATE_ITEM] = item.id
+    }
+
+    private fun clearQuestion() {
+        duplicate.value = null
+        savedState.remove<Long>(KEY_DUPLICATE_ITEM)
+    }
+
+    /**
+     * Rebuilds the question for [itemId] from what is stored now: after process death, or from
+     * the notification. A one-tap confirm reviews nothing, so the capture itself is the input.
+     */
+    private suspend fun restoreComparison(itemId: Long) {
+        val item = inbox.get(itemId)?.takeIf { it.status == InboxStatus.PENDING }
+        val resolved = item?.let { resolve(it, accounts.observeAll().first()) }
+        if (item == null || resolved == null) {
+            clearQuestion()
+            return
+        }
+        val prepared = prepare(item, resolved)
+        val match = duplicates.find(prepared.booking)
+        if (match == null) clearQuestion() else ask(item, prepared, match)
     }
 
     /**
@@ -526,6 +613,7 @@ class ActivityViewModel(
 
     companion object {
         private const val QUERY_DEBOUNCE_MS = 200L
+        private const val KEY_DUPLICATE_ITEM = "activity.duplicate.inboxId"
 
         suspend fun buildItems(
             transactions: List<Transaction>,

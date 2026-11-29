@@ -83,6 +83,7 @@
     <string name="activity_duplicate_recorded">Унето</string>
     <string name="activity_duplicate_already">Већ унето</string>
     <string name="activity_duplicate_record_anyway">Ипак унеси</string>
+    <string name="activity_inbox_already_handled">Ово плаћање је већ обрађено</string>
     <string name="activity_refund_chip">Повраћај за…</string>
     <string name="activity_refund_chip_linked">Повраћај · %1$s</string>
     <string name="activity_refund_picker_empty">Нема недавних трошкова у %1$s за повезивање</string>

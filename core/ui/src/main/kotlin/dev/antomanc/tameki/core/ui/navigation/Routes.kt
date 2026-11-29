@@ -16,6 +16,8 @@ data class ActivityRoute(
     val categoryId: Long? = null,
     /** Pre-applied account facet when tapping an account card on Today. */
     val accountId: Long? = null,
+    /** The capture whose «Same payment?» comparison to open, from the inbox notification. */
+    val compareInboxId: Long? = null,
 )
 
 @Serializable

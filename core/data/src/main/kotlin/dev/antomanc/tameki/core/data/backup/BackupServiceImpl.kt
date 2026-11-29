@@ -530,11 +530,14 @@ class BackupServiceImpl(
                 ),
             )
         }
+        // A tie to a movement the file does not carry would dangle: the item keeps its status
+        // and loses the tie, as when that movement is deleted.
+        val importedIds = envelope.transactions.mapTo(HashSet()) { it.id }
         for (item in envelope.inbox) {
             db.inboxDao().upsert(
                 InboxEntity(
                     item.id, item.draftJson, item.origin, item.rawText,
-                    Instant.parse(item.receivedAt), item.status, item.transactionId,
+                    Instant.parse(item.receivedAt), item.status, item.transactionId?.takeIf { it in importedIds },
                 ),
             )
         }

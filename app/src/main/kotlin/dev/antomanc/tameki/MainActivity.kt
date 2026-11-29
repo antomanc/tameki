@@ -401,6 +401,10 @@ private fun TamekiRoot(
             IntentAction.OpenPasteAi -> openPasteFromAi()
             IntentAction.OpenScan -> launchReceiptScan(fillEmptyOnly = false)
             IntentAction.OpenInbox -> navController.navigateToTab(ActivityRoute(openInbox = true), restore = false)
+            is IntentAction.CompareInbox -> navController.navigateToTab(
+                ActivityRoute(openInbox = true, compareInboxId = action.itemId),
+                restore = false,
+            )
             is IntentAction.ShareText -> openPasteFromAi(action.text)
             is IntentAction.ShareImage -> {
                 val uri = action.uri ?: return@LaunchedEffect
@@ -528,6 +532,7 @@ private fun TamekiRoot(
     val deletedLabel = stringResource(dev.antomanc.tameki.feature.activity.R.string.activity_deleted)
     val undoLabel = stringResource(dev.antomanc.tameki.feature.activity.R.string.activity_undo)
     val receiptFailedLabel = stringResource(dev.antomanc.tameki.feature.activity.R.string.activity_receipt_read_failed)
+    val alreadyHandledLabel = stringResource(dev.antomanc.tameki.feature.activity.R.string.activity_inbox_already_handled)
     QuickAddNoticeEffect(
         notice = quickAddState.notice,
         host = snackbarHost,
@@ -536,6 +541,7 @@ private fun TamekiRoot(
         splitsDroppedLabel = splitsDroppedLabel,
         deletedLabel = deletedLabel,
         receiptFailedLabel = receiptFailedLabel,
+        alreadyHandledLabel = alreadyHandledLabel,
         undoLabel = undoLabel,
         onUndo = quickAdd::undo,
         onResolved = quickAdd::acknowledgeNotice,
@@ -675,9 +681,10 @@ private fun TamekiRoot(
                     openInbox = route.openInbox,
                     categoryId = route.categoryId,
                     accountId = route.accountId,
+                    compareInboxId = route.compareInboxId,
                     onAddMovement = { quickAdd.openNew() },
                     onEditTransaction = { id -> quickAdd.openEdit(id) },
-                    onAcceptInbox = { item -> quickAdd.openFromDraft(item.draft, item.id) },
+                    onAcceptInbox = { item -> quickAdd.openFromInbox(item) },
                 )
             }
             composable<SubscriptionsRoute> {

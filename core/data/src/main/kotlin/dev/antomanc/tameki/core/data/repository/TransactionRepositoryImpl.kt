@@ -17,6 +17,7 @@ import dev.antomanc.tameki.core.model.entity.Transaction
 import dev.antomanc.tameki.core.model.entity.TransactionKind
 import dev.antomanc.tameki.core.model.repository.CategoryRepository
 import dev.antomanc.tameki.core.model.repository.DayTotal
+import dev.antomanc.tameki.core.model.repository.DeletedTransaction
 import dev.antomanc.tameki.core.model.repository.TransactionFilter
 import dev.antomanc.tameki.core.model.repository.TransactionRepository
 import java.time.LocalDate
@@ -144,6 +145,20 @@ class TransactionRepositoryImpl(
             dao.deleteSplits(id)
             dao.deleteTags(id)
             dao.delete(id)
+            db.inboxDao().unlinkTransaction(id)
         }
+    }
+
+    override suspend fun deleteForUndo(id: Long): DeletedTransaction? = db.withTransaction {
+        val transaction = get(id) ?: return@withTransaction null
+        val linked = db.inboxDao().idsLinkedTo(id).toSet()
+        delete(id)
+        DeletedTransaction(transaction, linked)
+    }
+
+    override suspend fun restore(deleted: DeletedTransaction): Long = db.withTransaction {
+        val id = upsert(deleted.transaction)
+        if (deleted.inboxItemIds.isNotEmpty()) db.inboxDao().relink(deleted.inboxItemIds.toList(), id)
+        id
     }
 }

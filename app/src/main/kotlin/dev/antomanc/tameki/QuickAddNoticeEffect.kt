@@ -16,6 +16,7 @@ internal fun QuickAddNoticeEffect(
     splitsDroppedLabel: String,
     deletedLabel: String,
     receiptFailedLabel: String,
+    alreadyHandledLabel: String,
     undoLabel: String,
     onUndo: (Long) -> Unit,
     onResolved: (Long) -> Unit,
@@ -29,6 +30,7 @@ internal fun QuickAddNoticeEffect(
         }
         is QuickAddNotice.Deleted -> deletedLabel
         is QuickAddNotice.ReceiptFailed -> receiptFailedLabel
+        is QuickAddNotice.AlreadyHandled -> alreadyHandledLabel
     }
     OneShotSnackbar(
         token = notice?.token,

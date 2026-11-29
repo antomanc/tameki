@@ -38,7 +38,7 @@ class InboxActionReceiver : BroadcastReceiver(), KoinComponent {
                 }
                 // A refused Add changes the notification text to the reason, never nothing. A
                 // likely duplicate needs the side-by-side comparison, which only the app can show:
-                // the text says so and a tap on the notification opens the inbox.
+                // the text says so, and Compare (or a tap) opens it for that capture.
                 notifier.refresh(blocked)
             } finally {
                 pending.finish()
