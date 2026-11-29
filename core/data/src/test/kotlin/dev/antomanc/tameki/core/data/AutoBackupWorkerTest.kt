@@ -38,7 +38,7 @@ class AutoBackupWorkerTest : DbTestRule() {
     @Before
     fun init() {
         WorkManagerTestInitHelper.initializeTestWorkManager(context)
-        settings = SettingsRepositoryImpl(context)
+        settings = testSettings()
         passwordStore = InMemoryBackupPasswordStore()
         backup = BackupServiceImpl(context, db, settings, passwordStore)
         runCatching { stopKoin() }

@@ -32,7 +32,7 @@ class CsvServiceTest : DbTestRule() {
 
     @Before
     fun initCsv() {
-        val settings = SettingsRepositoryImpl(context, defaultCurrency = eur)
+        val settings = testSettings(defaultCurrency = eur)
         csv = CsvServiceImpl(transactions, accounts, categories, settings, db, Locale.ITALY)
     }
 

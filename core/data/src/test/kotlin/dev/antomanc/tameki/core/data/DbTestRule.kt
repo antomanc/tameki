@@ -12,6 +12,15 @@ import dev.antomanc.tameki.core.data.repository.ReceiptRepositoryImpl
 import dev.antomanc.tameki.core.data.repository.RecurringRepositoryImpl
 import dev.antomanc.tameki.core.data.repository.TransactionRepositoryImpl
 import dev.antomanc.tameki.core.data.seed.DatabaseSeeder
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import dev.antomanc.tameki.core.data.settings.SettingsRepositoryImpl
+import dev.antomanc.tameki.core.model.CurrencyCode
+import java.io.File
+import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Before
 import org.junit.runner.RunWith
@@ -31,6 +40,25 @@ abstract class DbTestRule {
     protected lateinit var goals: GoalRepositoryImpl
     protected lateinit var receipts: ReceiptRepositoryImpl
     protected lateinit var inbox: InboxRepositoryImpl
+
+    private var settingsScope: CoroutineScope? = null
+
+    /**
+     * Settings backed by a DataStore this test owns. The app's `preferencesDataStore` delegate is
+     * a process-wide singleton bound to the first test's files folder; Robolectric deletes that
+     * folder between tests, so later writes failed now and then with an IOException (the
+     * auto-backup worker then answered Retry instead of Success).
+     */
+    protected fun testSettings(defaultCurrency: CurrencyCode? = null): SettingsRepositoryImpl {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO).also { settingsScope = it }
+        val file = File(context.filesDir, "test_settings_${UUID.randomUUID()}.preferences_pb")
+        val store = PreferenceDataStoreFactory.create(scope = scope, produceFile = { file })
+        return if (defaultCurrency == null) {
+            SettingsRepositoryImpl(context, dataStore = store)
+        } else {
+            SettingsRepositoryImpl(context, dataStore = store, defaultCurrency = defaultCurrency)
+        }
+    }
 
     @Before
     fun setUpDb() {
@@ -55,5 +83,6 @@ abstract class DbTestRule {
     @After
     fun tearDownDb() {
         db.close()
+        settingsScope?.cancel()
     }
 }

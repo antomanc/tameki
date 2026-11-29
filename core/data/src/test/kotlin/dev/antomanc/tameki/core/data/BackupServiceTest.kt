@@ -39,7 +39,7 @@ class BackupServiceTest : DbTestRule() {
     @Before
     fun initBackup() {
         WorkManagerTestInitHelper.initializeTestWorkManager(context)
-        settings = SettingsRepositoryImpl(context)
+        settings = testSettings()
         passwordStore = InMemoryBackupPasswordStore()
         backup = BackupServiceImpl(context, db, settings, passwordStore)
     }
