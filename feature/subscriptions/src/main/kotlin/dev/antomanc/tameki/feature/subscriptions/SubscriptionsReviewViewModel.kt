@@ -1,5 +1,6 @@
 package dev.antomanc.tameki.feature.subscriptions
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.antomanc.tameki.core.model.CurrencyCode
@@ -15,7 +16,6 @@ import dev.antomanc.tameki.core.model.recurring.RecurringLifecycle
 import dev.antomanc.tameki.core.model.money.baseWithRateUpdates
 import dev.antomanc.tameki.core.model.money.ExchangeRates
 import dev.antomanc.tameki.core.model.money.toBaseOrNull
-import dev.antomanc.tameki.core.model.coroutines.runCatchingCancellable
 import dev.antomanc.tameki.core.model.repository.AutoLogger
 import dev.antomanc.tameki.core.model.repository.RecurringRepository
 import dev.antomanc.tameki.core.model.repository.ReminderScheduler
@@ -106,11 +106,14 @@ class SubscriptionsReviewViewModel(
     private val settings: SettingsRepository,
     private val exchangeRates: ExchangeRates,
     private val clock: Clock,
+    savedState: SavedStateHandle,
 ) : ViewModel() {
     private val items = MutableStateFlow<List<ReviewItem>?>(null)
     private val decisions = MutableStateFlow<Map<Long, ReviewDecision>>(emptyMap())
     private val pendingCancel = MutableStateFlow<PendingCancel?>(null)
-    private val cancelDraft = CancelDraftHolder()
+    private val cancelDraft = CancelDraftHolder(savedState, viewModelScope) { planId ->
+        recurrings.get(planId)?.let { RecurringLifecycle.settle(it, LocalDate.now(clock)) }
+    }
     private var nextToken = 0L
     private var started = false
 
@@ -236,14 +239,8 @@ class SubscriptionsReviewViewModel(
         cancelDraft.take()
         decisions.update { it + (id to ReviewDecision.CANCEL) }
         viewModelScope.launch {
-            val stored = recurrings.get(id) ?: return@launch
-            val recurring = if (RecurringLifecycle.needsCatchUpBefore(stored, today)) {
-                runCatchingCancellable { autoLogger.logDueCharges(today) }
-                recurrings.get(id) ?: return@launch
-            } else {
-                stored
-            }
-            val cancelled = RecurringLifecycle.confirmCancel(recurring, draft.confirmation, today) ?: return@launch
+            val (recurring, cancelled) = confirmedCancel(recurrings, autoLogger, id, draft.confirmation, today)
+                ?: return@launch
             val updated = cancelled.copy(
                 worth = recurring.worth ?: Worth.UNUSED,
                 worthRatedOn = if (recurring.worth == null) today else recurring.worthRatedOn,

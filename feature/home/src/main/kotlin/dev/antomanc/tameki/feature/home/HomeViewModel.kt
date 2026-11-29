@@ -27,6 +27,7 @@ import dev.antomanc.tameki.core.model.money.sumConvertingDated
 import dev.antomanc.tameki.core.model.money.toBaseOrNull
 import dev.antomanc.tameki.core.model.privacy.BalanceReveal
 import dev.antomanc.tameki.core.model.recurring.RecurrenceCalculator
+import dev.antomanc.tameki.core.model.recurring.asCharged
 import dev.antomanc.tameki.core.model.repository.AccountRepository
 import dev.antomanc.tameki.core.model.repository.BudgetRepository
 import dev.antomanc.tameki.core.model.repository.CategoryRepository
@@ -101,7 +102,8 @@ class HomeViewModel(
         ) { catalog, extras ->
             Core(
                 budgets = catalog.first,
-                recurrings = catalog.second,
+                // An ending plan's only upcoming charge is its final one, at that charge's amount.
+                recurrings = catalog.second.map { it.asCharged() },
                 categories = catalog.third,
                 pending = extras.first,
                 rules = extras.second,
@@ -339,6 +341,8 @@ class HomeViewModel(
             val left = ChronoUnit.DAYS.between(today, trial)
             if (left in 0..7) out += RecurringFlag.TRIAL_ENDING
         }
+        // A plan already cancelled with one charge left: its price or worth asks nothing more.
+        if (r.endsOn != null) return out
         if (r.priceHistory.size >= 2) {
             val last = r.priceHistory.maxBy { it.since }
             val prev = r.priceHistory.filter { it.since.isBefore(last.since) }.maxByOrNull { it.since }

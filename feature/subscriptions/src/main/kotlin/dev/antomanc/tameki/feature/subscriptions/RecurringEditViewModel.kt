@@ -274,8 +274,10 @@ class RecurringEditViewModel(
                 annualAlternative = state.annualAlternative,
                 brandKey = state.brandKey,
                 sharedWith = state.sharedWith,
-                // A plan cancelled with one charge left stays so; its next date is that charge.
+                // A plan cancelled with one charge left stays so; its next date is that charge,
+                // and a save that does not pick a new date keeps it (RecurringLifecycle.edit).
                 endsOn = previous?.endsOn,
+                finalAmount = previous?.finalAmount,
             )
             // The schedule re-anchors on the next date (10th → 25th moves every later renewal),
             // and a running plan's status follows its trial; paused and cancelled plans keep theirs.

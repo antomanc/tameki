@@ -154,6 +154,19 @@ class FakeAutoLogger(private val repository: FakeRecurringRepository) : AutoLogg
         }
         return count
     }
+
+    /** Final charges confirmed over a charge already logged: plan id and day to amount. */
+    val finalCharges = mutableMapOf<Pair<Long, LocalDate>, dev.antomanc.tameki.core.model.Money>()
+
+    override suspend fun recordFinalCharge(
+        recurringId: Long,
+        on: LocalDate,
+        amount: dev.antomanc.tameki.core.model.Money,
+    ): Boolean {
+        if ((recurringId to on) !in logged) return false
+        finalCharges[recurringId to on] = amount
+        return true
+    }
 }
 
 /** Recurring fixture with every field spelled out, so tests read as examples. */

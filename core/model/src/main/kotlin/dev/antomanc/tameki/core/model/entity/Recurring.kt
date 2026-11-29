@@ -59,6 +59,9 @@ data class PricePoint(
  * and every write to the database stores the derived value.
  * [endsOn] is the last charge of a plan the user cancelled while one more charge was still due:
  * the schedule stops after it and the plan closes once it has passed. Null for every other plan.
+ * [finalAmount] is that last charge's amount when it differs from the plan's price; the price
+ * itself ([amount], [priceHistory]) stays the plan's, so reactivating brings it back unchanged.
+ * Null whenever [endsOn] is.
  */
 data class Recurring(
     val id: Long = 0L,
@@ -84,6 +87,7 @@ data class Recurring(
     val sharedWith: Int = 1,
     val anchorDay: Int? = null,
     val endsOn: LocalDate? = null,
+    val finalAmount: Money? = null,
 ) {
     init {
         require(sharedWith >= 1) { "sharedWith must be >= 1" }

@@ -286,6 +286,51 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `an ending plan shows its final charge without unused or price-up chips`() = runTest {
+        val finalDay = LocalDate.of(2026, 11, 20)
+        val renewals = MutableStateFlow(
+            listOf(
+                Recurring(
+                    id = 9,
+                    type = RecurringType.SUBSCRIPTION,
+                    name = "Netflix",
+                    amount = Money(1_399, eur),
+                    cycle = Cycle(1, CycleUnit.MONTH),
+                    startDate = LocalDate.of(2026, 1, 20),
+                    nextDate = finalDay,
+                    worth = Worth.UNUSED,
+                    priceHistory = listOf(
+                        dev.antomanc.tameki.core.model.entity.PricePoint(Money(1_199, eur), LocalDate.of(2026, 1, 20)),
+                        dev.antomanc.tameki.core.model.entity.PricePoint(Money(1_399, eur), LocalDate.of(2026, 6, 20)),
+                    ),
+                    endsOn = finalDay,
+                    finalAmount = Money(1_599, eur),
+                ),
+            ),
+        )
+        val vm = HomeViewModel(
+            transactions = FakeTransactions(MutableStateFlow(emptyList())),
+            recurrings = FakeRecurrings(renewals),
+            budgets = FakeBudgets(MutableStateFlow(emptyList())),
+            categories = FakeCategories(),
+            accounts = FakeAccounts(listOf(Account(1, "Carta", eur, AccountType.CARD))),
+            inbox = FakeInbox(),
+            snoozes = FakeHomeSnoozes(),
+            settings = FakeSettings(eur),
+            exchangeRates = FakeExchangeRates(),
+            clock = clock,
+            balanceReveal = BalanceReveal(),
+        )
+        vm.uiState.test {
+            dispatcher.scheduler.advanceUntilIdle()
+            val renewal = expectMostRecentItem().renewals.single()
+            assertThat(renewal.flags).isEmpty()
+            assertThat(renewal.recurring.amount).isEqualTo(Money(1_599, eur))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `a single month of spending is not a category spike`() = runTest {
         // The trailing average must come from the previous three months, not from this month
         // itself: with only October/November rows the old code compared 50 against 16.67 and

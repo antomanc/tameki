@@ -11,6 +11,7 @@ import dev.antomanc.tameki.core.model.entity.Transaction
 import dev.antomanc.tameki.core.model.entity.TransactionKind
 import dev.antomanc.tameki.core.model.entity.countsAsIncome
 import dev.antomanc.tameki.core.model.recurring.RecurrenceCalculator
+import dev.antomanc.tameki.core.model.recurring.amountOn
 import java.time.LocalDate
 
 /** What the Today hero shows, and how it was derived. */
@@ -147,9 +148,10 @@ object AvailableToSpendCalculator {
             if (r.amount.currency != baseCurrency) continue
             val from = fromExclusive.plusDays(1)
             if (from.isAfter(toInclusive)) continue
-            val dates = RecurrenceCalculator.occurrencesBetween(r, from, toInclusive)
-            if (dates.isNotEmpty()) {
-                total += r.amount * dates.size
+            // An ending plan's final charge may differ from its price.
+            for (date in RecurrenceCalculator.occurrencesBetween(r, from, toInclusive)) {
+                val charge = r.amountOn(date)
+                if (charge.currency == baseCurrency) total += charge
             }
         }
         return total

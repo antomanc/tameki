@@ -1,6 +1,9 @@
 package dev.antomanc.tameki.feature.subscriptions
 
+import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
+import dev.antomanc.tameki.core.model.CurrencyCode
+import dev.antomanc.tameki.core.model.Money
 import com.google.common.truth.Truth.assertThat
 import dev.antomanc.tameki.core.model.entity.RecurringStatus
 import dev.antomanc.tameki.core.model.entity.Worth
@@ -21,6 +24,7 @@ class RecurringDetailViewModelTest {
         repository: FakeRecurringRepository,
         reminders: FakeReminderScheduler = FakeReminderScheduler(),
         autoLogger: FakeAutoLogger = FakeAutoLogger(repository),
+        savedState: SavedStateHandle = SavedStateHandle(),
     ) =
         RecurringDetailViewModel(
             recurrings = repository,
@@ -29,6 +33,7 @@ class RecurringDetailViewModelTest {
             reminders = reminders,
             autoLogger = autoLogger,
             clock = clock,
+            savedState = savedState,
         )
 
     @Test
@@ -213,6 +218,7 @@ class RecurringDetailViewModelTest {
             reminders = FakeReminderScheduler(),
             autoLogger = autoLogger,
             clock = laterClock,
+            savedState = SavedStateHandle(),
         )
         resumedVm.prepare(1)
         resumedVm.uiState.test {
@@ -372,7 +378,9 @@ class RecurringDetailViewModelTest {
         assertThat(stored.status).isEqualTo(RecurringStatus.ACTIVE)
         assertThat(stored.nextDate).isEqualTo(finalDay)
         assertThat(stored.endsOn).isEqualTo(finalDay)
-        assertThat(stored.amount.minor).isEqualTo(1599)
+        // The final charge keeps its own amount; the plan's price stays 13.99.
+        assertThat(stored.amount.minor).isEqualTo(1399)
+        assertThat(stored.finalAmount?.minor).isEqualTo(1599)
         assertThat(stored.anchorDay).isEqualTo(19)
         assertThat(reminders.scheduled.last()).isEqualTo(1L to finalDay)
     }
@@ -430,5 +438,114 @@ class RecurringDetailViewModelTest {
             skipUntil { it.status == RecurringStatus.ACTIVE }
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `the open sheet and its answers survive the process being killed`() = runTest {
+        val repository = FakeRecurringRepository(listOf(recurring(1, "Netflix", 1399, today.plusDays(1))))
+        val savedState = SavedStateHandle()
+        val first = viewModel(repository, savedState = savedState)
+        first.prepare(1)
+        val finalDay = LocalDate.of(2026, 12, 15)
+        first.uiState.test {
+            skipUntilFound()
+            first.startCancel()
+            skipUntil { it.cancelSheet != null }
+            first.setFinalChargeDue(true)
+            first.setFinalChargeOn(finalDay)
+            first.setFinalChargeAmount(Money(1599, CurrencyCode("EUR")))
+            skipUntil { it.cancelSheet?.finalChargeAmount?.minor == 1599L }
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        // Android killed the process while the provider's page was open: only the saved state is left.
+        val restored = viewModel(repository, savedState = SavedStateHandle(savedState.keys().associateWith { savedState.get<Any>(it) }))
+        restored.prepare(1)
+        restored.uiState.test {
+            val sheet = checkNotNull(skipUntil { it.found && it.cancelSheet != null }.cancelSheet)
+            assertThat(sheet.finalChargeDue).isTrue()
+            assertThat(sheet.finalChargeOn).isEqualTo(finalDay)
+            assertThat(sheet.finalChargeAmount).isEqualTo(Money(1599, CurrencyCode("EUR")))
+            restored.confirmCancel()
+            skipUntil { it.isEnding }
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertThat(repository.items.value.single().endsOn).isEqualTo(finalDay)
+    }
+
+    @Test
+    fun `a closed sheet is not restored`() = runTest {
+        val repository = FakeRecurringRepository(listOf(recurring(1, "Netflix", 1399, today.plusDays(1))))
+        val savedState = SavedStateHandle()
+        val first = viewModel(repository, savedState = savedState)
+        first.prepare(1)
+        first.uiState.test {
+            skipUntilFound()
+            first.startCancel()
+            skipUntil { it.cancelSheet != null }
+            first.dismissCancel()
+            skipUntil { it.cancelSheet == null }
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertThat(savedState.keys()).isEmpty()
+    }
+
+    @Test
+    fun `a final charge due today on an auto-log plan is not logged before the confirmation`() = runTest {
+        val repository = FakeRecurringRepository(
+            listOf(
+                recurring(1, "Palestra", 3900, LocalDate.of(2026, 10, 18), autoLog = true, accountId = 1, anchorDay = 18),
+            ),
+        )
+        val autoLogger = FakeAutoLogger(repository)
+        val vm = viewModel(repository, autoLogger = autoLogger)
+        vm.prepare(1)
+        vm.uiState.test {
+            skipUntilFound()
+            vm.startCancel()
+            skipUntil { it.cancelSheet != null }
+            vm.setFinalChargeDue(true)
+            vm.setFinalChargeOn(today)
+            vm.setFinalChargeAmount(Money(4500, CurrencyCode("EUR")))
+            vm.confirmCancel()
+            skipUntil { it.undoToken != null }
+            cancelAndIgnoreRemainingEvents()
+        }
+        // October's owed charge is logged; today's is left to auto-log, at the confirmed amount.
+        assertThat(autoLogger.logged).containsExactly(1L to LocalDate.of(2026, 10, 18))
+        val stored = repository.items.value.single()
+        assertThat(stored.nextDate).isEqualTo(today)
+        assertThat(stored.endsOn).isEqualTo(today)
+        assertThat(stored.finalAmount?.minor).isEqualTo(4500)
+        assertThat(stored.amount.minor).isEqualTo(3900)
+    }
+
+    @Test
+    fun `a final charge auto-log already logged today is corrected and the plan closes`() = runTest {
+        val repository = FakeRecurringRepository(
+            listOf(recurring(1, "Palestra", 3900, today, autoLog = true, accountId = 1, anchorDay = 18)),
+        )
+        val autoLogger = FakeAutoLogger(repository)
+        // The daily worker ran this morning.
+        autoLogger.logDueCharges(today)
+        val vm = viewModel(repository, autoLogger = autoLogger)
+        vm.prepare(1)
+        vm.uiState.test {
+            skipUntilFound()
+            vm.startCancel()
+            skipUntil { it.cancelSheet != null }
+            vm.setFinalChargeDue(true)
+            vm.setFinalChargeOn(today)
+            vm.setFinalChargeAmount(Money(4500, CurrencyCode("EUR")))
+            vm.confirmCancel()
+            skipUntil { it.isCancelled }
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertThat(autoLogger.finalCharges).containsExactly(1L to today, Money(4500, CurrencyCode("EUR")))
+        val stored = repository.items.value.single()
+        assertThat(stored.status).isEqualTo(RecurringStatus.CANCELLED)
+        // Not rewound onto today: nothing projects a second charge.
+        assertThat(stored.nextDate).isEqualTo(LocalDate.of(2026, 12, 18))
+        assertThat(stored.endsOn).isNull()
     }
 }

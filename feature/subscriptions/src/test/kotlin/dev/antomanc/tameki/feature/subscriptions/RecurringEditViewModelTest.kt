@@ -4,6 +4,7 @@ import dev.antomanc.tameki.core.ui.brand.Brand
 import dev.antomanc.tameki.core.ui.brand.BrandCatalog
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import dev.antomanc.tameki.core.model.entity.RecurringStatus
 import dev.antomanc.tameki.core.model.CurrencyCode
 import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.entity.Cycle
@@ -332,6 +333,68 @@ class RecurringEditViewModelTest {
         val stored = repository.items.value.single()
         assertThat(stored.nextDate).isEqualTo(LocalDate.of(2026, 12, 5))
         assertThat(stored.anchorDay).isEqualTo(5)
+    }
+
+    @Test
+    fun `renaming a plan whose final charge was just logged does not bill it once more`() = runTest {
+        val existing = recurring(
+            id = 7,
+            name = "Palestra",
+            minor = 3_900,
+            startDate = LocalDate.of(2025, 1, 18),
+            nextDate = today,
+            autoLog = true,
+            accountId = 1,
+            anchorDay = 18,
+        ).copy(endsOn = today, finalAmount = dev.antomanc.tameki.core.model.Money(4_500, dev.antomanc.tameki.core.model.CurrencyCode("EUR")))
+        val repository = FakeRecurringRepository(listOf(existing))
+        val vm = viewModel(repository)
+
+        vm.prepare(7)
+        vm.uiState.test {
+            awaitUntil { !it.loading && !it.isNew }
+            // Auto-log takes the final charge and moves the date to the next cycle.
+            FakeAutoLogger(repository).logDueCharges(today)
+            vm.setName("Palestra centro")
+            vm.save()
+            awaitUntil { it.saved }
+            cancelAndIgnoreRemainingEvents()
+        }
+        val stored = repository.items.value.single()
+        assertThat(stored.name).isEqualTo("Palestra centro")
+        assertThat(stored.status).isEqualTo(RecurringStatus.CANCELLED)
+        assertThat(stored.endsOn).isNull()
+        assertThat(stored.amount.minor).isEqualTo(3_900)
+    }
+
+    @Test
+    fun `renaming an ending plan keeps its final charge`() = runTest {
+        val finalDay = LocalDate.of(2026, 12, 15)
+        val existing = recurring(
+            id = 7,
+            name = "Netflix",
+            minor = 1_399,
+            startDate = LocalDate.of(2025, 1, 1),
+            nextDate = finalDay,
+            anchorDay = 1,
+        ).copy(endsOn = finalDay, finalAmount = dev.antomanc.tameki.core.model.Money(1_599, dev.antomanc.tameki.core.model.CurrencyCode("EUR")))
+        val repository = FakeRecurringRepository(listOf(existing))
+        val vm = viewModel(repository)
+
+        vm.prepare(7)
+        vm.uiState.test {
+            awaitUntil { !it.loading && !it.isNew }
+            vm.setName("Netflix 4K")
+            vm.save()
+            awaitUntil { it.saved }
+            cancelAndIgnoreRemainingEvents()
+        }
+        val stored = repository.items.value.single()
+        assertThat(stored.status).isEqualTo(RecurringStatus.ACTIVE)
+        assertThat(stored.endsOn).isEqualTo(finalDay)
+        assertThat(stored.nextDate).isEqualTo(finalDay)
+        assertThat(stored.finalAmount?.minor).isEqualTo(1_599)
+        assertThat(stored.amount.minor).isEqualTo(1_399)
     }
 
     private suspend fun app.cash.turbine.ReceiveTurbine<RecurringEditUiState>.awaitUntil(

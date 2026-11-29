@@ -9,7 +9,9 @@ import dev.antomanc.tameki.core.model.entity.RecurringType
 import dev.antomanc.tameki.core.model.entity.TransactionKind
 import dev.antomanc.tameki.core.model.entity.TransactionSource
 import dev.antomanc.tameki.core.model.entity.Recurring
+import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.recurring.RecurrenceCalculator
+import dev.antomanc.tameki.core.model.recurring.amountOn
 import dev.antomanc.tameki.core.model.recurring.RecurringLifecycle
 import dev.antomanc.tameki.core.model.recurring.currentNext
 import dev.antomanc.tameki.core.model.recurring.following
@@ -22,8 +24,9 @@ import java.time.LocalTime
 /**
  * Persists auto-logged recurring charges and advances nextDate atomically with compare-and-set.
  * Catches up every missed occurrence up to [maxCatchUp] while nextDate <= today, never past an
- * ending plan's final charge, and closes an ending plan once that charge is behind it
- * ([RecurringLifecycle.hasEnded]).
+ * ending plan's final charge (logged at its own amount, [amountOn]), and closes an ending plan as
+ * soon as that charge is behind it, on the final day itself ([RecurringLifecycle.hasEnded]): its
+ * next date then lies past the final charge and no screen may present it as a renewal.
  */
 class AutoLogProcessor(
     private val db: TamekiDatabase,
@@ -62,13 +65,14 @@ class AutoLogProcessor(
                     RecurringType.INCOME -> TransactionKind.INCOME
                     else -> TransactionKind.EXPENSE
                 }
-                val occurredAt = LocalDateTime.of(chargeDate, LocalTime.NOON)
+                val occurredAt = chargeTime(chargeDate)
+                val charge = recurring.amountOn(chargeDate)
                 val step = db.withTransaction {
                     val rowId = db.transactionDao().insertIgnore(
                         TransactionEntity(
                             kind = kind.name,
-                            amountMinor = recurring.amount.minor,
-                            currency = recurring.amount.currency.value,
+                            amountMinor = charge.minor,
+                            currency = charge.currency.value,
                             accountId = accountId,
                             categoryId = recurring.categoryId,
                             merchant = recurring.name,
@@ -97,6 +101,20 @@ class AutoLogProcessor(
         }
         return logged
     }
+
+    override suspend fun recordFinalCharge(recurringId: Long, on: LocalDate, amount: Money): Boolean =
+        db.withTransaction {
+            val logged = db.transactionDao().findRecurringCharge(recurringId, chargeTime(on))
+                ?: return@withTransaction false
+            // A split charge keeps its amount: rewriting the total would break its parts.
+            val corrected = logged.amountMinor != amount.minor &&
+                logged.currency == amount.currency.value &&
+                db.transactionDao().splitsFor(logged.id).isEmpty()
+            if (corrected) db.transactionDao().updateAmount(logged.id, amount.minor)
+            true
+        }
+
+    private fun chargeTime(day: LocalDate): LocalDateTime = LocalDateTime.of(day, LocalTime.NOON)
 
     private suspend fun closeIfEnded(recurring: Recurring, today: LocalDate) {
         val ends = recurring.endsOn ?: return

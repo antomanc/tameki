@@ -97,3 +97,31 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
         db.execSQL("ALTER TABLE recurring ADD COLUMN endsOn TEXT")
     }
 }
+
+/**
+ * v4 → v5: recurring.finalAmountMinor, the final charge's own amount. v4 wrote that amount over
+ * the plan's price, so an ending plan whose price differs from its latest price point gets the
+ * price back and keeps the charge's amount here instead.
+ */
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE recurring ADD COLUMN finalAmountMinor INTEGER")
+        db.execSQL(
+            """
+            UPDATE recurring SET
+                finalAmountMinor = amountMinor,
+                amountMinor = (
+                    SELECT p.amountMinor FROM recurring_price_points p
+                    WHERE p.recurringId = recurring.id ORDER BY p.since DESC LIMIT 1
+                )
+            WHERE endsOn IS NOT NULL AND EXISTS (
+                SELECT 1 FROM recurring_price_points p
+                WHERE p.recurringId = recurring.id
+                  AND p.since = (SELECT MAX(q.since) FROM recurring_price_points q WHERE q.recurringId = recurring.id)
+                  AND p.currency = recurring.currency
+                  AND p.amountMinor != recurring.amountMinor
+            )
+            """.trimIndent(),
+        )
+    }
+}

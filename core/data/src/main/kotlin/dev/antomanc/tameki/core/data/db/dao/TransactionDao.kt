@@ -178,6 +178,13 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE id = :id")
     suspend fun get(id: Long): TransactionEntity?
 
+    /** The charge auto-log wrote for plan [recurringId] at [occurredAt], or null. */
+    @Query("SELECT * FROM transactions WHERE recurringId = :recurringId AND occurredAt = :occurredAt LIMIT 1")
+    suspend fun findRecurringCharge(recurringId: Long, occurredAt: LocalDateTime): TransactionEntity?
+
+    @Query("UPDATE transactions SET amountMinor = :amountMinor WHERE id = :id")
+    suspend fun updateAmount(id: Long, amountMinor: Long): Int
+
     @Upsert
     suspend fun upsert(entity: TransactionEntity): Long
 

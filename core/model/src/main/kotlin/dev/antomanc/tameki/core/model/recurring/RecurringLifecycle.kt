@@ -1,5 +1,6 @@
 package dev.antomanc.tameki.core.model.recurring
 
+import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.entity.Recurring
 import dev.antomanc.tameki.core.model.entity.RecurringStatus
 import dev.antomanc.tameki.core.model.entity.RecurringType
@@ -15,6 +16,23 @@ val Recurring.isRunning: Boolean
  */
 val Recurring.isEnding: Boolean
     get() = isRunning && endsOn != null
+
+/**
+ * What [recurring] charges on [date]: its final charge amount on an ending plan's last day
+ * ([Recurring.finalAmount]), its price on every other day.
+ */
+fun Recurring.amountOn(date: LocalDate): Money =
+    finalAmount?.takeIf { endsOn == date } ?: amount
+
+/**
+ * [this] as its upcoming charges bill it, for projections only (calendar, budgets, Today, the
+ * list row): an ending plan charges nothing but its final charge, so its amount is that charge.
+ * Never stored: the plan's own price stays in [Recurring.amount].
+ */
+fun Recurring.asCharged(): Recurring {
+    val charge = finalAmount ?: return this
+    return if (isRunning && endsOn != null) copy(amount = charge, finalAmount = null) else this
+}
 
 /** The daily worker logs this plan's charges: auto-log is on and there is an account to log them to. */
 val Recurring.autoLogs: Boolean
@@ -120,7 +138,7 @@ object RecurringLifecycle {
     fun resume(r: Recurring, today: LocalDate): Recurring =
         if (r.status == RecurringStatus.PAUSED) settle(r.copy(status = RecurringStatus.ACTIVE), today) else r
 
-    fun cancel(r: Recurring): Recurring = r.copy(status = RecurringStatus.CANCELLED, endsOn = null)
+    fun cancel(r: Recurring): Recurring = r.copy(status = RecurringStatus.CANCELLED, endsOn = null, finalAmount = null)
 
     /**
      * What the confirm step starts from: no charge left, and if the user says one is, the plan's
@@ -137,24 +155,56 @@ object RecurringLifecycle {
      * The plan after the user confirmed in Tameki that they cancelled with the provider. Opening
      * the provider's page changes nothing; only this does. With no charge left the plan closes
      * now ([cancel]). With a final charge the plan keeps running for that charge alone: its next
-     * date and [Recurring.endsOn] are the charge's day, its amount the charge's amount, and its
-     * anchor stays where it was. It closes once that day has passed ([settle]); meanwhile it has
-     * no trial reminder ([reminders]). Returns null for an invalid confirmation.
+     * date and [Recurring.endsOn] are the charge's day, [Recurring.finalAmount] the charge's amount
+     * when it differs from the price, and its price, price history and anchor stay as they were.
+     * It closes once that charge is behind it ([settle]); meanwhile it has no trial reminder
+     * ([reminders]). Returns null for an invalid confirmation.
      *
-     * An auto-log charge already owed is the caller's to log first ([needsCatchUpBefore]).
+     * [finalChargeLogged] says the final charge is already in the books: an auto-log charge
+     * logged on that very day (today) before the user confirmed. The plan then closes now, since
+     * putting the day back on the schedule would project a charge that already happened; the
+     * caller corrects the logged amount if it differs ([dev.antomanc.tameki.core.model.repository.AutoLogger.recordFinalCharge]).
+     *
+     * Auto-log charges owed before the final day are the caller's to log first, and only those:
+     * see [catchUpThrough].
      */
-    fun confirmCancel(r: Recurring, confirmation: CancelConfirmation, today: LocalDate): Recurring? {
+    fun confirmCancel(
+        r: Recurring,
+        confirmation: CancelConfirmation,
+        today: LocalDate,
+        finalChargeLogged: Boolean = false,
+    ): Recurring? {
         if (!confirmation.isValid(r, today)) return null
-        if (!confirmation.finalChargeDue) return cancel(r)
+        if (!confirmation.finalChargeDue || finalChargeLogged) return cancel(r)
         val amount = confirmation.finalChargeAmount ?: return null
         return r.copy(
             status = RecurringStatus.ACTIVE,
             nextDate = confirmation.finalChargeOn,
             endsOn = confirmation.finalChargeOn,
-            amount = amount,
+            finalAmount = amount.takeIf { it != r.amount },
             anchorDay = RecurrenceCalculator.anchorDay(r),
         )
     }
+
+    /**
+     * The last day whose owed auto-log charges must be logged before [confirmation] is applied:
+     * today with no charge left or a final charge still ahead, the day before a final charge due
+     * today. Logging that final day too would write it at the old price and then put it back on
+     * the schedule.
+     */
+    fun catchUpThrough(confirmation: CancelConfirmation, today: LocalDate): LocalDate =
+        if (confirmation.finalChargeDue && !confirmation.finalChargeOn.isAfter(today)) {
+            confirmation.finalChargeOn.minusDays(1)
+        } else {
+            today
+        }
+
+    /**
+     * True when confirming [confirmation] on [today] must first ask whether its final charge is
+     * already logged: a final charge due today on an auto-log plan.
+     */
+    fun mayHaveLoggedFinalCharge(r: Recurring, confirmation: CancelConfirmation, today: LocalDate): Boolean =
+        r.autoLogs && confirmation.finalChargeDue && !confirmation.finalChargeOn.isAfter(today)
 
     /**
      * Like [resume]: renewals that fell while the plan was cancelled are skipped. An ending plan
@@ -162,15 +212,16 @@ object RecurringLifecycle {
      */
     fun reactivate(r: Recurring, today: LocalDate): Recurring = when {
         r.status == RecurringStatus.CANCELLED ->
-            settle(r.copy(status = RecurringStatus.ACTIVE, endsOn = null), today)
-        r.isEnding -> settle(r.copy(endsOn = null), today)
+            settle(r.copy(status = RecurringStatus.ACTIVE, endsOn = null, finalAmount = null), today)
+        r.isEnding -> settle(r.copy(endsOn = null, finalAmount = null), today)
         else -> r
     }
 
     /**
      * Whether [r] has auto-log charges due by [today] that the daily worker has not logged yet.
      * Pausing or cancelling stops the worker for the plan, and [resume]/[reactivate] start again
-     * from today, so these must be logged before the status changes or they are lost.
+     * from today, so these must be logged before the status changes or they are lost. A cancel
+     * confirmation passes [catchUpThrough] as [today].
      */
     fun needsCatchUpBefore(r: Recurring, today: LocalDate): Boolean =
         r.isRunning && r.autoLogs && !r.nextDate.isAfter(today)
@@ -178,8 +229,9 @@ object RecurringLifecycle {
     /**
      * Brings a running plan up to [today]: its next date never lies in the past, and its status
      * says TRIAL exactly while a trial end date is still ahead (income has no trial). An ending
-     * plan whose final charge day has passed is CANCELLED, unless that charge is an auto-log one
-     * the worker has not logged yet: it stays running until it is logged ([hasEnded]).
+     * plan whose final charge is behind it is CANCELLED ([hasEnded]): logged by auto-log, even on
+     * the final day itself, or its day passed for a plan nobody logs. An auto-log final charge
+     * not logged yet keeps the plan running until it is.
      */
     fun settle(r: Recurring, today: LocalDate): Recurring {
         if (!r.isRunning) return r
@@ -192,13 +244,16 @@ object RecurringLifecycle {
     }
 
     /**
-     * True when an ending plan is over as of [today]: its final charge day is behind, and, for an
-     * auto-log plan, that charge has been logged (the worker moved the next date past it).
+     * True when an ending plan is over as of [today]. A next date after the final charge means
+     * that charge is done (auto-log logged it and moved the date on): the plan has nothing left
+     * to project, whatever the day. Otherwise it is over once the final day has passed, unless an
+     * auto-log charge is still owed on it.
      */
     fun hasEnded(r: Recurring, today: LocalDate): Boolean {
         val ends = r.endsOn ?: return false
-        if (!r.isRunning || !today.isAfter(ends)) return false
-        return !r.autoLogs || r.nextDate.isAfter(ends)
+        if (!r.isRunning) return false
+        if (r.nextDate.isAfter(ends)) return true
+        return today.isAfter(ends) && !r.autoLogs
     }
 
     private fun withTrialStatus(r: Recurring, today: LocalDate): Recurring {
@@ -224,14 +279,20 @@ object RecurringLifecycle {
      * charge still owed. Settling it here would skip them. See [keepsOwedCharges].
      */
     fun edit(previous: Recurring?, draft: Recurring, today: LocalDate): Recurring {
-        // An ending plan's next renewal is its final charge: moving one moves the other.
+        // An ending plan's next renewal is its final charge: picking a new date moves both. Any
+        // other save keeps the stored final charge, including one already logged (the next date
+        // then lies past it and the plan closes here), so a rename never adds a charge.
         val ending = previous?.takeIf { it.isEnding && draft.isRunning }?.endsOn
         if (ending != null) {
-            val next = maxOf(draft.nextDate, draft.startDate)
-            return settle(
-                draft.copy(nextDate = next, endsOn = next, anchorDay = RecurrenceCalculator.anchorDay(previous)),
-                today,
-            )
+            val anchor = RecurrenceCalculator.anchorDay(previous)
+            val untouched = draft.nextDate == ending || draft.nextDate == previous.nextDate
+            val kept = if (untouched) {
+                draft.copy(nextDate = previous.nextDate, endsOn = ending, anchorDay = anchor)
+            } else {
+                val next = maxOf(draft.nextDate, draft.startDate)
+                draft.copy(nextDate = next, endsOn = next, anchorDay = anchor)
+            }
+            return settle(kept.copy(finalAmount = previous.finalAmount), today)
         }
         if (previous != null && keepsOwedCharges(previous, draft, today)) {
             return withTrialStatus(

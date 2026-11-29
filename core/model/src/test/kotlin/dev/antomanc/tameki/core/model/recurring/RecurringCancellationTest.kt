@@ -69,7 +69,11 @@ class RecurringCancellationTest {
         assertThat(ending.isEnding).isTrue()
         assertThat(ending.nextDate).isEqualTo(finalDay)
         assertThat(ending.endsOn).isEqualTo(finalDay)
-        assertThat(ending.amount).isEqualTo(Money(1599, eur))
+        // The charge's amount is kept apart: the plan's price and history stay its own.
+        assertThat(ending.amount).isEqualTo(Money(1399, eur))
+        assertThat(ending.finalAmount).isEqualTo(Money(1599, eur))
+        assertThat(ending.amountOn(finalDay)).isEqualTo(Money(1599, eur))
+        assertThat(ending.priceHistory).isEqualTo(plan.priceHistory)
         // The anchor stays: reactivating later renews on the 1st again.
         assertThat(ending.anchorDay).isEqualTo(1)
     }
@@ -182,5 +186,88 @@ class RecurringCancellationTest {
             baseCurrency = eur,
         )
         assertThat(december.upcomingRecurring.isZero).isTrue()
+    }
+
+    @Test fun aFinalChargeAtThePlansPriceStoresNoSeparateAmount() {
+        assertThat(ending().finalAmount).isNull()
+    }
+
+    @Test fun reactivatingKeepsThePlansOwnPrice() {
+        val ending = checkNotNull(RecurringLifecycle.confirmCancel(plan, finalCharge(amount = Money(1599, eur)), today))
+        val back = RecurringLifecycle.reactivate(ending, today)
+        assertThat(back.amount).isEqualTo(Money(1399, eur))
+        assertThat(back.finalAmount).isNull()
+        val closed = RecurringLifecycle.settle(ending, finalDay.plusDays(1))
+        assertThat(closed.amount).isEqualTo(Money(1399, eur))
+        assertThat(closed.finalAmount).isNull()
+        assertThat(RecurringLifecycle.reactivate(closed, finalDay.plusDays(1)).amount).isEqualTo(Money(1399, eur))
+    }
+
+    @Test fun onlyTheFinalChargeIsChargedAtItsOwnAmount() {
+        val ending = checkNotNull(RecurringLifecycle.confirmCancel(plan, finalCharge(amount = Money(1599, eur)), today))
+        assertThat(ending.amountOn(finalDay.minusDays(1))).isEqualTo(Money(1399, eur))
+        assertThat(ending.asCharged().amount).isEqualTo(Money(1599, eur))
+        assertThat(ending.asCharged().endsOn).isEqualTo(finalDay)
+        assertThat(plan.asCharged()).isEqualTo(plan)
+        val december = AvailableToSpendCalculator.compute(
+            budgets = emptyList(),
+            transactionsThisMonth = emptyList(),
+            recurrings = listOf(ending),
+            today = LocalDate.of(2026, 12, 2),
+            baseCurrency = eur,
+        )
+        assertThat(december.upcomingRecurring).isEqualTo(Money(1599, eur))
+    }
+
+    @Test fun anAutoLogFinalChargeLoggedOnItsDayEndsThePlanThatDay() {
+        val ending = ending().copy(autoLog = true, accountId = 3)
+        // The worker logged it this morning and moved the date to the next cycle.
+        val logged = ending.copy(nextDate = RecurrenceCalculator.following(ending, finalDay))
+        assertThat(RecurringLifecycle.hasEnded(logged, finalDay)).isTrue()
+        val settled = RecurringLifecycle.settle(logged, finalDay)
+        assertThat(settled.status).isEqualTo(RecurringStatus.CANCELLED)
+        assertThat(RecurringLifecycle.reminders(logged, finalDay).renewal).isNull()
+        assertThat(RecurrenceCalculator.nextRenewals(logged, finalDay, 3)).isEmpty()
+    }
+
+    @Test fun savingAnEndingPlanWithoutPickingADateKeepsItsFinalCharge() {
+        val ending = checkNotNull(RecurringLifecycle.confirmCancel(plan, finalCharge(amount = Money(1599, eur)), today))
+        val renamed = RecurringLifecycle.edit(ending, ending.copy(name = "Netflix 4K", finalAmount = null), today)
+        assertThat(renamed.endsOn).isEqualTo(finalDay)
+        assertThat(renamed.nextDate).isEqualTo(finalDay)
+        assertThat(renamed.finalAmount).isEqualTo(Money(1599, eur))
+        assertThat(renamed.name).isEqualTo("Netflix 4K")
+    }
+
+    @Test fun savingAPlanWhoseFinalChargeIsLoggedClosesItInsteadOfAddingACharge() {
+        val ending = ending().copy(autoLog = true, accountId = 3)
+        val next = RecurrenceCalculator.following(ending, finalDay)
+        val logged = ending.copy(nextDate = next)
+        // The form shows the settled next date, which is the stored one for a closed plan.
+        val saved = RecurringLifecycle.edit(logged, logged.copy(name = "Renamed", nextDate = next), finalDay)
+        assertThat(saved.status).isEqualTo(RecurringStatus.CANCELLED)
+        assertThat(saved.endsOn).isNull()
+        assertThat(RecurringLifecycle.reminders(saved, finalDay)).isEqualTo(ReminderPlan(null, null))
+    }
+
+    @Test fun aFinalChargeDueTodayIsNotCaughtUpBeforeTheConfirmation() {
+        assertThat(RecurringLifecycle.catchUpThrough(finalCharge(on = today), today)).isEqualTo(today.minusDays(1))
+        assertThat(RecurringLifecycle.catchUpThrough(finalCharge(), today)).isEqualTo(today)
+        val none = RecurringLifecycle.cancelConfirmation(plan, today)
+        assertThat(RecurringLifecycle.catchUpThrough(none, today)).isEqualTo(today)
+        val auto = plan.copy(autoLog = true, accountId = 3)
+        assertThat(RecurringLifecycle.mayHaveLoggedFinalCharge(auto, finalCharge(on = today), today)).isTrue()
+        assertThat(RecurringLifecycle.mayHaveLoggedFinalCharge(auto, finalCharge(), today)).isFalse()
+        assertThat(RecurringLifecycle.mayHaveLoggedFinalCharge(plan, finalCharge(on = today), today)).isFalse()
+    }
+
+    @Test fun aFinalChargeAlreadyLoggedClosesThePlanWithoutRewindingIt() {
+        val auto = plan.copy(autoLog = true, accountId = 3, nextDate = LocalDate.of(2026, 12, 18))
+        val closed = checkNotNull(
+            RecurringLifecycle.confirmCancel(auto, finalCharge(on = today), today, finalChargeLogged = true),
+        )
+        assertThat(closed.status).isEqualTo(RecurringStatus.CANCELLED)
+        assertThat(closed.nextDate).isEqualTo(LocalDate.of(2026, 12, 18))
+        assertThat(closed.endsOn).isNull()
     }
 }

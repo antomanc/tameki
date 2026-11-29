@@ -166,7 +166,9 @@ class BackupServiceTest : DbTestRule() {
     @Test
     fun roundTripKeepsTheFinalChargeOfAnEndingPlan() = runTest {
         val finalDay = LocalDate.of(2027, 4, 30)
-        recurring.upsert(anchoredOn31st(start = LocalDate.of(2026, 1, 10)).copy(endsOn = finalDay))
+        val plan = anchoredOn31st(start = LocalDate.of(2026, 1, 10))
+        val finalAmount = Money(plan.amount.minor + 200, plan.amount.currency)
+        recurring.upsert(plan.copy(endsOn = finalDay, finalAmount = finalAmount))
         val file = File(context.cacheDir, "ending.tameki")
         backup.export(file, password)
         db.recurringDao().deleteAllPricePoints()
@@ -174,7 +176,10 @@ class BackupServiceTest : DbTestRule() {
 
         backup.import(file, password)
 
-        assertThat(recurring.observeAll().first().single().endsOn).isEqualTo(finalDay)
+        val restored = recurring.observeAll().first().single()
+        assertThat(restored.endsOn).isEqualTo(finalDay)
+        assertThat(restored.finalAmount).isEqualTo(finalAmount)
+        assertThat(restored.amount).isEqualTo(plan.amount)
     }
 
     @Test

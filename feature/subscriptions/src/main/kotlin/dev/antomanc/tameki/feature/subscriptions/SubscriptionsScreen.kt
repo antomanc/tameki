@@ -524,7 +524,8 @@ private fun RecurringListRow(
 ) {
     val formatter = rememberMoneyFormatter()
     val brand = catalog.find(row.brandKey)
-    val detail = if (row.cycle.unit != CycleUnit.MONTH || row.cycle.every != 1) {
+    // An ending plan has one charge left: a yearly figure would count charges it no longer has.
+    val detail = if (row.endsOn == null && (row.cycle.unit != CycleUnit.MONTH || row.cycle.every != 1)) {
         stringResource(
             R.string.subs_detail_cycle,
             formatter.formatWhole(row.yearly),
@@ -543,7 +544,7 @@ private fun RecurringListRow(
             RecurringStatus.PAUSED -> stringResource(R.string.subs_state_paused)
             RecurringStatus.CANCELLED -> stringResource(R.string.subs_state_cancelled)
             else -> if (row.endsOn != null) {
-                stringResource(R.string.subs_state_final_charge, relativeDateLabel(row.nextDate, today))
+                finalChargeLabel(row.nextDate, today)
             } else {
                 relativeDateLabel(row.nextDate, today)
             }

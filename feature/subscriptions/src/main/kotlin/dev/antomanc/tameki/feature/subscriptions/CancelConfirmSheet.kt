@@ -35,9 +35,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.ui.components.MoneyField
@@ -127,8 +128,14 @@ internal fun CancelConfirmContent(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                OutlinedButton(onClick = { picking = true }) {
-                    Text(dateFormatter.format(state.finalChargeOn))
+                val date = dateFormatter.format(state.finalChargeOn)
+                val dateDescription = stringResource(R.string.subs_final_charge_on, date)
+                OutlinedButton(
+                    onClick = { picking = true },
+                    // The label above is not part of the button: say what the date is for.
+                    modifier = Modifier.semantics { contentDescription = dateDescription },
+                ) {
+                    Text(date, modifier = Modifier.clearAndSetSemantics {})
                 }
                 MoneyField(
                     value = state.finalChargeAmount,
@@ -139,6 +146,17 @@ internal fun CancelConfirmContent(
                 )
             }
         }
+
+        // What happens to the plan, read before the button that does it.
+        Text(
+            text = if (state.finalChargeDue) {
+                stringResource(R.string.subs_cancel_closes_after, dateFormatter.format(state.finalChargeOn))
+            } else {
+                stringResource(R.string.subs_cancel_closes_now)
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
 
         Column(verticalArrangement = Arrangement.spacedBy(spacing.tight)) {
             Button(
@@ -153,18 +171,6 @@ internal fun CancelConfirmContent(
             }
         }
 
-        // One supporting fact, after the actions: what happens to the plan.
-        Text(
-            text = if (state.finalChargeDue) {
-                stringResource(R.string.subs_cancel_closes_after, dateFormatter.format(state.finalChargeOn))
-            } else {
-                stringResource(R.string.subs_cancel_closes_now)
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
     }
 
     if (picking) {

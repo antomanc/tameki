@@ -41,10 +41,12 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import androidx.lifecycle.SavedStateHandle
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
+import org.koin.core.parameter.parametersOf
 import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -137,8 +139,9 @@ class KoinGraphSmokeTest {
         assertThat(koin.get<ActivityViewModel>()).isNotNull()
         assertThat(koin.get<QuickAddViewModel>()).isNotNull()
         assertThat(koin.get<SubscriptionsViewModel>()).isNotNull()
-        assertThat(koin.get<SubscriptionsReviewViewModel>()).isNotNull()
-        assertThat(koin.get<RecurringDetailViewModel>()).isNotNull()
+        // koinViewModel() supplies the SavedStateHandle from the back stack entry; here we do.
+        assertThat(koin.get<SubscriptionsReviewViewModel> { parametersOf(SavedStateHandle()) }).isNotNull()
+        assertThat(koin.get<RecurringDetailViewModel> { parametersOf(SavedStateHandle()) }).isNotNull()
         assertThat(koin.get<RecurringEditViewModel>()).isNotNull()
         assertThat(koin.get<InsightsViewModel>()).isNotNull()
         assertThat(koin.get<SettingsViewModel>()).isNotNull()

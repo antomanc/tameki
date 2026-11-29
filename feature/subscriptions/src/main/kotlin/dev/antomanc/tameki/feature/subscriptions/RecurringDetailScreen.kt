@@ -314,7 +314,25 @@ fun RecurringDetailScreen(
                 }
             }
 
-            item(key = "cost") {
+            val finalCharge = state.finalCharge?.takeIf { state.isEnding }
+            // One charge left: a monthly figure and a yearly total would count charges that are
+            // no longer coming, as Ricorrenti already stopped doing.
+            if (finalCharge != null) item(key = "cost") {
+                Column(Modifier.padding(top = spacing.group)) {
+                    Text(
+                        text = stringResource(R.string.subs_final_charge),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    AmountText(
+                        amount = finalCharge,
+                        style = TamekiType.heroCompact,
+                        dimMinorUnits = true,
+                        omitZeroMinorUnits = true,
+                        animateChanges = false,
+                    )
+                }
+            } else item(key = "cost") {
                 Column(Modifier.padding(top = spacing.group)) {
                     Text(
                         text = stringResource(
@@ -563,5 +581,5 @@ internal fun sampleDetailState(today: java.time.LocalDate = java.time.LocalDate.
 internal fun sampleEndingDetailState(): RecurringDetailUiState {
     val base = sampleDetailState()
     val ends = java.time.LocalDate.of(2026, 12, 15)
-    return base.copy(nextDates = listOf(ends), endsOn = ends, worth = Worth.UNUSED)
+    return base.copy(nextDates = listOf(ends), endsOn = ends, finalCharge = base.amount, worth = Worth.UNUSED)
 }

@@ -1,5 +1,6 @@
 package dev.antomanc.tameki.feature.subscriptions
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.antomanc.tameki.core.model.CurrencyCode
@@ -14,6 +15,7 @@ import dev.antomanc.tameki.core.model.entity.Worth
 import dev.antomanc.tameki.core.model.recurring.CostNormalizer
 import dev.antomanc.tameki.core.model.recurring.RecurrenceCalculator
 import dev.antomanc.tameki.core.model.recurring.RecurringLifecycle
+import dev.antomanc.tameki.core.model.recurring.amountOn
 import dev.antomanc.tameki.core.model.recurring.nextRenewals
 import dev.antomanc.tameki.core.model.recurring.isRunning
 import dev.antomanc.tameki.core.model.coroutines.runCatchingCancellable
@@ -72,6 +74,8 @@ data class RecurringDetailUiState(
     val today: LocalDate = LocalDate.of(1970, 1, 1),
     /** The final charge of a plan cancelled with one charge left; null for every other plan. */
     val endsOn: LocalDate? = null,
+    /** What that final charge costs; null for every plan without one. */
+    val finalCharge: Money? = null,
     /** The «Did you cancel?» sheet, or null when it is closed. */
     val cancelSheet: CancelSheetUi? = null,
 ) {
@@ -100,6 +104,7 @@ class RecurringDetailViewModel(
     private val reminders: ReminderScheduler,
     private val autoLogger: AutoLogger,
     private val clock: Clock,
+    savedState: SavedStateHandle,
 ) : ViewModel() {
     private enum class Removal { None, Deleting, Deleted }
 
@@ -109,7 +114,9 @@ class RecurringDetailViewModel(
     private val id = MutableStateFlow<Long?>(null)
     private val removal = MutableStateFlow(Removal.None)
     private val pendingCancel = MutableStateFlow<PendingCancel?>(null)
-    private val cancelDraft = CancelDraftHolder()
+    private val cancelDraft = CancelDraftHolder(savedState, viewModelScope) { planId ->
+        recurrings.get(planId)?.let { RecurringLifecycle.settle(it, LocalDate.now(clock)) }
+    }
     private var nextToken = 0L
 
     val uiState: StateFlow<RecurringDetailUiState> = combine(
@@ -155,6 +162,7 @@ class RecurringDetailViewModel(
             note = recurring.note,
             today = today,
             endsOn = recurring.endsOn.takeIf { recurring.isRunning },
+            finalCharge = recurring.endsOn?.takeIf { recurring.isRunning }?.let { recurring.amountOn(it) },
             cancelSheet = draft?.takeIf { it.plan.id == recurring.id }?.toUi(today),
         )
     }.stateIn(
@@ -171,7 +179,8 @@ class RecurringDetailViewModel(
         if (this.id.value == id) return
         this.id.value = id
         pendingCancel.value = null
-        cancelDraft.dismiss()
+        // A sheet restored after process death belongs to this plan and stays open.
+        if (cancelDraft.planId != id) cancelDraft.dismiss()
         removal.value = Removal.None
     }
 
@@ -248,8 +257,8 @@ class RecurringDetailViewModel(
         if (!draft.confirmation.isValid(draft.plan, today)) return
         cancelDraft.take()
         viewModelScope.launch {
-            val original = caughtUp(recurringId) ?: return@launch
-            val cancelled = RecurringLifecycle.confirmCancel(original, draft.confirmation, today) ?: return@launch
+            val (original, cancelled) = confirmedCancel(recurrings, autoLogger, recurringId, draft.confirmation, today)
+                ?: return@launch
             recurrings.upsert(cancelled)
             reminders.syncWith(cancelled, today)
             pendingCancel.value = PendingCancel(original, ++nextToken)

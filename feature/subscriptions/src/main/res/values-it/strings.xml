@@ -186,4 +186,9 @@
     <string name="subs_cancel_closes_now">Termina oggi</string>
     <string name="subs_state_final_charge">Ultimo addebito %1$s</string>
     <string name="subs_final_charge_on">Ultimo addebito il %1$s</string>
+    <string name="subs_final_charge">Ultimo addebito</string>
+    <plurals name="subs_state_final_charge_late">
+        <item quantity="one">Ultimo addebito in ritardo di %d giorno</item>
+        <item quantity="other">Ultimo addebito in ritardo di %d giorni</item>
+    </plurals>
 </resources>

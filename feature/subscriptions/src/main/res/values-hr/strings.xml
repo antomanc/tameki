@@ -200,4 +200,10 @@
     <string name="subs_cancel_closes_now">Završava danas</string>
     <string name="subs_state_final_charge">Zadnja naplata %1$s</string>
     <string name="subs_final_charge_on">Zadnja naplata %1$s</string>
+    <string name="subs_final_charge">Zadnja naplata</string>
+    <plurals name="subs_state_final_charge_late">
+        <item quantity="one">Zadnja naplata kasni %d dan</item>
+        <item quantity="few">Zadnja naplata kasni %d dana</item>
+        <item quantity="other">Zadnja naplata kasni %d dana</item>
+    </plurals>
 </resources>

@@ -107,9 +107,10 @@ class AutoLogProcessorTest : DbTestRule() {
             plan(accountId, start = LocalDate.of(2026, 1, 15), next = finalDay, anchorDay = 15).copy(endsOn = finalDay),
         )
         val processor = AutoLogProcessor(db)
-        // On the day: the final charge is logged, the plan still runs until the day is over.
+        // On the day: the final charge is logged and the plan closes with it, so no screen can
+        // show the next cycle it would have moved to as one more charge.
         processor.processDue(finalDay)
-        assertThat(checkNotNull(recurring.get(id)).status).isEqualTo(RecurringStatus.ACTIVE)
+        assertThat(checkNotNull(recurring.get(id)).status).isEqualTo(RecurringStatus.CANCELLED)
         // Weeks later: nothing after the final charge is logged, and the plan is closed.
         processor.processDue(LocalDate.of(2027, 2, 20))
 
@@ -131,6 +132,35 @@ class AutoLogProcessorTest : DbTestRule() {
         processor.processDue(finalDay.plusDays(1))
         assertThat(checkNotNull(recurring.get(id)).status).isEqualTo(RecurringStatus.CANCELLED)
         assertThat(transactions.observe().first()).isEmpty()
+    }
+
+    @Test
+    fun theFinalChargeIsLoggedAtItsOwnAmountAndThePriceStays() = runTest {
+        val accountId = accounts.upsert(Account(name = "Card", currency = eur, type = AccountType.CARD))
+        val finalDay = LocalDate.of(2026, 12, 15)
+        val id = recurring.upsert(
+            plan(accountId, start = LocalDate.of(2026, 1, 15), next = finalDay, anchorDay = 15)
+                .copy(endsOn = finalDay, finalAmount = Money(85_000L, eur)),
+        )
+        AutoLogProcessor(db).processDue(finalDay)
+
+        assertThat(transactions.observe().first().single().amount).isEqualTo(Money(85_000L, eur))
+        val closed = checkNotNull(recurring.get(id))
+        assertThat(closed.amount).isEqualTo(Money(80_000L, eur))
+        assertThat(closed.finalAmount).isNull()
+    }
+
+    @Test
+    fun recordFinalChargeCorrectsTheChargeAlreadyLoggedThatDay() = runTest {
+        val accountId = accounts.upsert(Account(name = "Card", currency = eur, type = AccountType.CARD))
+        val day = LocalDate.of(2026, 12, 15)
+        val id = recurring.upsert(plan(accountId, start = LocalDate.of(2026, 1, 15), next = day, anchorDay = 15))
+        val processor = AutoLogProcessor(db)
+        processor.processDue(day)
+
+        assertThat(processor.recordFinalCharge(id, day, Money(85_000L, eur))).isTrue()
+        assertThat(transactions.observe().first().single().amount).isEqualTo(Money(85_000L, eur))
+        assertThat(processor.recordFinalCharge(id, day.plusDays(1), Money(85_000L, eur))).isFalse()
     }
 
     private fun plan(accountId: Long?, start: LocalDate, next: LocalDate, anchorDay: Int?) = Recurring(

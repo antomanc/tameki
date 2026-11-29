@@ -42,7 +42,7 @@ interface RecurringDao {
      */
     @Query(
         """
-        UPDATE recurring SET status = 'CANCELLED', endsOn = NULL
+        UPDATE recurring SET status = 'CANCELLED', endsOn = NULL, finalAmountMinor = NULL
         WHERE id = :id AND endsOn = :endsOn AND status IN ('ACTIVE', 'TRIAL')
         """,
     )

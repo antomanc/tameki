@@ -48,6 +48,8 @@ data class RecurringEntity(
     val anchorDay: Int? = null,
     /** Final charge of a plan cancelled with one charge left; null for every other plan. */
     val endsOn: LocalDate? = null,
+    /** That final charge's amount, in [currency], when it differs from the price; else null. */
+    val finalAmountMinor: Long? = null,
 )
 
 @Entity(
@@ -95,6 +97,7 @@ fun RecurringEntity.toDomain(priceHistory: List<PricePointEntity>): Recurring = 
     sharedWith = sharedWith,
     anchorDay = anchorDay,
     endsOn = endsOn,
+    finalAmount = finalAmountMinor?.takeIf { endsOn != null }?.let { Money(it, CurrencyCode(currency)) },
 )
 
 fun Recurring.toEntity(): RecurringEntity = RecurringEntity(
@@ -124,4 +127,6 @@ fun Recurring.toEntity(): RecurringEntity = RecurringEntity(
     // Every write stores the anchor, so the day cannot drift once the next date is clamped.
     anchorDay = RecurrenceCalculator.anchorDay(this),
     endsOn = endsOn,
+    // The plan's currency: a final charge in another one is never valid (CancelConfirmation).
+    finalAmountMinor = finalAmount?.takeIf { endsOn != null && it.currency == amount.currency }?.minor,
 )

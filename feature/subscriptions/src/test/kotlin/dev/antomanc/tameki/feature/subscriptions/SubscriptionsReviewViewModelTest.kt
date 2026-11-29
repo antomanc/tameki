@@ -1,5 +1,6 @@
 package dev.antomanc.tameki.feature.subscriptions
 
+import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import dev.antomanc.tameki.core.model.entity.Cycle
@@ -25,6 +26,7 @@ class SubscriptionsReviewViewModelTest {
         repository: FakeRecurringRepository,
         reminders: FakeReminderScheduler = FakeReminderScheduler(),
         autoLogger: FakeAutoLogger = FakeAutoLogger(repository),
+        savedState: SavedStateHandle = SavedStateHandle(),
     ) =
         SubscriptionsReviewViewModel(
             recurrings = repository,
@@ -33,6 +35,7 @@ class SubscriptionsReviewViewModelTest {
             settings = FakeSettingsRepository(),
             exchangeRates = dev.antomanc.tameki.core.data.exchange.FakeExchangeRates(),
             clock = clock,
+            savedState = savedState,
         )
 
     @Test
@@ -294,6 +297,40 @@ class SubscriptionsReviewViewModelTest {
         assertThat(stored.amount.minor).isEqualTo(1399)
         assertThat(stored.worth).isEqualTo(Worth.UNUSED)
         assertThat(reminders.scheduled.last()).isEqualTo(1L to finalDay)
+    }
+
+    @Test
+    fun `the open sheet comes back after the process was killed`() = runTest {
+        val repository = FakeRecurringRepository(listOf(recurring(1, "Netflix", 1399, today.plusDays(1))))
+        val savedState = SavedStateHandle()
+        val first = viewModel(repository, savedState = savedState)
+        first.start()
+        val finalDay = LocalDate.of(2026, 12, 15)
+        first.uiState.test {
+            awaitUntil { !it.loading && it.current != null }
+            first.choose(ReviewDecision.CANCEL)
+            awaitUntil { it.cancelSheet != null }
+            first.setFinalChargeDue(true)
+            first.setFinalChargeOn(finalDay)
+            awaitUntil { it.cancelSheet?.finalChargeOn == finalDay }
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        val restored = viewModel(
+            repository,
+            savedState = SavedStateHandle(savedState.keys().associateWith { savedState.get<Any>(it) }),
+        )
+        restored.start()
+        restored.uiState.test {
+            val sheet = checkNotNull(awaitUntil { !it.loading && it.cancelSheet != null }.cancelSheet)
+            assertThat(sheet.name).isEqualTo("Netflix")
+            assertThat(sheet.finalChargeDue).isTrue()
+            assertThat(sheet.finalChargeOn).isEqualTo(finalDay)
+            restored.confirmCancel()
+            awaitUntil { it.finished }
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertThat(repository.items.value.single().endsOn).isEqualTo(finalDay)
     }
 
     private suspend fun app.cash.turbine.ReceiveTurbine<SubscriptionsReviewUiState>.awaitUntil(

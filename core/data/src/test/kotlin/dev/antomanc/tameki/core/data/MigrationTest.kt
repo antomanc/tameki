@@ -75,6 +75,39 @@ class MigrationTest {
         }
     }
 
+    @Test fun v4To5KeepsTheFinalChargeApartFromThePlansPrice() = runTest {
+        createFromSchema(version = 4) { db ->
+            // v4 wrote a 16.99 final charge over the 13.99 price.
+            db.execSQL(recurringInsert(id = 1, start = "2026-01-01", next = "2026-12-15"))
+            db.execSQL("UPDATE recurring SET amountMinor = 1699, endsOn = '2026-12-15', anchorDay = 1 WHERE id = 1")
+            db.execSQL(pricePointInsert(id = 1, since = "2026-01-01", minor = 1399))
+            // Same price as its final charge: nothing to split.
+            db.execSQL(recurringInsert(id = 2, start = "2026-01-01", next = "2026-12-15"))
+            db.execSQL("UPDATE recurring SET endsOn = '2026-12-15', anchorDay = 1 WHERE id = 2")
+            db.execSQL(pricePointInsert(id = 2, since = "2026-01-01", minor = 80000))
+            // Not ending: untouched even though its price differs from its history.
+            db.execSQL(recurringInsert(id = 3, start = "2026-01-01", next = "2026-12-01"))
+            db.execSQL(pricePointInsert(id = 3, since = "2026-01-01", minor = 70000))
+        }
+
+        val db = TamekiDatabase.build(context, name = name)
+        try {
+            val rows = db.recurringDao().getAll().associateBy { it.id }
+            assertThat(rows.getValue(1).amountMinor).isEqualTo(1399)
+            assertThat(rows.getValue(1).finalAmountMinor).isEqualTo(1699)
+            assertThat(rows.getValue(2).amountMinor).isEqualTo(80000)
+            assertThat(rows.getValue(2).finalAmountMinor).isNull()
+            assertThat(rows.getValue(3).amountMinor).isEqualTo(80000)
+            assertThat(rows.getValue(3).finalAmountMinor).isNull()
+        } finally {
+            db.close()
+        }
+    }
+
+    private fun pricePointInsert(id: Long, since: String, minor: Long) =
+        "INSERT INTO recurring_price_points (recurringId, since, amountMinor, currency) " +
+            "VALUES ($id, '$since', $minor, 'EUR')"
+
     private fun recurringInsert(id: Long, start: String, next: String) =
         "INSERT INTO recurring (id, type, name, amountMinor, currency, cycleEvery, cycleUnit, startDate, " +
             "nextDate, status, remindDaysBefore, autoLog, sharedWith) VALUES ($id, 'BILL', 'Rent', 80000, " +

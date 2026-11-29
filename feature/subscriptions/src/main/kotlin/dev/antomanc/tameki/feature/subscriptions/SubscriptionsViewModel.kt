@@ -3,6 +3,7 @@ package dev.antomanc.tameki.feature.subscriptions
 import dev.antomanc.tameki.core.model.coroutines.runCatchingCancellable
 import dev.antomanc.tameki.core.model.recurring.RecurrenceCalculator
 import dev.antomanc.tameki.core.model.recurring.RecurringLifecycle
+import dev.antomanc.tameki.core.model.recurring.asCharged
 import dev.antomanc.tameki.core.model.recurring.isEnding
 import dev.antomanc.tameki.core.model.recurring.isRunning
 import dev.antomanc.tameki.core.model.recurring.upcoming
@@ -164,8 +165,9 @@ class SubscriptionsViewModel(
         filter: Filters,
     ): SubscriptionsUiState {
         val today = LocalDate.now(clock)
-        // Dates as of today: a plan nobody logs still renews on the calendar.
-        val mine = all.map { RecurringLifecycle.settle(it, today) }
+        // Dates as of today: a plan nobody logs still renews on the calendar. An ending plan's row
+        // shows the final charge it still has, at that charge's amount.
+        val mine = all.map { RecurringLifecycle.settle(it, today).asCharged() }
         // Every plan stays a row; only the totals need a rate. A plan with no known rate is
         // listed with its own currency and reported as unconverted, never silently dropped.
         val converted = mine.associate { r ->

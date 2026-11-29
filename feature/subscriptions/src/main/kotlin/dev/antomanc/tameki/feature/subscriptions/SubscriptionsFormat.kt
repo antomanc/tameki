@@ -58,6 +58,20 @@ internal fun relativeDateLabel(date: LocalDate, today: LocalDate): String {
     }
 }
 
+/**
+ * "Final charge in 3 days", "Final charge 2 days late": an ending plan's row. Late has its own
+ * sentence, since gluing the two labels does not read in every language.
+ */
+@Composable
+internal fun finalChargeLabel(date: LocalDate, today: LocalDate): String {
+    val days = ChronoUnit.DAYS.between(today, date)
+    if (days < 0L) {
+        val late = (-days).toInt()
+        return pluralStringResource(R.plurals.subs_state_final_charge_late, late, late)
+    }
+    return stringResource(R.string.subs_state_final_charge, relativeDateLabel(date, today))
+}
+
 /** "every month", "every 3 months", "every year" — the billing cycle in words. */
 @Composable
 internal fun cycleLabel(cycle: Cycle): String {

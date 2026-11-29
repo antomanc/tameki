@@ -26,6 +26,13 @@ interface ReminderScheduler {
 interface AutoLogger {
     /** Logs every auto-log charge due by [today]; returns how many transactions were written. */
     suspend fun logDueCharges(today: LocalDate): Int
+
+    /**
+     * Makes the charge of plan [recurringId] already auto-logged on [on], if there is one, the
+     * plan's final charge of [amount]: its amount is corrected when the user confirmed a different
+     * one. Returns true when such a charge exists, false when nothing was logged on that day.
+     */
+    suspend fun recordFinalCharge(recurringId: Long, on: LocalDate, amount: Money): Boolean
 }
 
 /**

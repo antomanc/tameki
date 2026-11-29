@@ -123,6 +123,8 @@ data class RecurringDto(
     val anchorDay: Int? = null,
     /** ISO date of the final charge of a plan cancelled with one charge left; older backups do not have it. */
     val endsOn: String? = null,
+    /** That final charge's amount (plan currency) when it differs from the price; older backups do not have it. */
+    val finalAmountMinor: Long? = null,
 )
 
 @Serializable

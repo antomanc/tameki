@@ -268,6 +268,7 @@ class BackupServiceImpl(
                 sharedWith = r.sharedWith,
                 anchorDay = r.anchorDay,
                 endsOn = r.endsOn?.toString(),
+                finalAmountMinor = r.finalAmountMinor,
                 priceHistory = prices.map {
                     PricePointDto(it.amountMinor, it.currency, it.since.toString())
                 },
@@ -502,6 +503,7 @@ class BackupServiceImpl(
                         LocalDate.parse(r.nextDate),
                     ),
                     endsOn = r.endsOn?.let(LocalDate::parse),
+                    finalAmountMinor = r.finalAmountMinor?.takeIf { r.endsOn != null },
                 ),
             )
             db.recurringDao().upsertPricePoints(
