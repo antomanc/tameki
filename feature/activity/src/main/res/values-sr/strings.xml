@@ -15,7 +15,7 @@
     <string name="activity_source_notification">Обавештења</string>
     <string name="activity_source_ai_import">AI увоз</string>
     <string name="activity_source_automation">Аутоматизација</string>
-    <string name="activity_source_recurring">Понављајућа трансакција</string>
+    <string name="activity_source_recurring">Трансакција која се понавља</string>
     <string name="activity_source_csv_import">CSV увоз</string>
     <string name="activity_source_opening_balance">Почетно стање</string>
     <string name="activity_period_any">Било који период</string>
