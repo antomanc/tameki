@@ -182,4 +182,6 @@ data class ActivityUiState(
     val baseCurrency: CurrencyCode = CurrencyCode("EUR"),
     /** Stored transfers that break the transfer rule and wait for a guided fix. */
     val transfersToFix: Int = 0,
+    /** A one-tap confirm stopped on a likely duplicate: the question to show, if any. */
+    val duplicate: DuplicatePrompt? = null,
 )

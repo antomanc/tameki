@@ -90,6 +90,8 @@ data class QuickAddUiState(
     val splitCount: Int = 0,
     val showNoteEditor: Boolean = false,
     val notice: QuickAddNotice? = null,
+    /** Saving a reviewed capture stopped on a likely duplicate: the question to show, if any. */
+    val duplicate: DuplicatePrompt? = null,
 ) {
     fun money(): Money = amount.toMoney(currency)
 

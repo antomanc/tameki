@@ -118,7 +118,18 @@ fun QuickAddSheet(
     onClearReceipt: () -> Unit,
     onSave: () -> Unit,
     onDelete: (() -> Unit)? = null,
+    onAlreadyRecorded: () -> Unit = {},
+    onRecordAnyway: () -> Unit = {},
+    onCloseDuplicate: () -> Unit = {},
 ) {
+    state.duplicate?.let { prompt ->
+        DuplicateDialog(
+            prompt = prompt,
+            onAlreadyRecorded = onAlreadyRecorded,
+            onRecordAnyway = onRecordAnyway,
+            onDismiss = onCloseDuplicate,
+        )
+    }
     val sheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),

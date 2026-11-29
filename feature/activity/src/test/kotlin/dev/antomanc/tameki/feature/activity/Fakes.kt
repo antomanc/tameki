@@ -108,7 +108,10 @@ internal class FakeInboxRepository(items: List<InboxItem> = emptyList()) : Inbox
 
     override suspend fun get(id: Long): InboxItem? = stored[id]
 
-    override suspend fun upsert(item: InboxItem): Long = item.id
+    override suspend fun upsert(item: InboxItem): Long {
+        stored[item.id] = item
+        return item.id
+    }
 
     override suspend fun setStatus(id: Long, status: InboxStatus) {
         statuses[id] = status

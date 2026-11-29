@@ -10,6 +10,8 @@ import dev.antomanc.tameki.core.model.entity.Account
 import dev.antomanc.tameki.core.model.entity.AccountType
 import dev.antomanc.tameki.core.model.entity.Category
 import dev.antomanc.tameki.core.model.entity.CategoryKind
+import dev.antomanc.tameki.core.model.entity.InboxItem
+import dev.antomanc.tameki.core.model.entity.InboxStatus
 import dev.antomanc.tameki.core.model.entity.Split
 import dev.antomanc.tameki.core.model.entity.Transaction
 import dev.antomanc.tameki.core.model.entity.TransactionKind
@@ -19,6 +21,7 @@ import dev.antomanc.tameki.scan.api.ReceiptEngine
 import dev.antomanc.tameki.scan.api.ReceiptReadResult
 import dev.antomanc.tameki.scan.api.ReceiptReader
 import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -49,6 +52,7 @@ class QuickAddViewModelTest {
         merchantMemory: Map<String, Long> = emptyMap(),
         transactions: FakeTransactionRepository = FakeTransactionRepository(),
         receiptReader: ReceiptReader = FakeReceiptReader,
+        inbox: FakeInboxRepository = FakeInboxRepository(),
     ): QuickAddViewModel {
         val app = ApplicationProvider.getApplicationContext<Application>()
         return QuickAddViewModel(
@@ -56,7 +60,7 @@ class QuickAddViewModelTest {
             accounts = FakeAccountRepository(accounts),
             categories = FakeCategoryRepository(categories, merchantMemory),
             receipts = FakeReceiptRepository(),
-            inbox = FakeInboxRepository(),
+            inbox = inbox,
             settings = FakeSettingsRepository(eur),
             receiptReader = receiptReader,
             clock = clock,
@@ -79,6 +83,111 @@ class QuickAddViewModelTest {
         val file = java.io.File(app.cacheDir, "test_scan_${System.nanoTime()}.jpg")
         file.writeBytes(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xD9.toByte()))
         return file.absolutePath
+    }
+
+    private val capture = InboxItem(
+        id = 9,
+        draft = TransactionDraft(
+            amount = Money(1_250, eur),
+            merchant = "ESSELUNGA SPA",
+            accountHint = "Card",
+            occurredAt = today.atTime(0, 0),
+        ),
+        origin = TransactionSource.NOTIFICATION,
+        rawText = "Pagamento di 12,50 EUR presso ESSELUNGA SPA",
+        receivedAt = Instant.parse("2026-11-18T00:00:00Z"),
+    )
+
+    /** Typed by hand last night on the same card: the capture repeats it. */
+    private val typedByHand = Transaction(
+        id = 4,
+        kind = TransactionKind.EXPENSE,
+        amount = Money(1_250, eur),
+        accountId = 2,
+        merchant = "Esselunga",
+        occurredAt = today.minusDays(1).atTime(19, 30),
+    )
+
+    @Test
+    fun reviewedCaptureThatRepeatsARecordedMovementAsksFirst() = runTest {
+        val transactions = FakeTransactionRepository(mutableMapOf(4L to typedByHand))
+        val inbox = FakeInboxRepository(listOf(capture))
+        val vm = viewModel(transactions = transactions, inbox = inbox)
+        advanceUntilIdle()
+        vm.openFromDraft(capture.draft, capture.id)
+        advanceUntilIdle()
+
+        vm.save()
+        advanceUntilIdle()
+
+        val prompt = checkNotNull(vm.uiState.value.duplicate)
+        assertThat(prompt.matchId).isEqualTo(4L)
+        assertThat(prompt.captured.title).isEqualTo("ESSELUNGA SPA")
+        assertThat(prompt.recorded.title).isEqualTo("Esselunga")
+        assertThat(vm.uiState.value.visible).isTrue()
+        assertThat(transactions.contains(5L)).isFalse()
+
+        vm.alreadyRecorded()
+        advanceUntilIdle()
+
+        assertThat(vm.uiState.value.visible).isFalse()
+        assertThat(vm.uiState.value.duplicate).isNull()
+        assertThat(inbox.get(9)?.status).isEqualTo(InboxStatus.DISMISSED)
+        assertThat(inbox.get(9)?.transactionId).isEqualTo(4L)
+        assertThat(transactions.contains(5L)).isFalse()
+    }
+
+    @Test
+    fun recordAnywayBooksTheReviewedCaptureAndTiesItToIt() = runTest {
+        val transactions = FakeTransactionRepository(mutableMapOf(4L to typedByHand))
+        val inbox = FakeInboxRepository(listOf(capture))
+        val vm = viewModel(transactions = transactions, inbox = inbox)
+        advanceUntilIdle()
+        vm.openFromDraft(capture.draft, capture.id)
+        advanceUntilIdle()
+        vm.save()
+        advanceUntilIdle()
+
+        vm.recordAnyway()
+        advanceUntilIdle()
+
+        assertThat(vm.uiState.value.visible).isFalse()
+        assertThat(transactions.get(5L)?.amount).isEqualTo(Money(1_250, eur))
+        assertThat(inbox.get(9)?.status).isEqualTo(InboxStatus.ACCEPTED)
+        assertThat(inbox.get(9)?.transactionId).isEqualTo(5L)
+    }
+
+    @Test
+    fun closingTheQuestionKeepsTheSheetAndBooksNothing() = runTest {
+        val transactions = FakeTransactionRepository(mutableMapOf(4L to typedByHand))
+        val vm = viewModel(transactions = transactions, inbox = FakeInboxRepository(listOf(capture)))
+        advanceUntilIdle()
+        vm.openFromDraft(capture.draft, capture.id)
+        advanceUntilIdle()
+        vm.save()
+        advanceUntilIdle()
+
+        vm.closeDuplicate()
+
+        assertThat(vm.uiState.value.duplicate).isNull()
+        assertThat(vm.uiState.value.canSave).isTrue()
+        assertThat(transactions.contains(5L)).isFalse()
+    }
+
+    @Test
+    fun aReviewedCaptureWithAnotherAmountSavesWithoutAsking() = runTest {
+        val transactions = FakeTransactionRepository(mutableMapOf(4L to typedByHand.copy(amount = Money(1_290, eur))))
+        val inbox = FakeInboxRepository(listOf(capture))
+        val vm = viewModel(transactions = transactions, inbox = inbox)
+        advanceUntilIdle()
+        vm.openFromDraft(capture.draft, capture.id)
+        advanceUntilIdle()
+        vm.save()
+        advanceUntilIdle()
+
+        assertThat(vm.uiState.value.duplicate).isNull()
+        assertThat(transactions.contains(5L)).isTrue()
+        assertThat(inbox.get(9)?.status).isEqualTo(InboxStatus.ACCEPTED)
     }
 
     @Test

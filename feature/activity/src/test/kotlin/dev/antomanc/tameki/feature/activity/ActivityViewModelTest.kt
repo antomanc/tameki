@@ -417,6 +417,102 @@ class ActivityViewModelTest {
         assertThat(row.meta).isEqualTo("Carta · ${TimeOfDay.short(tx.occurredAt, Locale.ITALIAN)}")
     }
 
+    private val repeatedCapture = InboxItem(
+        id = 5,
+        draft = TransactionDraft(
+            kind = TransactionKind.EXPENSE,
+            amount = Money(1250, eur),
+            merchant = "BAR CENTRALE SRL",
+            occurredAt = LocalDateTime.of(2026, 11, 18, 9, 0),
+        ),
+        origin = TransactionSource.NOTIFICATION,
+        rawText = "Pagamento 12,50 EUR",
+        receivedAt = Instant.parse("2026-11-18T08:00:00Z"),
+    )
+
+    private val typedByHand = Transaction(
+        id = 1,
+        kind = TransactionKind.EXPENSE,
+        amount = Money(1250, eur),
+        accountId = 1,
+        merchant = "Bar Centrale",
+        occurredAt = LocalDateTime.of(2026, 11, 18, 8, 40),
+    )
+
+    private fun duplicateViewModel(transactions: FakeTransactionRepository, inbox: FakeInboxRepository) =
+        ActivityViewModel(
+            transactions = transactions,
+            categories = FakeCategoryRepository(emptyList()),
+            accounts = FakeAccountRepository(listOf(Account(1, "Carta", eur, AccountType.CARD))),
+            inbox = inbox,
+            settings = FakeSettingsRepository(eur),
+            exchangeRates = FakeExchangeRates(),
+            clock = clock,
+        )
+
+    @Test
+    fun `a one-tap confirm that repeats a recorded movement asks and books nothing`() = runTest {
+        val transactions = FakeTransactionRepository(mutableMapOf(1L to typedByHand))
+        val inbox = FakeInboxRepository(listOf(repeatedCapture))
+        val vm = duplicateViewModel(transactions, inbox)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        assertThat(vm.confirmInbox(repeatedCapture)).isTrue()
+        advanceUntilIdle()
+
+        val prompt = checkNotNull(vm.uiState.value.duplicate)
+        assertThat(prompt.inboxItemId).isEqualTo(5L)
+        assertThat(prompt.matchId).isEqualTo(1L)
+        assertThat(transactions.contains(2)).isFalse()
+        assertThat(inbox.statuses[5]).isNull()
+        assertThat(vm.uiState.value.inbox.single().confirming).isFalse()
+
+        vm.alreadyRecorded()
+        advanceUntilIdle()
+
+        assertThat(vm.uiState.value.duplicate).isNull()
+        assertThat(inbox.statuses[5]).isEqualTo(InboxStatus.DISMISSED)
+        assertThat(inbox.get(5)?.transactionId).isEqualTo(1L)
+        assertThat(transactions.contains(2)).isFalse()
+    }
+
+    @Test
+    fun `record anyway books the capture and ties it to the new movement`() = runTest {
+        val transactions = FakeTransactionRepository(mutableMapOf(1L to typedByHand))
+        val inbox = FakeInboxRepository(listOf(repeatedCapture))
+        val vm = duplicateViewModel(transactions, inbox)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        advanceUntilIdle()
+        vm.confirmInbox(repeatedCapture)
+        advanceUntilIdle()
+
+        vm.recordAnyway()
+        advanceUntilIdle()
+
+        assertThat(vm.uiState.value.duplicate).isNull()
+        assertThat(inbox.statuses[5]).isEqualTo(InboxStatus.ACCEPTED)
+        assertThat(transactions.get(2)?.merchant).isEqualTo("BAR CENTRALE SRL")
+        assertThat(inbox.get(5)?.transactionId).isEqualTo(2L)
+        assertThat(vm.uiState.value.notice).isInstanceOf(ActivityNotice.InboxAccepted::class.java)
+    }
+
+    @Test
+    fun `a movement already tied to another capture is not offered`() = runTest {
+        val transactions = FakeTransactionRepository(mutableMapOf(1L to typedByHand))
+        val earlier = repeatedCapture.copy(id = 4, status = InboxStatus.ACCEPTED, transactionId = 1L)
+        val inbox = FakeInboxRepository(listOf(earlier, repeatedCapture))
+        val vm = duplicateViewModel(transactions, inbox)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        vm.confirmInbox(repeatedCapture)
+        advanceUntilIdle()
+
+        assertThat(vm.uiState.value.duplicate).isNull()
+        assertThat(inbox.statuses[5]).isEqualTo(InboxStatus.ACCEPTED)
+    }
+
     @Test
     fun `an inbox amount is confirmed in one tap and undo restores it`() = runTest {
         val item = InboxItem(

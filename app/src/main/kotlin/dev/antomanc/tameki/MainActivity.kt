@@ -797,6 +797,9 @@ private fun TamekiRoot(
             onClearReceipt = quickAdd::clearReceipt,
             onSave = quickAdd::save,
             onDelete = quickAdd::deleteCurrent,
+            onAlreadyRecorded = quickAdd::alreadyRecorded,
+            onRecordAnyway = quickAdd::recordAnyway,
+            onCloseDuplicate = quickAdd::closeDuplicate,
         )
     }
 }

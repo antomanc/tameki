@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.antomanc.tameki.core.model.CurrencyCode
+import dev.antomanc.tameki.core.model.capture.InboxDuplicateCheck
+import dev.antomanc.tameki.core.model.capture.PendingBooking
 import dev.antomanc.tameki.core.model.entity.CategoryKind
 import dev.antomanc.tameki.core.model.entity.InboxStatus
 import dev.antomanc.tameki.core.model.entity.SplitAllocator
@@ -68,6 +70,8 @@ class QuickAddViewModel(
         /** A delete: Undo puts the deleted row back. */
         data class Reinsert(val tx: Transaction) : UndoAction
     }
+
+    private val duplicates = InboxDuplicateCheck(transactions, inbox)
 
     private var undoable: Pair<Long, UndoAction>? = null
     private var nextToken = 0L
@@ -370,8 +374,13 @@ class QuickAddViewModel(
      * - a recurring link is anchored to one occurrence, so moving the day detaches the row
      *   (clearing [Transaction.recurringId]) instead of colliding with the unique
      *   `(recurringId, occurredAt)` occurrence.
+     *
+     * A reviewed capture that looks like a movement already recorded is not booked: the sheet asks
+     * ([QuickAddUiState.duplicate]), checked against what the sheet shows now, edits included.
      */
-    fun save() {
+    fun save() = save(checkDuplicates = true)
+
+    private fun save(checkDuplicates: Boolean) {
         val s = _state.value
         // Only an editable, valid form saves; entering Saving makes a second tap a no-op.
         if (!s.canSave) return
@@ -427,6 +436,22 @@ class QuickAddViewModel(
                 source = existing?.source
                     ?: if (mode is QuickAddMode.FromInbox) TransactionSource.NOTIFICATION else TransactionSource.MANUAL,
             )
+            if (checkDuplicates && mode is QuickAddMode.FromInbox) {
+                val booking = PendingBooking(modelKind, money, accountId, s.merchant, occurred)
+                val match = try {
+                    duplicates.find(booking)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // A failed read is no evidence: the save goes ahead as it always did.
+                    null
+                }
+                if (match != null) {
+                    val prompt = DuplicatePrompt.of(mode.inboxId, booking, match, today = LocalDate.now(clock))
+                    _state.update { it.copy(phase = SheetPhase.Editing, duplicate = prompt) }
+                    return@launch
+                }
+            }
             val id = try {
                 transactions.upsert(tx)
             } catch (e: CancellationException) {
@@ -439,7 +464,10 @@ class QuickAddViewModel(
             if (!s.merchant.isNullOrBlank() && s.selectedCategoryId != null) {
                 categories.rememberMerchantCategory(s.merchant, s.selectedCategoryId)
             }
-            if (mode is QuickAddMode.FromInbox) inbox.setStatus(mode.inboxId, InboxStatus.ACCEPTED)
+            if (mode is QuickAddMode.FromInbox) {
+                inbox.setStatus(mode.inboxId, InboxStatus.ACCEPTED)
+                inbox.link(mode.inboxId, id)
+            }
             editingOriginal = null
             // Both paths get "Saved · Undo"; what Undo means differs: an edit puts the snapshot
             // back, a create deletes the new row.
@@ -460,6 +488,34 @@ class QuickAddViewModel(
                 )
             }
         }
+    }
+
+    /**
+     * «Already recorded» on a reviewed capture: it is dismissed and tied to the movement it
+     * repeats, nothing is booked, and the sheet closes.
+     */
+    fun alreadyRecorded() {
+        val prompt = _state.value.duplicate ?: return
+        _state.update { it.copy(duplicate = null, phase = SheetPhase.Saving) }
+        viewModelScope.launch {
+            if (inbox.claim(prompt.inboxItemId, InboxStatus.PENDING, InboxStatus.DISMISSED)) {
+                inbox.link(prompt.inboxItemId, prompt.matchId)
+            }
+            editingOriginal = null
+            _state.update { it.copy(phase = SheetPhase.Hidden, mode = QuickAddMode.New) }
+        }
+    }
+
+    /** «Record anyway»: saves the sheet as it stands. */
+    fun recordAnyway() {
+        if (_state.value.duplicate == null) return
+        _state.update { it.copy(duplicate = null) }
+        save(checkDuplicates = false)
+    }
+
+    /** The question was closed without an answer: the sheet stays open as it was. */
+    fun closeDuplicate() {
+        _state.update { it.copy(duplicate = null) }
     }
 
     /** Undo on the snackbar for [token]: reverts exactly the action that snackbar offered. */

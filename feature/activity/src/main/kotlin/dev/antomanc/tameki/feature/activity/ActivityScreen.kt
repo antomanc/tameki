@@ -164,6 +164,9 @@ fun ActivityRoute(
         onReviewInbox = onAcceptInbox,
         onDismissInbox = viewModel::dismissInbox,
         onInboxFocused = { viewModel.setFocusInbox(false) },
+        onAlreadyRecorded = viewModel::alreadyRecorded,
+        onRecordAnyway = viewModel::recordAnyway,
+        onCloseDuplicate = viewModel::closeDuplicate,
         modifier = modifier,
     )
 }
@@ -187,6 +190,9 @@ fun ActivityScreen(
     onDismissInbox: (Long) -> Unit,
     onReviewInbox: (InboxItem) -> Unit = onAcceptInbox,
     onInboxFocused: () -> Unit = {},
+    onAlreadyRecorded: () -> Unit = {},
+    onRecordAnyway: () -> Unit = {},
+    onCloseDuplicate: () -> Unit = {},
     /** The app's single host, owned by the root scaffold: features never draw their own. */
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     modifier: Modifier = Modifier,
@@ -226,6 +232,15 @@ fun ActivityScreen(
         onAction = onUndo,
         onResolved = onAcknowledgeNotice,
     )
+
+    state.duplicate?.let { prompt ->
+        DuplicateDialog(
+            prompt = prompt,
+            onAlreadyRecorded = onAlreadyRecorded,
+            onRecordAnyway = onRecordAnyway,
+            onDismiss = onCloseDuplicate,
+        )
+    }
 
     // "Open the inbox" from Today or a notification: bring the list to the top, where the inbox
     // section sits, then let go of the request.

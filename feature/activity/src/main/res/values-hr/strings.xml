@@ -78,4 +78,9 @@
     </plurals>
     <string name="activity_transfer_archived_destination">Odredišni račun je arhiviran</string>
     <string name="activity_transfer_no_source">Nedostaje račun s kojeg se prenosi</string>
+    <string name="activity_duplicate_title">Isto plaćanje?</string>
+    <string name="activity_duplicate_captured">Obavijest</string>
+    <string name="activity_duplicate_recorded">Uneseno</string>
+    <string name="activity_duplicate_already">Već uneseno</string>
+    <string name="activity_duplicate_record_anyway">Ipak unesi</string>
 </resources>

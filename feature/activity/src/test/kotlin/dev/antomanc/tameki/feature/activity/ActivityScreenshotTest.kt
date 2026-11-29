@@ -10,13 +10,18 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import dev.antomanc.tameki.core.model.CurrencyCode
+import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.entity.TransactionSource
 import dev.antomanc.tameki.core.ui.theme.TamekiTheme
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -63,6 +68,18 @@ class ActivityScreenshotTest {
         ),
         items = emptyList(),
     )
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun duplicateLight() = captureDuplicate("activity_duplicate_light", dark = false, fontScale = 1f)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun duplicateDark() = captureDuplicate("activity_duplicate_dark", dark = true, fontScale = 1f)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun duplicateFont200() = captureDuplicate("activity_duplicate_font200", dark = false, fontScale = 2f)
 
     @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
     @Test
@@ -247,6 +264,52 @@ class ActivityScreenshotTest {
         }
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+    }
+
+    private val samplePrompt = DuplicatePrompt(
+        inboxItemId = 5,
+        matchId = 1,
+        captured = DuplicateSide("ESSELUNGA SPA MILANO 123", Money(4_250, CurrencyCode("EUR")), "Oggi · 09:12"),
+        recorded = DuplicateSide("Esselunga", Money(4_250, CurrencyCode("EUR")), "Ieri · 19:30"),
+    )
+
+    /** The question is its own window over the journal, so the whole screen is captured. */
+    @OptIn(ExperimentalRoborazziApi::class)
+    private fun captureDuplicate(name: String, dark: Boolean, fontScale: Float) {
+        // A dialog is its own window: it takes its font scale from the configuration, not from
+        // the parent's LocalDensity, so the system setting is scaled too.
+        RuntimeEnvironment.setFontScale(fontScale)
+        compose.setContent {
+            TamekiTheme(darkTheme = dark, dynamicColor = false, motionEnabled = false) {
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.background),
+                    ) {
+                        ActivityScreen(
+                            state = sampleActivityState().copy(duplicate = samplePrompt),
+                            paging = null,
+                            staticItems = sampleActivityItems(),
+                            onQueryChange = {},
+                            onOpenFilters = {},
+                            onCloseFilters = {},
+                            onApplyFilters = {},
+                            onAddMovement = {},
+                            onDelete = {},
+                            onUndo = {},
+                            onAcknowledgeNotice = {},
+                            onEdit = {},
+                            onAcceptInbox = {},
+                            onDismissInbox = {},
+                        )
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        captureScreenRoboImage("build/outputs/roborazzi/$name.png")
     }
 
     private fun captureQuickAdd(name: String, state: QuickAddUiState, dark: Boolean, fontScale: Float) {

@@ -9,6 +9,8 @@ import androidx.paging.PagingSource
 import androidx.paging.PagingState
 import androidx.paging.cachedIn
 import dev.antomanc.tameki.core.model.CurrencyCode
+import dev.antomanc.tameki.core.model.capture.InboxDuplicateCheck
+import dev.antomanc.tameki.core.model.capture.PendingBooking
 import dev.antomanc.tameki.core.model.entity.Account
 import dev.antomanc.tameki.core.model.entity.Category
 import dev.antomanc.tameki.core.model.entity.InboxItem
@@ -88,6 +90,13 @@ class ActivityViewModel(
     /** Inbox items whose one-tap confirm is being written; a second tap on them is ignored. */
     private val confirming = MutableStateFlow<Set<Long>>(emptySet())
 
+    private val duplicates = InboxDuplicateCheck(transactions, inbox)
+
+    /** The capture whose confirm stopped on a likely duplicate, and the question it raised. */
+    private data class PendingDuplicate(val item: InboxItem, val prompt: DuplicatePrompt)
+
+    private val duplicate = MutableStateFlow<PendingDuplicate?>(null)
+
     /**
      * The clock's day. A period preset is relative to it ("this month" is a different window
      * tomorrow), so it is state, not a value captured when the filter is built: [refreshToday]
@@ -105,6 +114,7 @@ class ActivityViewModel(
         val showFilters: Boolean,
         val notice: ActivityNotice?,
         val confirming: Set<Long> = emptySet(),
+        val duplicate: DuplicatePrompt? = null,
     )
 
     private data class Catalog(
@@ -138,7 +148,8 @@ class ActivityViewModel(
                 Shell(f, text, focus, show, offer?.notice)
             },
             confirming,
-        ) { shell, inFlight -> shell.copy(confirming = inFlight) },
+            duplicate,
+        ) { shell, inFlight, question -> shell.copy(confirming = inFlight, duplicate = question?.prompt) },
         combine(
             inbox.observe(InboxStatus.PENDING),
             categories.observeAll(),
@@ -171,6 +182,7 @@ class ActivityViewModel(
             notice = shell.notice,
             baseCurrency = catalog.base,
             transfersToFix = catalog.transfersToFix,
+            duplicate = shell.duplicate,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ActivityUiState())
 
@@ -340,9 +352,14 @@ class ActivityViewModel(
      * category, book it, mark the inbox item accepted, and raise Undo. A draft with no amount is
      * not confirmable without inventing a number, so the caller opens the editor instead.
      *
+     * A capture that looks like a movement already recorded is not booked: the screen asks
+     * ([ActivityUiState.duplicate]) and [alreadyRecorded] or [recordAnyway] answers.
+     *
      * @return false when [item] cannot be booked here, so the screen falls back to review.
      */
-    fun confirmInbox(item: InboxItem): Boolean {
+    fun confirmInbox(item: InboxItem): Boolean = confirmInbox(item, checkDuplicates = true)
+
+    private fun confirmInbox(item: InboxItem, checkDuplicates: Boolean): Boolean {
         val draft = item.draft
         val amount = draft.amount ?: return false
         val accountList = uiState.value.accounts
@@ -373,8 +390,18 @@ class ActivityViewModel(
         // Already being written: the second tap is the same confirm, not a second booking.
         if (item.id in confirming.value) return true
         confirming.update { it + item.id }
+        val occurredAt = draft.occurredAt ?: LocalDateTime.now(clock)
         viewModelScope.launch {
             try {
+                if (checkDuplicates) {
+                    val booking = PendingBooking(draft.kind, amount, account.id, draft.merchant, occurredAt)
+                    val match = duplicates.find(booking)
+                    if (match != null) {
+                        val prompt = DuplicatePrompt.of(item.id, booking, match, today = LocalDate.now(clock))
+                        duplicate.value = PendingDuplicate(item, prompt)
+                        return@launch
+                    }
+                }
                 // Claim first: the notification's own "Add" may be racing this tap.
                 if (!inbox.claim(item.id, InboxStatus.PENDING, InboxStatus.ACCEPTED)) return@launch
                 val category = if (transfer) null else matchCategory(draft.categoryHint, categories.observeAll().first())
@@ -387,16 +414,40 @@ class ActivityViewModel(
                         categoryId = category?.id,
                         merchant = draft.merchant,
                         note = draft.note,
-                        occurredAt = draft.occurredAt ?: LocalDateTime.now(clock),
+                        occurredAt = occurredAt,
                         source = item.origin,
                     ),
                 )
+                inbox.link(item.id, transactionId)
                 undo.value = UndoOffer.Accept(ActivityNotice.InboxAccepted(++nextToken), transactionId, item.id)
             } finally {
                 confirming.update { it - item.id }
             }
         }
         return true
+    }
+
+    /** «Already recorded»: the capture is dismissed, tied to the movement it repeats, and nothing is booked. */
+    fun alreadyRecorded() {
+        val pending = duplicate.value ?: return
+        duplicate.value = null
+        viewModelScope.launch {
+            if (inbox.claim(pending.item.id, InboxStatus.PENDING, InboxStatus.DISMISSED)) {
+                inbox.link(pending.item.id, pending.prompt.matchId)
+            }
+        }
+    }
+
+    /** «Record anyway»: books the capture as a one-tap confirm would have. */
+    fun recordAnyway() {
+        val pending = duplicate.value ?: return
+        duplicate.value = null
+        confirmInbox(pending.item, checkDuplicates = false)
+    }
+
+    /** The question was closed without an answer: the capture keeps waiting. */
+    fun closeDuplicate() {
+        duplicate.value = null
     }
 
     /** Undo on the snackbar for [token]: reverts exactly the event that snackbar offered. */
