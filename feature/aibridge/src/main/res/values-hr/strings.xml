@@ -43,4 +43,8 @@
     <string name="ai_problem_unknown_category">Nepoznata kategorija: %1$s · odaberi jednu</string>
     <string name="ai_problem_unknown_account">Nepoznat račun: %1$s</string>
     <string name="ai_problem_no_account">Nema računa</string>
+    <string name="ai_problem_transfer_no_destination">Prijenos bez odredišnog računa</string>
+    <string name="ai_problem_transfer_unknown_destination">Nepoznat odredišni račun: %1$s</string>
+    <string name="ai_problem_transfer_same_account">Prijenos na isti račun</string>
+    <string name="ai_problem_transfer_currency">Prijenos između različitih valuta: %1$s</string>
 </resources>

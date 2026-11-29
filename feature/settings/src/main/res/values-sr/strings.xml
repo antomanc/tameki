@@ -188,4 +188,10 @@
     <string name="settings_capture_test_no_merchant">Трговац није препознат</string>
     <string name="settings_capture_test_ignored">Игнорисано (једнократна лозинка или непрепознат формат)</string>
     <string name="settings_capture_test_done">Готово</string>
+    <string name="settings_hide_balances">Сакриј стања при отварању апликације</string>
+    <string name="settings_csv_field_to_account">Одредишни рачун</string>
+    <string name="settings_csv_problem_transfer_no_destination">Пренос без одредишног рачуна</string>
+    <string name="settings_csv_problem_transfer_unknown_destination">Непознат одредишни рачун: %1$s</string>
+    <string name="settings_csv_problem_transfer_same_account">Пренос на исти рачун</string>
+    <string name="settings_csv_problem_transfer_currency">Пренос између различитих валута: %1$s</string>
 </resources>

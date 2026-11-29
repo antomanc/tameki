@@ -72,4 +72,10 @@
     <string name="ui_seed_account_card">Kartica</string>
     <string name="ui_unconverted_amount">+ %1$s nije preračunato</string>
     <string name="ui_amount_converted">≈ %1$s</string>
+    <string name="ui_refresh_rates">Ažuriraj tečaj</string>
+    <plurals name="ui_partial_total">
+        <item quantity="one">Djelomičan zbroj: %1$s nije uračunato, još nema tečaja</item>
+        <item quantity="few">Djelomičan zbroj: %1$s nisu uračunata, još nema tečaja</item>
+        <item quantity="other">Djelomičan zbroj: %1$s nisu uračunata, još nema tečaja</item>
+    </plurals>
 </resources>

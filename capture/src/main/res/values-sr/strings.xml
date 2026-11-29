@@ -6,4 +6,10 @@
     <string name="capture_inbox_summary_one">1 ново плаћање за унос</string>
     <string name="capture_inbox_summary_many">Ново плаћање за унос: %d</string><string name="capture_action_add">Додај</string>
     <string name="capture_action_dismiss">Одбаци</string>
+    <string name="capture_transfer_no_destination">Недостаје одредишни рачун</string>
+    <string name="capture_transfer_archived_destination">Одредишни рачун је архивиран</string>
+    <string name="capture_transfer_no_source">Недостаје рачун са којег се преноси</string>
+    <string name="capture_transfer_same_account">Пренос је са истог рачуна на исти рачун</string>
+    <string name="capture_transfer_currencies_differ">Рачуни су у различитим валутама: %1$s и %2$s</string>
+    <string name="capture_transfer_amount_currency">Износ је у %1$s, а рачуни у %2$s</string>
 </resources>

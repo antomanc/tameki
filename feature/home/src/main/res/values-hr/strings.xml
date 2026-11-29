@@ -62,4 +62,7 @@
     </plurals>
     <string name="home_insight_uncategorized">Nekategorizirano</string>
     <string name="home_accounts">Računi</string>
+    <string name="home_balance_hidden">Stanje je skriveno</string>
+    <string name="home_balances_show">Prikaži stanja</string>
+    <string name="home_balances_hide">Sakrij stanja</string>
 </resources>

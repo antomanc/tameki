@@ -188,4 +188,10 @@
     <string name="settings_capture_test_no_merchant">Trgovac nije otkriven</string>
     <string name="settings_capture_test_ignored">Zanemareno (OTP ili neprepoznat format)</string>
     <string name="settings_capture_test_done">Gotovo</string>
+    <string name="settings_hide_balances">Sakrij stanja pri otvaranju aplikacije</string>
+    <string name="settings_csv_field_to_account">Odredišni račun</string>
+    <string name="settings_csv_problem_transfer_no_destination">Prijenos bez odredišnog računa</string>
+    <string name="settings_csv_problem_transfer_unknown_destination">Nepoznat odredišni račun: %1$s</string>
+    <string name="settings_csv_problem_transfer_same_account">Prijenos na isti račun</string>
+    <string name="settings_csv_problem_transfer_currency">Prijenos između različitih valuta: %1$s</string>
 </resources>

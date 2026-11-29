@@ -72,4 +72,10 @@
     <string name="ui_seed_account_card">Картица</string>
     <string name="ui_unconverted_amount">+ %1$s није конвертовано</string>
     <string name="ui_amount_converted">≈ %1$s</string>
+    <string name="ui_refresh_rates">Ажурирај курс</string>
+    <plurals name="ui_partial_total">
+        <item quantity="one">Делимичан збир: %1$s није урачунато, још нема курса</item>
+        <item quantity="few">Делимичан збир: %1$s нису урачуната, још нема курса</item>
+        <item quantity="other">Делимичан збир: %1$s нису урачуната, још нема курса</item>
+    </plurals>
 </resources>

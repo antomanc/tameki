@@ -64,4 +64,7 @@
     </plurals>
     <string name="home_insight_uncategorized">Без категорије</string>
     <string name="home_accounts">Рачуни</string>
+    <string name="home_balance_hidden">Стање је сакривено</string>
+    <string name="home_balances_show">Прикажи стања</string>
+    <string name="home_balances_hide">Сакриј стања</string>
 </resources>

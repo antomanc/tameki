@@ -65,4 +65,17 @@
         <item quantity="other">Podijeljeno na %1$d kategorija · promjena iznosa proporcionalno ih preračunava</item>
     </plurals>
     <string name="activity_receipt_engine_heuristic">Pravila za prepoznavanje teksta</string>
+    <string name="activity_transfer_no_destination">Nedostaje odredišni račun</string>
+    <string name="activity_transfer_same_account">Prijenos je s istog računa na isti račun</string>
+    <string name="activity_transfer_currencies_differ">Računi su u različitim valutama: %1$s i %2$s</string>
+    <string name="activity_transfer_amount_currency">Iznos je u %1$s, a računi u %2$s</string>
+    <string name="activity_transfers_review">Pregledaj</string>
+    <string name="activity_filter_transfers_to_fix">Prijenosi za ispravak</string>
+    <plurals name="activity_transfers_to_fix">
+        <item quantity="one">%1$d prijenos za ispravak</item>
+        <item quantity="few">%1$d prijenosa za ispravak</item>
+        <item quantity="other">%1$d prijenosa za ispravak</item>
+    </plurals>
+    <string name="activity_transfer_archived_destination">Odredišni račun je arhiviran</string>
+    <string name="activity_transfer_no_source">Nedostaje račun s kojeg se prenosi</string>
 </resources>
