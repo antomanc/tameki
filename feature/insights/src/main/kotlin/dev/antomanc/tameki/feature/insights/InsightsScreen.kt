@@ -915,7 +915,7 @@ internal fun sampleSavingsBreakdown(): SavingsBreakdownUi {
         ),
     )
     return SavingsBreakdownUi(
-        total = money(lines.filter { it.status == SavingsLineStatusUi.Counted }.sumOf { it.saving.minor }),
+        total = money(lines.filter { it.status == SavingsLineStatusUi.Counted }.sumOf { it.saving?.minor ?: 0L }),
         lines = lines,
     )
 }

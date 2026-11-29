@@ -420,6 +420,77 @@ class HomeViewModelTest {
         }
     }
 
+    private fun insightViewModel(subs: List<Recurring>, rates: FakeExchangeRates) = HomeViewModel(
+        transactions = FakeTransactions(MutableStateFlow(emptyList())),
+        recurrings = FakeRecurrings(flowOf(subs)),
+        budgets = FakeBudgets(MutableStateFlow(emptyList())),
+        categories = FakeCategories(),
+        accounts = FakeAccounts(),
+        inbox = FakeInbox(),
+        snoozes = FakeHomeSnoozes(),
+        settings = FakeSettings(eur),
+        exchangeRates = rates,
+        clock = clock,
+        balanceReveal = BalanceReveal(),
+    )
+
+    @Test
+    fun `a price rise in another currency reads the same as on the Save tab`() = runTest {
+        val today = LocalDate.now(clock)
+        val usd = CurrencyCode("USD")
+        val plan = Recurring(
+            id = 1,
+            type = RecurringType.SUBSCRIPTION,
+            name = "ChatGPT",
+            amount = Money(2400, usd),
+            cycle = Cycle(1, CycleUnit.MONTH),
+            startDate = today.minusMonths(12),
+            nextDate = today.plusDays(5),
+            priceHistory = listOf(
+                dev.antomanc.tameki.core.model.entity.PricePoint(Money(2000, usd), today.minusMonths(12)),
+                dev.antomanc.tameki.core.model.entity.PricePoint(Money(2400, usd), today.minusDays(10)),
+            ),
+        )
+        val rates = FakeExchangeRates()
+        rates.setManualRate(usd, eur, "0.5", today.minusDays(1))
+        val vm = insightViewModel(listOf(plan), rates)
+
+        vm.uiState.test {
+            dispatcher.scheduler.advanceUntilIdle()
+            val rise = expectMostRecentItem().topInsight?.insight as Insight.PriceIncrease
+            // Price and history convert together: €10 → €12, €24 a year, as Risparmia shows it.
+            assertThat(rise.old).isEqualTo(Money(1000, eur))
+            assertThat(rise.new).isEqualTo(Money(1200, eur))
+            assertThat(rise.yearlySaving).isEqualTo(Money(2400, eur))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a plan without a rate still gets its insight`() = runTest {
+        val today = LocalDate.now(clock)
+        val gbp = CurrencyCode("GBP")
+        val plan = Recurring(
+            id = 1,
+            type = RecurringType.SUBSCRIPTION,
+            name = "BBC",
+            amount = Money(1000, gbp),
+            cycle = Cycle(1, CycleUnit.MONTH),
+            startDate = today.minusMonths(3),
+            nextDate = today.plusDays(5),
+            worth = Worth.UNUSED,
+        )
+        val vm = insightViewModel(listOf(plan), FakeExchangeRates())
+
+        vm.uiState.test {
+            dispatcher.scheduler.advanceUntilIdle()
+            val state = expectMostRecentItem()
+            assertThat(state.topInsight?.insight?.id).isEqualTo("unused-1")
+            assertThat(state.topInsight?.insight?.yearlySaving).isEqualTo(Money(12000, gbp))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     @Test
     fun `dismissing a second insight does not resurrect the first`() = runTest {
         val today = LocalDate.now(clock)

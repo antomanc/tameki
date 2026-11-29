@@ -47,11 +47,15 @@ object SavingsInsights {
             .forEach { (categoryId, group) ->
                 if (categoryId != null && group.size >= 2) {
                     val yearlies = group.map { it to CostNormalizer.yearly(it) }
-                    val cheapest = yearlies.minBy { it.second.minor }.second
+                    // Minor units of different currencies do not compare: no cheapest plan then.
+                    val cheapest = yearlies
+                        .takeIf { list -> list.all { it.second.currency == list.first().second.currency } }
+                        ?.minBy { it.second.minor }
                     insights += Insight.OverlappingSubscriptions(
                         recurringIds = group.map { it.id },
                         categoryId = categoryId,
-                        yearlySaving = cheapest,
+                        targetId = cheapest?.first?.id,
+                        yearlySaving = cheapest?.second,
                     )
                 }
             }
@@ -59,11 +63,13 @@ object SavingsInsights {
         for (r in activeSubs) {
             val alt = r.annualAlternative ?: continue
             if (alt.currency != r.amount.currency) continue
+            // Both sides per person: a shared plan's yearly price is split like its current one.
             val currentYearly = CostNormalizer.yearly(r)
-            if (alt.minor < currentYearly.minor) {
+            val altShare = CostNormalizer.share(alt, r.sharedWith)
+            if (altShare.minor < currentYearly.minor) {
                 insights += Insight.AnnualPlanSaving(
                     recurringId = r.id,
-                    yearlySaving = currentYearly - alt,
+                    yearlySaving = currentYearly - altShare,
                 )
             }
         }

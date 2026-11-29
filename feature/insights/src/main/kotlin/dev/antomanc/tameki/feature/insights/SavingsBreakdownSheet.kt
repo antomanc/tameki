@@ -108,12 +108,16 @@ internal fun SavingsBreakdownContent(
 private fun BreakdownLine(line: SavingsLineUi, formatter: MoneyFormatter) {
     val spacing = MaterialTheme.spacing
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val saving = line.saving?.let { formatter.format(it) }
     val (amountText, amountColor) = when (line.status) {
-        SavingsLineStatusUi.Counted -> formatter.format(line.saving) to MaterialTheme.tamekiColors.leafInk
+        SavingsLineStatusUi.Counted -> saving to MaterialTheme.tamekiColors.leafInk
         SavingsLineStatusUi.WarningOnly ->
-            stringResource(R.string.insights_breakdown_increase, formatter.format(line.saving)) to
+            saving?.let { stringResource(R.string.insights_breakdown_increase, it) } to
                 MaterialTheme.tamekiColors.amberInk
-        is SavingsLineStatusUi.Overlapped, SavingsLineStatusUi.NoRate -> formatter.format(line.saving) to muted
+        is SavingsLineStatusUi.Overlapped,
+        is SavingsLineStatusUi.OverlapEnded,
+        SavingsLineStatusUi.NoRate,
+        -> saving to muted
     }
     val tabular = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum")
     Column(Modifier.padding(top = spacing.group)) {
@@ -124,13 +128,16 @@ private fun BreakdownLine(line: SavingsLineUi, formatter: MoneyFormatter) {
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
-            Spacer(Modifier.width(spacing.between))
-            Text(
-                text = amountText,
-                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                color = amountColor,
-                softWrap = false,
-            )
+            // An overlap across currencies has no figure to show until a rate arrives.
+            if (amountText != null) {
+                Spacer(Modifier.width(spacing.between))
+                Text(
+                    text = amountText,
+                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                    color = amountColor,
+                    softWrap = false,
+                )
+            }
         }
         line.calculation?.let { calculation ->
             val text = calculationText(calculation, formatter)
@@ -171,48 +178,48 @@ private fun reasonText(status: SavingsLineStatusUi): String? = when (status) {
         if (status.sameAmount) R.string.insights_breakdown_reason_same else R.string.insights_breakdown_reason_larger,
         actionTitle(status.countedBy),
     )
+    is SavingsLineStatusUi.OverlapEnded ->
+        stringResource(R.string.insights_breakdown_reason_ended, actionTitle(status.countedBy))
 }
 
-/** «12 × €9,99 − €99 = €20,88»: the operands the saving was computed from, in the UI locale. */
+/**
+ * «12 × €9,99 − €99 = €20,88»: the operands the saving was computed from, in the UI locale. A
+ * shared plan shows its share already rounded («12 × €8 = €96» for €15,99 split by two), so the
+ * printed line adds up; a factor with more decimals than shown carries «≈».
+ */
 @Composable
-private fun calculationText(calculation: SavingsCalculation, formatter: MoneyFormatter): String {
+internal fun calculationText(calculation: SavingsCalculation, formatter: MoneyFormatter): String {
     val locale = LocalConfiguration.current.locales[0]
-    fun times(value: BigDecimal): String = NumberFormat.getNumberInstance(locale).apply {
-        maximumFractionDigits = 4
-    }.format(value)
+
+    @Composable
+    fun times(value: BigDecimal): String {
+        val shown = NumberFormat.getNumberInstance(locale).apply {
+            maximumFractionDigits = FactorDigits
+        }.format(value)
+        val exact = value.stripTrailingZeros().scale() <= FactorDigits
+        return if (exact) shown else stringResource(R.string.insights_calc_approx, shown)
+    }
     fun money(value: Money) = formatter.format(value, omitZeroFraction = true)
 
     @Composable
-    fun yearly(price: Money, timesPerYear: BigDecimal, sharedWith: Int): String {
-        val once = timesPerYear.compareTo(BigDecimal.ONE) == 0
+    fun yearly(cost: SavingsCalculation.YearlyCost): String {
+        val once = cost.timesPerYear.compareTo(BigDecimal.ONE) == 0
         return when {
-            sharedWith > 1 && once -> stringResource(R.string.insights_calc_shared, money(price), sharedWith)
-            sharedWith > 1 -> stringResource(
-                R.string.insights_calc_times_shared,
-                times(timesPerYear),
-                money(price),
-                sharedWith,
-            )
-            once -> money(price)
-            else -> stringResource(R.string.insights_calc_times, times(timesPerYear), money(price))
+            once && cost.sharedWith > 1 -> stringResource(R.string.insights_calc_shared, money(cost.price), cost.sharedWith)
+            once -> money(cost.price)
+            else -> stringResource(R.string.insights_calc_times, times(cost.timesPerYear), money(cost.share))
         }
     }
 
     val expression = when (calculation) {
-        is SavingsCalculation.YearlyCost -> yearly(calculation.price, calculation.timesPerYear, calculation.sharedWith)
+        is SavingsCalculation.YearlyCost -> yearly(calculation)
         is SavingsCalculation.AnnualSwitch -> stringResource(
             R.string.insights_calc_minus,
-            yearly(calculation.current.price, calculation.current.timesPerYear, calculation.current.sharedWith),
-            money(calculation.annualPrice),
+            yearly(calculation.current),
+            money(calculation.annualShare),
         )
         is SavingsCalculation.PriceRise -> if (calculation.sharedWith > 1) {
-            stringResource(
-                R.string.insights_calc_rise_shared,
-                times(calculation.timesPerYear),
-                money(calculation.new),
-                money(calculation.old),
-                calculation.sharedWith,
-            )
+            stringResource(R.string.insights_calc_times, times(calculation.timesPerYear), money(calculation.share))
         } else {
             stringResource(
                 R.string.insights_calc_rise,
@@ -231,3 +238,6 @@ private fun calculationText(calculation: SavingsCalculation, formatter: MoneyFor
     if (expression == money(calculation.result)) return expression
     return stringResource(R.string.insights_calc_equals, expression, money(calculation.result))
 }
+
+/** Decimals a renewal factor shows: 52,1785 for a week. */
+private const val FactorDigits = 4

@@ -59,7 +59,36 @@ class SavingsBreakdownScreenshotTest {
             calculation = SavingsCalculation.YearlyCost(money(2000, usd), BigDecimal(12), 1, money(24000, usd)),
             status = SavingsLineStatusUi.NoRate,
         )
-        return sample.copy(lines = sample.lines + foreign, unconverted = listOf(money(24000, usd)))
+        val eur = sample.total.currency
+        // A family plan: the line shows the rounded share, 12 × €8 = €96.
+        val shared = SavingsLineUi(
+            id = "unused-6",
+            action = SavingsActionUi.Cancel("YouTube Premium Family"),
+            saving = money(9600, eur),
+            calculation = SavingsCalculation.YearlyCost(money(1599, eur), BigDecimal(12), 2, money(9600, eur)),
+            status = SavingsLineStatusUi.Counted,
+        )
+        val ended = SavingsLineUi(
+            id = "overlap-7-7-8",
+            action = SavingsActionUi.DropOverlap("Now TV"),
+            saving = money(11988, eur),
+            calculation = SavingsCalculation.YearlyCost(money(999, eur), BigDecimal(12), 1, money(11988, eur)),
+            status = SavingsLineStatusUi.OverlapEnded(SavingsActionUi.Cancel("Sky")),
+        )
+        // Plans in two currencies: no figure until the rate arrives.
+        val mixed = SavingsLineUi(
+            id = "overlap-8-9-10",
+            action = SavingsActionUi.DropOverlap(null),
+            saving = null,
+            calculation = null,
+            status = SavingsLineStatusUi.NoRate,
+        )
+        val counted = listOf(shared) + sample.counted
+        return sample.copy(
+            total = money(sample.total.minor + 9600, eur),
+            lines = counted + sample.notCounted + ended + foreign + mixed,
+            unconverted = listOf(money(24000, usd)),
+        )
     }
 
     private fun shoot(prefix: String, dark: Boolean, fontScale: Float) {

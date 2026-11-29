@@ -95,7 +95,7 @@ class InsightsViewModelTest {
             val state = loaded()
             val savings = state.savings
             assertThat(state.totalYearlySaving).isEqualTo(savings.total)
-            assertThat(savings.total.minor).isEqualTo(savings.counted.sumOf { it.saving.minor })
+            assertThat(savings.total.minor).isEqualTo(savings.counted.sumOf { it.saving?.minor ?: 0L })
             assertThat(savings.counted.map { it.action }).containsExactly(SavingsActionUi.Cancel("Spotify"))
             val annual = savings.notCounted.single()
             assertThat(annual.action).isEqualTo(SavingsActionUi.SwitchAnnual("Spotify"))
@@ -164,6 +164,35 @@ class InsightsViewModelTest {
             while (converted.savings.unconverted.isNotEmpty()) converted = awaitItem()
             assertThat(converted.totalYearlySaving).isEqualTo(money(12000))
             assertThat(converted.savings.counted.single().action).isEqualTo(SavingsActionUi.Cancel("ChatGPT"))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a yearly plan without a rate does not keep a convertible price out of the total`() = runTest {
+        val usd = dev.antomanc.tameki.core.model.CurrencyCode("USD")
+        val gbp = dev.antomanc.tameki.core.model.CurrencyCode("GBP")
+        val recurring = Recurring(
+            id = 1,
+            type = RecurringType.SUBSCRIPTION,
+            name = "ChatGPT",
+            amount = money(2000, usd),
+            cycle = Cycle(1, CycleUnit.MONTH),
+            startDate = today.minusMonths(12),
+            nextDate = today.plusDays(3),
+            worth = Worth.UNUSED,
+            annualAlternative = money(15000, gbp),
+        )
+        val rates = FakeExchangeRates()
+        rates.setManualRate(usd, eur, "0.5", today.minusDays(1))
+        val vm = viewModel(recurrings = FakeRecurringRepository(listOf(recurring)), exchangeRates = rates)
+
+        vm.uiState.test {
+            val state = loaded()
+            // US$20 a month at 0,5 is €120 a year; the pound yearly plan is left out, not the plan.
+            assertThat(state.totalYearlySaving).isEqualTo(money(12000))
+            assertThat(state.savings.unconverted).isEmpty()
+            assertThat(state.savings.lines.map { it.id }).containsExactly("unused-1")
             cancelAndIgnoreRemainingEvents()
         }
     }

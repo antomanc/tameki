@@ -30,10 +30,16 @@ sealed interface Insight {
         override val id: String get() = "unused-$recurringId"
     }
 
+    /**
+     * Two or more active plans in one category. [targetId] is the plan the saving drops (the
+     * cheapest one) and [yearlySaving] its yearly cost. Both are null when the plans are in
+     * different currencies: without a rate no plan can be called the cheapest.
+     */
     data class OverlappingSubscriptions(
         val recurringIds: List<Long>,
         val categoryId: Long,
-        override val yearlySaving: Money,
+        val targetId: Long?,
+        override val yearlySaving: Money?,
         override val severity: Severity = Severity.MEDIUM,
     ) : Insight {
         override val id: String get() = "overlap-$categoryId-${recurringIds.sorted().joinToString("-")}"

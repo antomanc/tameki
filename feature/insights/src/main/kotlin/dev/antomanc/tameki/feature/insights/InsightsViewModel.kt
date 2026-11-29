@@ -26,6 +26,7 @@ import dev.antomanc.tameki.core.model.insight.SavingsInsights
 import dev.antomanc.tameki.core.model.insight.SavingsLineStatus
 import dev.antomanc.tameki.core.model.money.baseWithRateUpdates
 import dev.antomanc.tameki.core.model.money.ExchangeRates
+import dev.antomanc.tameki.core.model.money.recurringToBase
 import dev.antomanc.tameki.core.model.money.sumConvertingDated
 import dev.antomanc.tameki.core.model.money.toBaseOrNull
 import dev.antomanc.tameki.core.model.recurring.CostNormalizer
@@ -110,15 +111,20 @@ sealed interface SavingsLineStatusUi {
     data object Counted : SavingsLineStatusUi
     /** Another action on the same plan counts instead; [sameAmount] when both save the same. */
     data class Overlapped(val countedBy: SavingsActionUi, val sameAmount: Boolean) : SavingsLineStatusUi
+    /** [countedBy] already cancels the other plans of this overlap, so no duplicate is left. */
+    data class OverlapEnded(val countedBy: SavingsActionUi) : SavingsLineStatusUi
     data object WarningOnly : SavingsLineStatusUi
     data object NoRate : SavingsLineStatusUi
 }
 
-/** One line of the breakdown: the action, its yearly figure and how it is reached. */
+/**
+ * One line of the breakdown: the action, its yearly figure and how it is reached. [saving] is null
+ * only for an overlap across currencies, which cannot name a figure without a rate.
+ */
 data class SavingsLineUi(
     val id: String,
     val action: SavingsActionUi,
-    val saving: Money,
+    val saving: Money?,
     val calculation: SavingsCalculation?,
     val status: SavingsLineStatusUi,
     val estimate: Boolean = false,
@@ -416,8 +422,8 @@ class InsightsViewModel(
         // Without any recorded expense a "streak" would be an invention, not a fact.
         val streak = if (expenses.isEmpty()) 0 else noSpendStreak(expenses, day)
         // Plans in the base currency, so their savings can add up; a plan with no rate keeps its
-        // own currency and its saving is listed as left out, never dropped.
-        val recurrings = core.recurrings.map { toBase(it, currency, day) }
+        // own currency and its saving is listed as left out, never dropped. Today does the same.
+        val recurrings = core.recurrings.map { exchangeRates.recurringToBase(it, currency, day) }
         val recurringById = recurrings.associateBy { it.id }
         val insights = SavingsInsights.compute(
             InsightInput(
@@ -464,22 +470,6 @@ class InsightsViewModel(
         )
     }
 
-    /**
-     * [recurring] with its price, yearly plan and price history in [base], or unchanged when a
-     * rate is missing: a half-converted plan would compare euros with dollars.
-     */
-    private suspend fun toBase(recurring: Recurring, base: CurrencyCode, day: LocalDate): Recurring {
-        if (recurring.amount.currency == base) return recurring
-        val amount = exchangeRates.toBaseOrNull(recurring.amount, base, day) ?: return recurring
-        val annual = recurring.annualAlternative?.let {
-            exchangeRates.toBaseOrNull(it, base, day) ?: return recurring
-        }
-        val history = recurring.priceHistory.map { point ->
-            point.copy(amount = exchangeRates.toBaseOrNull(point.amount, base, day) ?: return recurring)
-        }
-        return recurring.copy(amount = amount, annualAlternative = annual, priceHistory = history)
-    }
-
     private fun breakdownUi(
         breakdown: SavingsBreakdown,
         recurringById: Map<Long, Recurring>,
@@ -502,6 +492,10 @@ class InsightsViewModel(
                         is SavingsLineStatus.Overlapped -> {
                             val countedBy = actions[status.countedInsightId] ?: return@mapNotNull null
                             SavingsLineStatusUi.Overlapped(countedBy, status.sameAmount)
+                        }
+                        is SavingsLineStatus.OverlapEnded -> {
+                            val countedBy = actions[status.countedInsightId] ?: return@mapNotNull null
+                            SavingsLineStatusUi.OverlapEnded(countedBy)
                         }
                     },
                     estimate = (line.insight as? Insight.SmallFrequentSpend)?.estimate == true,

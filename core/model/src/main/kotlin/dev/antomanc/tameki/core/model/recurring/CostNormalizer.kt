@@ -57,7 +57,8 @@ object CostNormalizer {
         return filtered.fold(Money.zero(currency)) { acc, r -> acc + yearly(r) }
     }
 
-    private fun share(amount: Money, sharedWith: Int): Money {
+    /** One person's part of [amount] split [sharedWith] ways, rounded half-even like [yearly]. */
+    fun share(amount: Money, sharedWith: Int): Money {
         if (sharedWith == 1) return amount
         return Money(divideHalfEven(amount.minor, sharedWith.toLong()), amount.currency)
     }

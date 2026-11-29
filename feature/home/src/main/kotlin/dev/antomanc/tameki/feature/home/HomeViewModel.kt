@@ -24,6 +24,7 @@ import dev.antomanc.tameki.core.model.insight.SavingsInsights
 import dev.antomanc.tameki.core.model.money.baseWithRateUpdates
 import dev.antomanc.tameki.core.model.money.ExchangeRates
 import dev.antomanc.tameki.core.model.money.sumConvertingDated
+import dev.antomanc.tameki.core.model.money.recurringToBase
 import dev.antomanc.tameki.core.model.money.toBaseOrNull
 import dev.antomanc.tameki.core.model.privacy.BalanceReveal
 import dev.antomanc.tameki.core.model.recurring.RecurrenceCalculator
@@ -270,15 +271,16 @@ class HomeViewModel(
         if (converted == tx.amount) tx else tx.copy(amount = converted)
     }
 
+    /**
+     * The conversion the Save tab uses, so a plan shows the same figures on both screens. A plan
+     * without a rate keeps its own currency: the hero skips it (and lists it as unconverted), the
+     * insights still see it.
+     */
     private suspend fun normalizeRecurrings(
         list: List<Recurring>,
         base: CurrencyCode,
         day: LocalDate,
-    ): List<Recurring> = list.mapNotNull { r ->
-        val converted = exchangeRates.toBaseOrNull(r.amount, base, day)
-            ?: return@mapNotNull if (r.amount.currency == base) r else null
-        if (converted == r.amount) r else r.copy(amount = converted)
-    }
+    ): List<Recurring> = list.map { exchangeRates.recurringToBase(it, base, day) }
 
     private suspend fun collectUnconverted(
         monthTx: List<Transaction>,

@@ -72,6 +72,40 @@ class SavingsInsightsTest {
         )
         val overlap = insights.filterIsInstance<Insight.OverlappingSubscriptions>().single()
         assertThat(overlap.yearlySaving).isEqualTo(Money(12_000, eur))
+        assertThat(overlap.targetId).isEqualTo(1L)
+    }
+
+    @Test
+    fun overlappingAcrossCurrenciesPicksNoCheapestPlan() {
+        // 1000 dollar cents are not "cheaper" than 2000 euro cents: there is no rate to tell.
+        val dollars = sub(1, 1_000, categoryId = 5).copy(amount = Money(1_000, CurrencyCode("USD")))
+        val insights = SavingsInsights.compute(
+            InsightInput(recurrings = listOf(dollars, sub(2, 2_000, categoryId = 5))),
+            today,
+        )
+        val overlap = insights.filterIsInstance<Insight.OverlappingSubscriptions>().single()
+        assertThat(overlap.targetId).isNull()
+        assertThat(overlap.yearlySaving).isNull()
+        assertThat(overlap.recurringIds).containsExactly(1L, 2L)
+    }
+
+    @Test
+    fun aSharedPlanComparesItsShareOfTheYearlyPlan() {
+        // €20/month split by two: €120 a year each against €50 each for the €100 yearly plan.
+        val shared = sub(1, 2_000, annual = Money(10_000, eur)).copy(sharedWith = 2)
+        val insights = SavingsInsights.compute(InsightInput(recurrings = listOf(shared)), today)
+
+        val annual = insights.filterIsInstance<Insight.AnnualPlanSaving>().single()
+        assertThat(annual.yearlySaving).isEqualTo(Money(7_000, eur))
+    }
+
+    @Test
+    fun aSharedPlanWhoseShareIsAlreadyCheaperOffersNoSwitch() {
+        // €8/month split by two is €48 a year each; the €100 yearly plan is €50 each.
+        val shared = sub(1, 800, annual = Money(10_000, eur)).copy(sharedWith = 2)
+        val insights = SavingsInsights.compute(InsightInput(recurrings = listOf(shared)), today)
+
+        assertThat(insights.filterIsInstance<Insight.AnnualPlanSaving>()).isEmpty()
     }
 
     @Test

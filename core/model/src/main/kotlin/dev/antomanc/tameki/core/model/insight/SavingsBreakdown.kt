@@ -15,31 +15,41 @@ sealed interface SavingsCalculation {
     val result: Money
 
     /**
-     * The plan's cost over a year: [timesPerYear] × ([price] ÷ [sharedWith]), the share rounded
-     * first, exactly like [CostNormalizer.yearly].
+     * The plan's cost over a year: [timesPerYear] × [share], where [share] is [price] ÷
+     * [sharedWith] rounded half-even first, exactly like [CostNormalizer.yearly]. A line shows
+     * [share] as its operand, so the multiplication it prints adds up to [result].
      */
     data class YearlyCost(
         val price: Money,
         val timesPerYear: BigDecimal,
         val sharedWith: Int,
         override val result: Money,
-    ) : SavingsCalculation
+    ) : SavingsCalculation {
+        val share: Money get() = CostNormalizer.share(price, sharedWith)
+    }
 
-    /** The current plan over a year ([current]) minus the yearly plan's [annualPrice]. */
+    /**
+     * The current plan over a year ([current]) minus [annualShare], the yearly plan's
+     * [annualPrice] split like the current one: a shared plan saves per person on both sides.
+     */
     data class AnnualSwitch(
         val current: YearlyCost,
         val annualPrice: Money,
         override val result: Money,
-    ) : SavingsCalculation
+    ) : SavingsCalculation {
+        val annualShare: Money get() = CostNormalizer.share(annualPrice, current.sharedWith)
+    }
 
-    /** A price rise over a year: [timesPerYear] × (([new] − [old]) ÷ [sharedWith]). */
+    /** A price rise over a year: [timesPerYear] × [share], the rise ([new] − [old]) ÷ [sharedWith], rounded first. */
     data class PriceRise(
         val old: Money,
         val new: Money,
         val timesPerYear: BigDecimal,
         val sharedWith: Int,
         override val result: Money,
-    ) : SavingsCalculation
+    ) : SavingsCalculation {
+        val share: Money get() = CostNormalizer.share(new - old, sharedWith)
+    }
 
     /** An estimate: 12 × [monthly] × [percent]%. */
     data class Habit(
@@ -55,10 +65,16 @@ sealed interface SavingsLineStatus {
     data object Counted : SavingsLineStatus
 
     /**
-     * Touches a plan another, counted line already acts on; only one action per plan counts.
+     * Touches a plan another line already acts on; only one action per plan counts.
      * [sameAmount] is true when both save the same, so the first one listed was kept.
      */
     data class Overlapped(val countedInsightId: String, val sameAmount: Boolean) : SavingsLineStatus
+
+    /**
+     * An overlap with nothing left to overlap: the line [countedInsightId] already cancels every
+     * other plan of the group, so dropping this one as a duplicate would count twice.
+     */
+    data class OverlapEnded(val countedInsightId: String) : SavingsLineStatus
 
     /** A price rise is a warning, not an action: it counts only through cancelling or switching. */
     data object WarningOnly : SavingsLineStatus
@@ -69,11 +85,12 @@ sealed interface SavingsLineStatus {
 
 /**
  * One insight with a yearly figure, the plans it acts on and whether it counts.
- * [plans] is empty for spending habits, which never compete with a plan.
+ * [plans] is empty for spending habits, which never compete with a plan. [saving] is null only for
+ * an overlap whose plans are in different currencies: no figure can be named without a rate.
  */
 data class SavingsLine(
     val insight: Insight,
-    val saving: Money,
+    val saving: Money?,
     val plans: Set<Long>,
     val calculation: SavingsCalculation?,
     val status: SavingsLineStatus,
@@ -103,13 +120,18 @@ data class SavingsBreakdown(
          *   unused plan or a trial, dropping an overlap, switching to the yearly plan, cutting a
          *   habit. A price rise stays a warning.
          * - Several actions on the same plan count once, at the larger saving; on a tie the one
-         *   ranked first by [SavingsInsights] wins. An overlap acts on every plan in its group,
-         *   because once one of them is cancelled there is no overlap left.
-         * - A saving in another currency than [currency] never adds to the total; it is listed as
-         *   [SavingsLineStatus.NoRate] and in [unconverted].
+         *   ranked first by [SavingsInsights] wins. An overlap acts on the one plan it drops
+         *   ([Insight.OverlappingSubscriptions.targetId]), and it no longer counts once counted
+         *   cancellations leave no other plan of its group.
+         * - Base-currency actions are decided first, so a saving without an exchange rate never
+         *   takes a plan away from one that adds to the total. Savings in another currency are
+         *   then deduplicated the same way, per currency, as [SavingsLineStatus.NoRate] lines and
+         *   in [unconverted].
+         * - An overlap across currencies names no winner: it is listed as [SavingsLineStatus.NoRate]
+         *   and each of its plans without a rate is listed in [unconverted].
          *
-         * [recurrings] only supplies the operands of each calculation; a plan missing from it
-         * leaves its line without one.
+         * [recurrings] supplies the operands of each calculation and the prices of a
+         * cross-currency overlap; a plan missing from it leaves its line without them.
          */
         fun compose(
             insights: List<Insight>,
@@ -117,32 +139,45 @@ data class SavingsBreakdown(
             currency: CurrencyCode,
         ): SavingsBreakdown {
             val byId = recurrings.associateBy { it.id }
-            val candidates = insights.mapNotNull { insight ->
-                val saving = insight.yearlySaving ?: return@mapNotNull null
-                Candidate(insight, saving, plansOf(insight), calculationOf(insight, saving, byId))
-            }
-            // Stable: equal savings keep the ranking SavingsInsights gave them.
-            val ordered = candidates
-                .filter { it.insight !is Insight.PriceIncrease }
-                .sortedByDescending { it.saving.minor }
-            val claimedBy = mutableMapOf<Long, Candidate>()
+            val candidates = insights.mapNotNull { insight -> candidateOf(insight, byId) }
             val statuses = mutableMapOf<Candidate, SavingsLineStatus>()
-            for (candidate in ordered) {
-                val winner = candidate.plans.firstNotNullOfOrNull { claimedBy[it] }
-                if (winner != null) {
-                    statuses[candidate] = SavingsLineStatus.Overlapped(
-                        countedInsightId = winner.insight.id,
-                        sameAmount = winner.saving.minor == candidate.saving.minor,
-                    )
-                    continue
+            val claims = Claims()
+
+            // Stable sorts: equal savings keep the ranking SavingsInsights gave them.
+            val actions = candidates.filter { it.insight !is Insight.PriceIncrease && it.saving != null }
+            actions
+                .filter { it.saving?.currency == currency }
+                .sortedByDescending { it.saving?.minor }
+                .forEach { candidate ->
+                    statuses[candidate] = claims.decide(candidate) ?: SavingsLineStatus.Counted
                 }
-                candidate.plans.forEach { claimedBy[it] = candidate }
-                statuses[candidate] = if (candidate.saving.currency == currency) {
-                    SavingsLineStatus.Counted
-                } else {
-                    SavingsLineStatus.NoRate
+
+            // A cross-currency overlap could drop any of its plans: each one without a rate
+            // competes, at its own yearly price, with the other unconverted actions on that plan.
+            val mixedOverlaps = candidates.filter { it.insight is Insight.OverlappingSubscriptions && it.saving == null }
+            mixedOverlaps.forEach { statuses[it] = SavingsLineStatus.NoRate }
+            val perPlan = mixedOverlaps.flatMap { overlap ->
+                val group = (overlap.insight as Insight.OverlappingSubscriptions).recurringIds.toSet()
+                group.mapNotNull { id ->
+                    val yearly = byId[id]?.let(CostNormalizer::yearly) ?: return@mapNotNull null
+                    if (yearly.currency == currency) return@mapNotNull null
+                    Candidate(overlap.insight, yearly, setOf(id), cancels = setOf(id), keeps = group - id, null)
                 }
             }
+            val unconverted = linkedMapOf<CurrencyCode, Long>()
+            (actions.filter { it.saving?.currency != currency } + perPlan)
+                .groupBy { it.saving?.currency }
+                .forEach { (code, group) ->
+                    if (code == null) return@forEach
+                    group.sortedByDescending { it.saving?.minor }.forEach { candidate ->
+                        val reason = claims.decide(candidate)
+                        if (reason == null) {
+                            unconverted[code] = (unconverted[code] ?: 0L) + (candidate.saving?.minor ?: 0L)
+                        }
+                        if (candidate !in perPlan) statuses[candidate] = reason ?: SavingsLineStatus.NoRate
+                    }
+                }
+
             val lines = candidates.map { candidate ->
                 SavingsLine(
                     insight = candidate.insight,
@@ -152,45 +187,103 @@ data class SavingsBreakdown(
                     status = statuses[candidate] ?: SavingsLineStatus.WarningOnly,
                 )
             }
-            val counted = lines.filter { it.counted }.sortedByDescending { it.saving.minor }
-            val unconverted = linkedMapOf<CurrencyCode, Long>()
-            lines.filter { it.status == SavingsLineStatus.NoRate }.forEach {
-                unconverted[it.saving.currency] = (unconverted[it.saving.currency] ?: 0L) + it.saving.minor
-            }
+            val counted = lines.filter { it.counted }.sortedByDescending { it.saving?.minor }
             return SavingsBreakdown(
                 currency = currency,
-                total = Money(counted.sumOf { it.saving.minor }, currency),
+                total = Money(counted.sumOf { it.saving?.minor ?: 0L }, currency),
                 lines = counted + lines.filterNot { it.counted },
                 unconverted = unconverted.map { (code, minor) -> Money(minor, code) },
             )
         }
 
+        /**
+         * One action under consideration. [plans] are the plans it acts on, [cancels] the ones it
+         * ends, [keeps] the ones an overlap needs to stay (at least one of them) to still be one.
+         * Identity matters: two candidates may share an insight.
+         */
         private class Candidate(
             val insight: Insight,
-            val saving: Money,
+            val saving: Money?,
             val plans: Set<Long>,
+            val cancels: Set<Long>,
+            val keeps: Set<Long>,
             val calculation: SavingsCalculation?,
         )
 
-        private fun plansOf(insight: Insight): Set<Long> = when (insight) {
-            is Insight.UnusedSubscription -> setOf(insight.recurringId)
-            is Insight.AnnualPlanSaving -> setOf(insight.recurringId)
-            is Insight.PriceIncrease -> setOf(insight.recurringId)
-            is Insight.TrialEnding -> setOf(insight.recurringId)
-            is Insight.OverlappingSubscriptions -> insight.recurringIds.toSet()
-            is Insight.CategorySpike,
-            is Insight.SmallFrequentSpend,
-            is Insight.BudgetAtRisk,
-            is Insight.NoSpendStreak,
-            -> emptySet()
+        /** What the actions decided so far act on. */
+        private class Claims {
+            private val claimedBy = mutableMapOf<Long, Candidate>()
+            private val cancelledBy = mutableMapOf<Long, Candidate>()
+            private val overlaps = mutableListOf<Candidate>()
+
+            /** Null when [candidate] can count (and it is then recorded), or why it cannot. */
+            fun decide(candidate: Candidate): SavingsLineStatus? {
+                candidate.plans.firstNotNullOfOrNull { claimedBy[it] }?.let { winner ->
+                    return SavingsLineStatus.Overlapped(winner.insight.id, sameAmount = winner.saving == candidate.saving)
+                }
+                if (candidate.keeps.isNotEmpty() && candidate.keeps.all { it in cancelledBy }) {
+                    val canceller = candidate.keeps.firstNotNullOf { cancelledBy[it] }
+                    return SavingsLineStatus.OverlapEnded(canceller.insight.id)
+                }
+                if (candidate.cancels.isNotEmpty()) {
+                    // Ending the last plan an overlap keeps would leave that overlap without a duplicate.
+                    overlaps.firstOrNull { overlap ->
+                        overlap.keeps.all { it in cancelledBy || it in candidate.cancels }
+                    }?.let { overlap ->
+                        return SavingsLineStatus.Overlapped(overlap.insight.id, sameAmount = overlap.saving == candidate.saving)
+                    }
+                }
+                candidate.plans.forEach { claimedBy[it] = candidate }
+                candidate.cancels.forEach { cancelledBy[it] = candidate }
+                if (candidate.keeps.isNotEmpty()) overlaps += candidate
+                return null
+            }
         }
 
-        /** The plan an overlap suggests dropping: the cheapest one, as [SavingsInsights] priced it. */
+        private fun candidateOf(insight: Insight, recurrings: Map<Long, Recurring>): Candidate? {
+            fun onPlan(id: Long, saving: Money, ends: Boolean) = Candidate(
+                insight = insight,
+                saving = saving,
+                plans = setOf(id),
+                cancels = if (ends) setOf(id) else emptySet(),
+                keeps = emptySet(),
+                calculation = calculationOf(insight, saving, recurrings),
+            )
+            return when (insight) {
+                is Insight.UnusedSubscription -> onPlan(insight.recurringId, insight.yearlySaving, ends = true)
+                is Insight.TrialEnding -> onPlan(insight.recurringId, insight.yearlySaving, ends = true)
+                is Insight.AnnualPlanSaving -> onPlan(insight.recurringId, insight.yearlySaving, ends = false)
+                is Insight.PriceIncrease -> onPlan(insight.recurringId, insight.yearlySaving, ends = false)
+                is Insight.OverlappingSubscriptions -> {
+                    val target = insight.targetId
+                    val saving = insight.yearlySaving
+                    val group = insight.recurringIds.toSet()
+                    if (target == null || saving == null) {
+                        Candidate(insight, null, group, emptySet(), emptySet(), null)
+                    } else {
+                        onPlan(target, saving, ends = true).let {
+                            Candidate(insight, saving, it.plans, it.cancels, keeps = group - target, it.calculation)
+                        }
+                    }
+                }
+                is Insight.SmallFrequentSpend -> Candidate(
+                    insight = insight,
+                    saving = insight.yearlySaving,
+                    plans = emptySet(),
+                    cancels = emptySet(),
+                    keeps = emptySet(),
+                    calculation = calculationOf(insight, insight.yearlySaving, recurrings),
+                )
+                is Insight.CategorySpike,
+                is Insight.BudgetAtRisk,
+                is Insight.NoSpendStreak,
+                -> null
+            }
+        }
+
+        /** The plan an overlap suggests dropping: the cheapest one, as [SavingsInsights] chose it. */
         fun overlapTarget(insight: Insight.OverlappingSubscriptions, recurrings: Map<Long, Recurring>): Recurring? =
-            insight.recurringIds
-                .mapNotNull { recurrings[it] }
-                .minByOrNull { CostNormalizer.yearly(it).minor }
-                ?.takeIf { CostNormalizer.yearly(it) == insight.yearlySaving }
+            insight.targetId?.let { recurrings[it] }
 
         private fun calculationOf(
             insight: Insight,
@@ -205,7 +298,8 @@ data class SavingsBreakdown(
                     val annual = r.annualAlternative ?: return@let null
                     val current = yearlyCost(r)
                     if (annual.currency != current.result.currency) return@let null
-                    SavingsCalculation.AnnualSwitch(current, annual, current.result - annual)
+                    val switch = SavingsCalculation.AnnualSwitch(current, annual, current.result)
+                    switch.copy(result = current.result - switch.annualShare)
                 }
                 is Insight.PriceIncrease -> recurrings[insight.recurringId]?.let { r ->
                     SavingsCalculation.PriceRise(

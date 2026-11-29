@@ -122,8 +122,9 @@ class SavingsBreakdownTest {
     }
 
     @Test
-    fun aLargerOverlapWinsOverASmallerSwitchInItsGroup() {
-        // Same category: the overlap saves the cheaper plan's €180; switching sub 2 saves €20.
+    fun anOverlapClaimsOnlyThePlanItDrops() {
+        // Same category: the overlap drops the cheaper sub 1 (€180); switching sub 2, the plan the
+        // overlap keeps, to its yearly plan still saves €20. Both can be done: €200 in all.
         val result = breakdown(
             sub(1, 1_500, categoryId = 7),
             sub(2, 1_800, categoryId = 7, annual = 19_600),
@@ -131,11 +132,123 @@ class SavingsBreakdownTest {
 
         val overlap = result.lines.single { it.insight is Insight.OverlappingSubscriptions }
         assertThat(overlap.status).isEqualTo(SavingsLineStatus.Counted)
-        assertThat(overlap.plans).containsExactly(1L, 2L)
+        assertThat(overlap.plans).containsExactly(1L)
         assertThat((overlap.calculation as SavingsCalculation.YearlyCost).price).isEqualTo(Money(1_500, eur))
-        assertThat(result.line("annual-2").status)
+        assertThat(result.line("annual-2").status).isEqualTo(SavingsLineStatus.Counted)
+        assertThat(result.total).isEqualTo(Money(20_000, eur))
+    }
+
+    @Test
+    fun aSwitchOnThePlanAnOverlapDropsLosesToTheLargerOverlap() {
+        // The overlap drops sub 1 (€180); switching sub 1 to its yearly plan saves only €30.
+        val result = breakdown(
+            sub(1, 1_500, categoryId = 7, annual = 15_000),
+            sub(2, 1_800, categoryId = 7),
+        )
+
+        val overlap = result.lines.single { it.insight is Insight.OverlappingSubscriptions }
+        assertThat(result.line("annual-1").status)
             .isEqualTo(SavingsLineStatus.Overlapped(countedInsightId = overlap.insight.id, sameAmount = false))
         assertThat(result.total).isEqualTo(Money(18_000, eur))
+    }
+
+    @Test
+    fun cancellingTheOtherPlanOfAPairEndsTheOverlap() {
+        // Sub 2 is unused (€216): once it is cancelled, sub 1 is no longer a duplicate.
+        val result = breakdown(sub(1, 1_500, categoryId = 7), sub(2, 1_800, categoryId = 7, worth = Worth.UNUSED))
+
+        val overlap = result.lines.single { it.insight is Insight.OverlappingSubscriptions }
+        assertThat(result.line("unused-2").status).isEqualTo(SavingsLineStatus.Counted)
+        assertThat(overlap.status).isEqualTo(SavingsLineStatus.OverlapEnded(countedInsightId = "unused-2"))
+        assertThat(result.total).isEqualTo(Money(21_600, eur))
+    }
+
+    @Test
+    fun anOverlapOfThreeStillCountsAfterOneOtherPlanIsCancelled() {
+        // Cancelling unused sub 3 leaves subs 1 and 2 overlapping: dropping sub 1 still saves €120.
+        val result = breakdown(
+            sub(1, 1_000, categoryId = 7),
+            sub(2, 1_500, categoryId = 7),
+            sub(3, 1_800, categoryId = 7, worth = Worth.UNUSED),
+        )
+
+        val overlap = result.lines.single { it.insight is Insight.OverlappingSubscriptions }
+        assertThat(overlap.status).isEqualTo(SavingsLineStatus.Counted)
+        assertThat(result.total).isEqualTo(Money(21_600 + 12_000, eur))
+    }
+
+    @Test
+    fun aSavingWithoutARateNeverTakesAPlanFromABaseCurrencyAction() {
+        // More minor units in dollars than in euros must not decide which action counts.
+        val insights = listOf(
+            Insight.UnusedSubscription(recurringId = 1, worth = Worth.UNUSED, yearlySaving = Money(50_000, usd)),
+            Insight.AnnualPlanSaving(recurringId = 1, yearlySaving = Money(2_000, eur)),
+        )
+
+        val result = SavingsBreakdown.compose(insights, emptyList(), eur)
+
+        assertThat(result.line("annual-1").status).isEqualTo(SavingsLineStatus.Counted)
+        assertThat(result.line("unused-1").status)
+            .isEqualTo(SavingsLineStatus.Overlapped(countedInsightId = "annual-1", sameAmount = false))
+        assertThat(result.unconverted).isEmpty()
+        assertThat(result.total).isEqualTo(Money(2_000, eur))
+    }
+
+    @Test
+    fun anOverlapAcrossCurrenciesNamesNoWinnerAndListsItsUnconvertedPlans() {
+        // Sub 2 has no rate yet: €10 and $8 cannot say which plan is cheaper.
+        val result = breakdown(
+            sub(1, 1_000, categoryId = 7, annual = 10_000),
+            sub(2, 800, categoryId = 7, currency = usd),
+        )
+
+        val overlap = result.lines.single { it.insight is Insight.OverlappingSubscriptions }
+        assertThat((overlap.insight as Insight.OverlappingSubscriptions).targetId).isNull()
+        assertThat(overlap.saving).isNull()
+        assertThat(overlap.status).isEqualTo(SavingsLineStatus.NoRate)
+        assertThat(result.line("annual-1").status).isEqualTo(SavingsLineStatus.Counted)
+        assertThat(result.unconverted).containsExactly(Money(9_600, usd))
+        assertThat(result.total).isEqualTo(Money(2_000, eur))
+    }
+
+    @Test
+    fun anUnconvertedPlanIsListedOnceWhenAnOverlapAlsoCoversIt() {
+        val result = breakdown(
+            sub(1, 1_000, categoryId = 7),
+            sub(2, 800, categoryId = 7, currency = usd, worth = Worth.UNUSED),
+        )
+
+        assertThat(result.line("unused-2").status).isEqualTo(SavingsLineStatus.NoRate)
+        assertThat(result.unconverted).containsExactly(Money(9_600, usd))
+        assertThat(result.total.isZero).isTrue()
+    }
+
+    @Test
+    fun unconvertedSavingsAreDedupedPerCurrency() {
+        val gbp = CurrencyCode("GBP")
+        val result = breakdown(
+            sub(1, 1_000, worth = Worth.UNUSED, annual = 9_000, currency = usd),
+            sub(2, 500, worth = Worth.UNUSED, annual = 5_000, currency = gbp),
+        )
+
+        assertThat(result.line("annual-1").status)
+            .isEqualTo(SavingsLineStatus.Overlapped(countedInsightId = "unused-1", sameAmount = false))
+        assertThat(result.line("annual-2").status)
+            .isEqualTo(SavingsLineStatus.Overlapped(countedInsightId = "unused-2", sameAmount = false))
+        assertThat(result.unconverted).containsExactly(Money(12_000, usd), Money(6_000, gbp))
+        assertThat(result.total.isZero).isTrue()
+    }
+
+    @Test
+    fun aSharedPlanSwitchesToItsShareOfTheYearlyPlan() {
+        // €20/month split by two is €120 a year each; the €100 yearly plan is €50 each: €70 saved.
+        val result = breakdown(sub(1, 2_000, annual = 10_000, sharedWith = 2))
+
+        val calculation = result.line("annual-1").calculation as SavingsCalculation.AnnualSwitch
+        assertThat(calculation.current.share).isEqualTo(Money(1_000, eur))
+        assertThat(calculation.annualShare).isEqualTo(Money(5_000, eur))
+        assertThat(calculation.result).isEqualTo(Money(7_000, eur))
+        assertThat(result.total).isEqualTo(Money(7_000, eur))
     }
 
     @Test
@@ -169,6 +282,7 @@ class SavingsBreakdownTest {
 
         val calculation = result.line("unused-1").calculation as SavingsCalculation.YearlyCost
         assertThat(calculation.sharedWith).isEqualTo(2)
+        assertThat(calculation.share).isEqualTo(Money(800, eur))
         assertThat(calculation.result).isEqualTo(Money(9_600, eur))
         assertThat(result.total).isEqualTo(Money(9_600, eur))
     }
@@ -217,7 +331,7 @@ class SavingsBreakdownTest {
         val counted = result.lines.takeWhile { it.counted }
         assertThat(result.lines.drop(counted.size).none { it.counted }).isTrue()
         assertThat(counted.map { it.insight.id }).containsExactly("unused-3", "unused-1", "annual-2").inOrder()
-        assertThat(result.total.minor).isEqualTo(counted.sumOf { it.saving.minor })
+        assertThat(result.total.minor).isEqualTo(counted.sumOf { it.saving?.minor ?: 0L })
         assertThat(SavingsInsights.totalYearlySaving(result.lines.map { it.insight }, eur)).isEqualTo(result.total)
     }
 
