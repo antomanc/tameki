@@ -17,6 +17,9 @@ import java.io.File
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -62,7 +65,11 @@ class AutoBackupWorkerTest : DbTestRule() {
     fun writesEncryptedBackupAndRecordsSuccess() = runTest {
         accounts.upsert(Account(name = "Card", currency = eur, type = AccountType.CARD))
         val folder = File(context.cacheDir, "auto_backups").also { it.mkdirs() }
-        backup.scheduleAutoBackup(folder.toURI().toString(), "secret".toCharArray())
+        // Configured directly, not through scheduleAutoBackup: that enqueues the periodic work,
+        // which the test WorkManager starts at once, and a second worker running beside this one
+        // is not what this test checks.
+        passwordStore.save("secret".toCharArray())
+        settings.setAutoBackupFolderUri(folder.toURI().toString())
 
         val worker = TestListenableWorkerBuilder<AutoBackupWorker>(context).build()
         val result = worker.doWork()
@@ -73,6 +80,27 @@ class AutoBackupWorkerTest : DbTestRule() {
         assertThat(files.single().name).contains("tameki-autobackup-")
         assertThat(settings.observeAutoBackupLastSuccessAt().first()).isEqualTo(Instant.parse("2026-11-18T12:00:00Z"))
         assertThat(settings.observeAutoBackupLastFailureAt().first()).isNull()
+    }
+
+    @Test
+    fun overlappingRunsEachWriteTheirOwnCopy() = runTest {
+        accounts.upsert(Account(name = "Card", currency = eur, type = AccountType.CARD))
+        val folder = File(context.cacheDir, "auto_backups_overlap").also { it.mkdirs() }
+        passwordStore.save("secret".toCharArray())
+        settings.setAutoBackupFolderUri(folder.toURI().toString())
+
+        // Several runs at once: none may delete another's export under it.
+        val results = (1..RUNS).map {
+            async(Dispatchers.Default) { TestListenableWorkerBuilder<AutoBackupWorker>(context).build().doWork() }
+        }.awaitAll()
+
+        assertThat(results.toSet()).containsExactly(ListenableWorker.Result.success())
+        assertThat(folder.listFiles { f -> f.name.endsWith(".tameki") }?.toList().orEmpty()).hasSize(1)
+        assertThat(context.cacheDir.listFiles { f -> f.name.startsWith("auto_backup_") && f.isFile }.orEmpty()).isEmpty()
+    }
+
+    private companion object {
+        const val RUNS = 8
     }
 
     @Test

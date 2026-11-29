@@ -52,7 +52,9 @@ class AutoBackupWorker(
             }
             val today = LocalDate.now(clock).format(DATE_FMT)
             val fileName = "tameki-autobackup-$today.tameki"
-            val temp = File(applicationContext.cacheDir, "auto_backup_tmp.tameki")
+            // Unique per run: a fixed name let two overlapping runs export into the same file and
+            // delete it under each other, so one copied a missing file and answered Retry.
+            val temp = File.createTempFile("auto_backup_", ".tameki", applicationContext.cacheDir)
             try {
                 impl.export(temp, password)
                 if (isFileScheme) {
