@@ -345,7 +345,11 @@ private fun LazyListScope.homeSummaryItems(
                         onAction = onInsightAction,
                         onDismiss = onDismissInsight,
                         // The card's yearly figure is money in the summary too.
-                        yearlySaving = shown.insight.yearlySaving.takeUnless { state.balancesHidden },
+                        // A price rise is a warning, so it never reads as a saving.
+                        yearlySaving = shown.insight.yearlySaving
+                            .takeUnless { shown.insight is Insight.PriceIncrease || state.balancesHidden },
+                        yearlyIncrease = shown.insight.yearlySaving
+                            .takeIf { shown.insight is Insight.PriceIncrease && !state.balancesHidden },
                         categoryKey = shown.categoryKey,
                     )
                 }

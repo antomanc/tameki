@@ -10,6 +10,7 @@ import dev.antomanc.tameki.core.model.entity.BudgetPeriod
 import dev.antomanc.tameki.core.model.entity.Cycle
 import dev.antomanc.tameki.core.model.entity.CycleUnit
 import dev.antomanc.tameki.core.model.entity.Goal
+import dev.antomanc.tameki.core.model.entity.PricePoint
 import dev.antomanc.tameki.core.model.entity.Recurring
 import dev.antomanc.tameki.core.model.entity.RecurringType
 import dev.antomanc.tameki.core.model.entity.Worth
@@ -32,6 +33,7 @@ class InsightsViewModelTest {
         goals: FakeGoalRepository = FakeGoalRepository(),
         categories: FakeCategoryRepository = FakeCategoryRepository(),
         snoozes: FakeSnoozeRepository = FakeSnoozeRepository(),
+        exchangeRates: FakeExchangeRates = FakeExchangeRates(),
     ) = InsightsViewModel(
         transactions = transactions,
         recurrings = recurrings,
@@ -40,7 +42,7 @@ class InsightsViewModelTest {
         categories = categories,
         settings = FakeSettingsRepository(),
         snoozes = snoozes,
-        exchangeRates = FakeExchangeRates(),
+        exchangeRates = exchangeRates,
         clock = clock,
     )
 
@@ -70,6 +72,124 @@ class InsightsViewModelTest {
             val state = loaded()
             assertThat(state.insights.map { it.id }).containsAtLeast("unused-1", "annual-1")
             assertThat(state.totalYearlySaving.minor).isEqualTo(13188)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `the hero total is the breakdown's counted lines and names what it left out`() = runTest {
+        val recurring = Recurring(
+            id = 1,
+            type = RecurringType.SUBSCRIPTION,
+            name = "Spotify",
+            amount = money(1099),
+            cycle = Cycle(1, CycleUnit.MONTH),
+            startDate = today.minusMonths(12),
+            nextDate = today.plusDays(3),
+            worth = Worth.UNUSED,
+            annualAlternative = money(9990),
+        )
+        val vm = viewModel(recurrings = FakeRecurringRepository(listOf(recurring)))
+
+        vm.uiState.test {
+            val state = loaded()
+            val savings = state.savings
+            assertThat(state.totalYearlySaving).isEqualTo(savings.total)
+            assertThat(savings.total.minor).isEqualTo(savings.counted.sumOf { it.saving.minor })
+            assertThat(savings.counted.map { it.action }).containsExactly(SavingsActionUi.Cancel("Spotify"))
+            val annual = savings.notCounted.single()
+            assertThat(annual.action).isEqualTo(SavingsActionUi.SwitchAnnual("Spotify"))
+            assertThat(annual.status).isEqualTo(
+                SavingsLineStatusUi.Overlapped(countedBy = SavingsActionUi.Cancel("Spotify"), sameAmount = false),
+            )
+            assertThat(annual.calculation?.result).isEqualTo(money(3198))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a price rise shows as a warning and stays out of the hero`() = runTest {
+        val recurring = Recurring(
+            id = 1,
+            type = RecurringType.SUBSCRIPTION,
+            name = "Netflix",
+            amount = money(1299),
+            cycle = Cycle(1, CycleUnit.MONTH),
+            startDate = today.minusMonths(12),
+            nextDate = today.plusDays(3),
+            priceHistory = listOf(
+                PricePoint(money(1099), today.minusMonths(12)),
+                PricePoint(money(1299), today.minusDays(5)),
+            ),
+        )
+        val vm = viewModel(recurrings = FakeRecurringRepository(listOf(recurring)))
+
+        vm.uiState.test {
+            val state = loaded()
+            val card = state.insights.single { it.id == "price-1" }
+            assertThat(card.saving).isNull()
+            assertThat(card.yearlyIncrease).isEqualTo(money(2400))
+            assertThat(state.totalYearlySaving.isZero).isTrue()
+            assertThat(state.savings.notCounted.single().status).isEqualTo(SavingsLineStatusUi.WarningOnly)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a plan in another currency counts once its rate is known, and is listed apart until then`() = runTest {
+        val usd = dev.antomanc.tameki.core.model.CurrencyCode("USD")
+        val recurring = Recurring(
+            id = 1,
+            type = RecurringType.SUBSCRIPTION,
+            name = "ChatGPT",
+            amount = money(2000, usd),
+            cycle = Cycle(1, CycleUnit.MONTH),
+            startDate = today.minusMonths(12),
+            nextDate = today.plusDays(3),
+            worth = Worth.UNUSED,
+            annualAlternative = money(20000, usd),
+        )
+        val rates = FakeExchangeRates()
+        val vm = viewModel(recurrings = FakeRecurringRepository(listOf(recurring)), exchangeRates = rates)
+
+        vm.uiState.test {
+            val missing = loaded()
+            assertThat(missing.totalYearlySaving.isZero).isTrue()
+            // Cancelling (US$240) wins over switching (US$40): the notice lists the plan once.
+            assertThat(missing.savings.unconverted).containsExactly(money(24000, usd))
+            assertThat(missing.savings.lines.first().status).isEqualTo(SavingsLineStatusUi.NoRate)
+
+            rates.setManualRate(usd, eur, "0.5", today.minusDays(1))
+            var converted = awaitItem()
+            while (converted.savings.unconverted.isNotEmpty()) converted = awaitItem()
+            assertThat(converted.totalYearlySaving).isEqualTo(money(12000))
+            assertThat(converted.savings.counted.single().action).isEqualTo(SavingsActionUi.Cancel("ChatGPT"))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `snoozing the counted action lets the other one on that plan count`() = runTest {
+        val recurring = Recurring(
+            id = 1,
+            type = RecurringType.SUBSCRIPTION,
+            name = "Spotify",
+            amount = money(1099),
+            cycle = Cycle(1, CycleUnit.MONTH),
+            startDate = today.minusMonths(12),
+            nextDate = today.plusDays(3),
+            worth = Worth.UNUSED,
+            annualAlternative = money(9990),
+        )
+        val vm = viewModel(recurrings = FakeRecurringRepository(listOf(recurring)))
+
+        vm.uiState.test {
+            assertThat(loaded().totalYearlySaving.minor).isEqualTo(13188)
+            vm.snooze("unused-1")
+            var state = awaitItem()
+            while (state.totalYearlySaving.minor == 13188L) state = awaitItem()
+            assertThat(state.totalYearlySaving.minor).isEqualTo(3198)
+            assertThat(state.savings.counted.single().action).isEqualTo(SavingsActionUi.SwitchAnnual("Spotify"))
             cancelAndIgnoreRemainingEvents()
         }
     }

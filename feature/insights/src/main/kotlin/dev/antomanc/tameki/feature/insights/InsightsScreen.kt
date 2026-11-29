@@ -16,6 +16,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Icon
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -58,6 +63,7 @@ import dev.antomanc.tameki.core.model.budget.Pace
 import dev.antomanc.tameki.core.model.budget.PaceStatus
 import dev.antomanc.tameki.core.model.entity.BudgetPeriod
 import dev.antomanc.tameki.core.model.entity.Worth
+import dev.antomanc.tameki.core.model.insight.SavingsCalculation
 import dev.antomanc.tameki.core.ui.components.PartialTotalNotice
 import dev.antomanc.tameki.core.ui.components.AmountText
 import dev.antomanc.tameki.core.ui.components.CategoryBar
@@ -125,6 +131,7 @@ private sealed interface Sheet {
     data class Budget(val id: Long?) : Sheet
     data class Goal(val id: Long?) : Sheet
     data class AddMoney(val goal: GoalUi) : Sheet
+    data object Breakdown : Sheet
 }
 
 /**
@@ -206,24 +213,44 @@ fun InsightsScreen(
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
             val twoColumn = maxWidth >= 840.dp
             val primaryItems: LazyListScope.() -> Unit = {
-                if (!state.totalYearlySaving.isZero) {
+                // A total of zero with savings still waiting for a rate is partial, not empty.
+                if (!state.totalYearlySaving.isZero || state.savings.unconverted.isNotEmpty()) {
                     item(key = "hero") {
                         val formatter = rememberMoneyFormatter(baseCurrency = state.currency)
                         Column {
-                            Text(
-                                text = stringResource(R.string.insights_hero_label),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            AmountText(
-                                amount = state.totalYearlySaving,
-                                style = TamekiType.hero,
-                                color = MaterialTheme.tamekiColors.leaf,
-                                dimMinorUnits = true,
-                                omitZeroMinorUnits = true,
-                            )
+                            // The figure opens the lines that make it up.
+                            Column(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable(
+                                        onClickLabel = stringResource(R.string.insights_breakdown_open),
+                                        role = Role.Button,
+                                        onClick = { sheet = Sheet.Breakdown },
+                                    ),
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = stringResource(R.string.insights_hero_label),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                                AmountText(
+                                    amount = state.totalYearlySaving,
+                                    style = TamekiType.hero,
+                                    color = MaterialTheme.tamekiColors.leaf,
+                                    dimMinorUnits = true,
+                                    omitZeroMinorUnits = true,
+                                )
+                            }
                             PartialTotalNotice(
-                                unconverted = state.unconverted,
+                                unconverted = state.savings.unconverted,
                                 formatter = formatter,
                                 onRefreshRates = onRefreshRates,
                             )
@@ -249,6 +276,7 @@ fun InsightsScreen(
                             body = copy.body,
                             actionLabel = actionLabel(card.kind),
                             yearlySaving = card.saving,
+                            yearlyIncrease = card.yearlyIncrease,
                             onAction = {
                                 when (val action = card.action) {
                                     is InsightAction.OpenSubscription -> onOpenSubscription(action.id)
@@ -325,7 +353,15 @@ fun InsightsScreen(
                     )
                 }
                 item(key = "months_chart") {
-                    MonthlyBars(bars = state.months.map { MonthBar(monthLabel(it.month), it.amount) })
+                    Column {
+                        MonthlyBars(bars = state.months.map { MonthBar(monthLabel(it.month), it.amount) })
+                        // Movements with no rate are left out of the bars, and the chart says so.
+                        PartialTotalNotice(
+                            unconverted = state.unconvertedSpending,
+                            formatter = rememberMoneyFormatter(baseCurrency = state.currency),
+                            onRefreshRates = onRefreshRates,
+                        )
+                    }
                 }
 
                 item(key = "categories_header") {
@@ -426,6 +462,11 @@ fun InsightsScreen(
                 },
             )
         }
+        Sheet.Breakdown -> SavingsBreakdownSheet(
+            savings = state.savings,
+            onDismiss = { sheet = Sheet.None },
+            onRefreshRates = onRefreshRates,
+        )
         is Sheet.AddMoney -> AddMoneySheet(
             goal = current.goal,
             currency = state.currency,
@@ -732,7 +773,7 @@ internal fun sampleInsightsState(today: LocalDate = LocalDate.of(2026, 11, 18)):
         loading = false,
         currency = eur,
         today = today,
-        totalYearlySaving = money(78516),
+        savings = sampleSavingsBreakdown(),
         insights = listOf(
             InsightCardUi(
                 id = "unused-4",
@@ -817,5 +858,64 @@ internal fun sampleInsightsState(today: LocalDate = LocalDate.of(2026, 11, 18)):
             CategoryOptionUi(14, "Svago", "entertainment"),
             CategoryOptionUi(19, "Streaming", "streaming"),
         ),
+    )
+}
+
+/**
+ * The sample hero's lines: DAZN, Disney+ and Spotify from the cards plus a coffee habit, with the
+ * Spotify yearly plan left out because cancelling it saves more. The total is their sum.
+ */
+internal fun sampleSavingsBreakdown(): SavingsBreakdownUi {
+    val eur = CurrencyCode("EUR")
+    fun money(minor: Long) = Money(minor, eur)
+    fun yearly(price: Long, result: Long, sharedWith: Int = 1) = SavingsCalculation.YearlyCost(
+        price = money(price),
+        timesPerYear = java.math.BigDecimal(12),
+        sharedWith = sharedWith,
+        result = money(result),
+    )
+    val dazn = SavingsActionUi.Cancel("DAZN")
+    val lines = listOf(
+        SavingsLineUi("unused-4", dazn, money(41988), yearly(3499, 41988), SavingsLineStatusUi.Counted),
+        SavingsLineUi(
+            "frequent-Bar Centrale",
+            SavingsActionUi.Habit("Bar Centrale"),
+            money(22260),
+            SavingsCalculation.Habit(money(3710), 50, money(22260)),
+            SavingsLineStatusUi.Counted,
+            estimate = true,
+        ),
+        SavingsLineUi(
+            "trial-3",
+            SavingsActionUi.StopTrial("Disney+"),
+            money(10788),
+            yearly(899, 10788),
+            SavingsLineStatusUi.Counted,
+        ),
+        SavingsLineUi(
+            "annual-2",
+            SavingsActionUi.SwitchAnnual("Spotify"),
+            money(3480),
+            SavingsCalculation.AnnualSwitch(yearly(1099, 13188), money(9708), money(3480)),
+            SavingsLineStatusUi.Counted,
+        ),
+        SavingsLineUi(
+            "annual-4",
+            SavingsActionUi.SwitchAnnual("DAZN"),
+            money(11988),
+            SavingsCalculation.AnnualSwitch(yearly(3499, 41988), money(30000), money(11988)),
+            SavingsLineStatusUi.Overlapped(countedBy = dazn, sameAmount = false),
+        ),
+        SavingsLineUi(
+            "price-2",
+            SavingsActionUi.PriceRise("Spotify"),
+            money(2400),
+            SavingsCalculation.PriceRise(money(899), money(1099), java.math.BigDecimal(12), 1, money(2400)),
+            SavingsLineStatusUi.WarningOnly,
+        ),
+    )
+    return SavingsBreakdownUi(
+        total = money(lines.filter { it.status == SavingsLineStatusUi.Counted }.sumOf { it.saving.minor }),
+        lines = lines,
     )
 }

@@ -82,4 +82,27 @@
     <string name="insights_deleted">Deleted</string>
     <string name="insights_undo">Undo</string>
     <string name="insights_cancel">Cancel</string>
+    <string name="insights_breakdown_open">Show breakdown</string>
+    <string name="insights_breakdown_not_counted">Not counted</string>
+    <string name="insights_breakdown_cancel">Cancel %1$s</string>
+    <string name="insights_breakdown_trial">End the %1$s trial</string>
+    <string name="insights_breakdown_annual">Switch %1$s to the yearly plan</string>
+    <string name="insights_breakdown_overlap">Drop the overlap: %1$s</string>
+    <string name="insights_breakdown_overlap_unnamed">Drop one overlapping subscription</string>
+    <string name="insights_breakdown_habit">Fewer small purchases: %1$s</string>
+    <string name="insights_breakdown_increase">+%1$s</string>
+    <string name="insights_breakdown_estimate">%1$s · estimate</string>
+    <string name="insights_breakdown_reason_larger">“%1$s” saves more on the same subscription</string>
+    <string name="insights_breakdown_reason_same">Same subscription as “%1$s”, counted once</string>
+    <string name="insights_breakdown_reason_warning">A warning, not a saving: it counts when you cancel or switch plan</string>
+    <string name="insights_breakdown_reason_rate">No exchange rate yet</string>
+    <string name="insights_calc_habit">12 × %1$s × %2$d%%</string>
+    <!-- Calculation notation, identical in every language. -->
+    <string name="insights_calc_times" translatable="false">%1$s × %2$s</string>
+    <string name="insights_calc_shared" translatable="false">%1$s ÷ %2$d</string>
+    <string name="insights_calc_times_shared" translatable="false">%1$s × (%2$s ÷ %3$d)</string>
+    <string name="insights_calc_minus" translatable="false">%1$s − %2$s</string>
+    <string name="insights_calc_equals" translatable="false">%1$s = %2$s</string>
+    <string name="insights_calc_rise" translatable="false">%1$s × (%2$s − %3$s)</string>
+    <string name="insights_calc_rise_shared" translatable="false">%1$s × ((%2$s − %3$s) ÷ %4$d)</string>
 </resources>

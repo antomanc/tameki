@@ -82,4 +82,19 @@
     <string name="insights_deleted">Eliminato</string>
     <string name="insights_undo">Annulla</string>
     <string name="insights_cancel">Annulla</string>
+    <string name="insights_breakdown_open">Mostra il dettaglio</string>
+    <string name="insights_breakdown_not_counted">Non conteggiati</string>
+    <string name="insights_breakdown_cancel">Disdici %1$s</string>
+    <string name="insights_breakdown_trial">Chiudi la prova di %1$s</string>
+    <string name="insights_breakdown_annual">Passa all\'annuale: %1$s</string>
+    <string name="insights_breakdown_overlap">Togli il doppione: %1$s</string>
+    <string name="insights_breakdown_overlap_unnamed">Togli un abbonamento doppio</string>
+    <string name="insights_breakdown_habit">Meno piccoli acquisti: %1$s</string>
+    <string name="insights_breakdown_increase">+%1$s</string>
+    <string name="insights_breakdown_estimate">%1$s · stima</string>
+    <string name="insights_breakdown_reason_larger">«%1$s» fa risparmiare di più sullo stesso abbonamento</string>
+    <string name="insights_breakdown_reason_same">Stesso abbonamento di «%1$s», conta una volta</string>
+    <string name="insights_breakdown_reason_warning">Un avviso, non un risparmio: conta se disdici o cambi piano</string>
+    <string name="insights_breakdown_reason_rate">Manca il cambio</string>
+    <string name="insights_calc_habit">12 × %1$s × %2$d%%</string>
 </resources>

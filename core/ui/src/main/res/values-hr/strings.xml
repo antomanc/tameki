@@ -20,6 +20,7 @@
 
     <!-- Kartica uvida -->
     <string name="ui_insight_yearly_amount">%1$s/god.</string>
+    <string name="ui_insight_yearly_increase">+%1$s/god.</string>
 
     <!-- Redci -->
     <string name="ui_category_suggested">Predloženo</string>

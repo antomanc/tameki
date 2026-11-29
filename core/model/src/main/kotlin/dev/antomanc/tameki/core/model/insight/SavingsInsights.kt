@@ -188,6 +188,7 @@ object SavingsInsights {
                 count = group.size,
                 monthly = monthly,
                 yearlySaving = saving,
+                savingPercent = rules.smallFrequentSavingPercent,
             )
         }
         return out
@@ -212,34 +213,9 @@ object SavingsInsights {
     }
 
     /**
-     * The headline "you could save" figure. Several insights can point at the same subscription
-     * (unused, overlapping, trial ending), so each recurring payment counts once, at its largest
-     * saving; overlaps count only for subscriptions not already counted.
+     * The headline "you could save" figure: the total of [SavingsBreakdown.compose], so every
+     * screen that shows it agrees with the breakdown behind it.
      */
-    fun totalYearlySaving(insights: List<Insight>, currency: CurrencyCode): Money {
-        val perRecurring = mutableMapOf<Long, Long>()
-        var other = 0L
-        // Single-subscription insights first, so an overlap never double-counts one of them.
-        for (insight in insights.sortedBy { it is Insight.OverlappingSubscriptions }) {
-            val saving = insight.yearlySaving ?: continue
-            if (saving.currency != currency) continue
-            val ids = when (insight) {
-                is Insight.UnusedSubscription -> listOf(insight.recurringId)
-                is Insight.AnnualPlanSaving -> listOf(insight.recurringId)
-                is Insight.PriceIncrease -> listOf(insight.recurringId)
-                is Insight.TrialEnding -> listOf(insight.recurringId)
-                is Insight.OverlappingSubscriptions -> insight.recurringIds
-                else -> emptyList()
-            }
-            if (ids.isEmpty()) {
-                other += saving.minor
-            } else if (insight is Insight.OverlappingSubscriptions) {
-                if (ids.none { it in perRecurring }) perRecurring[ids.min()] = saving.minor
-            } else {
-                val id = ids.single()
-                perRecurring[id] = maxOf(perRecurring[id] ?: 0L, saving.minor)
-            }
-        }
-        return Money(other + perRecurring.values.sum(), currency)
-    }
+    fun totalYearlySaving(insights: List<Insight>, currency: CurrencyCode): Money =
+        SavingsBreakdown.compose(insights, recurrings = emptyList(), currency = currency).total
 }

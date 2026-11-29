@@ -20,6 +20,7 @@
 
     <!-- Insight card -->
     <string name="ui_insight_yearly_amount">%1$s/yr</string>
+    <string name="ui_insight_yearly_increase">+%1$s/yr</string>
 
     <!-- Rows -->
     <string name="ui_category_suggested">Suggested</string>

@@ -46,6 +46,8 @@ import dev.antomanc.tameki.core.ui.theme.tamekiColors
  *
  * @param yearlySaving the estimated saving. It must come from real data; null hides the amount
  *   instead of inventing a number.
+ * @param yearlyIncrease a price rise over a year, shown in amber as "+€24/anno" instead of a
+ *   saving: a warning never reads as money kept. Ignored when [yearlySaving] is set.
  * @param onDismiss dismisses (or snoozes) the insight. Always available: nothing nags twice.
  */
 @Composable
@@ -58,6 +60,7 @@ fun InsightCard(
     modifier: Modifier = Modifier,
     yearlySaving: Money? = null,
     categoryKey: String = "other",
+    yearlyIncrease: Money? = null,
 ) {
     val spacing = MaterialTheme.spacing
     val formatter = rememberMoneyFormatter()
@@ -65,6 +68,13 @@ fun InsightCard(
     val stackSaving = fontScale > 1.5f
     val savingText = yearlySaving?.let {
         stringResource(R.string.ui_insight_yearly_amount, formatter.formatWhole(it))
+    } ?: yearlyIncrease?.let {
+        stringResource(R.string.ui_insight_yearly_increase, formatter.formatWhole(it))
+    }
+    val savingColor = if (yearlySaving != null) {
+        MaterialTheme.tamekiColors.leafInk
+    } else {
+        MaterialTheme.tamekiColors.amberInk
     }
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -98,7 +108,7 @@ fun InsightCard(
                                 text = savingText,
                                 modifier = Modifier.fillMaxWidth(),
                                 style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.tamekiColors.leafInk,
+                                color = savingColor,
                                 textAlign = TextAlign.End,
                                 softWrap = false,
                             )
@@ -116,7 +126,7 @@ fun InsightCard(
                                 Text(
                                     text = savingText,
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.tamekiColors.leafInk,
+                                    color = savingColor,
                                     maxLines = 1,
                                     softWrap = false,
                                 )

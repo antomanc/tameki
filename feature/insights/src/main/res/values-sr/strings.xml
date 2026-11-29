@@ -84,4 +84,19 @@
     <string name="insights_deleted">Обрисано</string>
     <string name="insights_undo">Поништи</string>
     <string name="insights_cancel">Откажи</string>
+    <string name="insights_breakdown_open">Прикажи детаље</string>
+    <string name="insights_breakdown_not_counted">Није урачунато</string>
+    <string name="insights_breakdown_cancel">Откажите %1$s</string>
+    <string name="insights_breakdown_trial">Откажите пробни период за %1$s</string>
+    <string name="insights_breakdown_annual">Пређите на годишњи план за %1$s</string>
+    <string name="insights_breakdown_overlap">Уклоните преклапање: %1$s</string>
+    <string name="insights_breakdown_overlap_unnamed">Откажите једну од претплата које се преклапају</string>
+    <string name="insights_breakdown_habit">Мање ситних куповина: %1$s</string>
+    <string name="insights_breakdown_increase">+%1$s</string>
+    <string name="insights_breakdown_estimate">%1$s · процена</string>
+    <string name="insights_breakdown_reason_larger">„%1$s“ доноси већу уштеду на истој претплати</string>
+    <string name="insights_breakdown_reason_same">Иста претплата као „%1$s“, рачуна се једном</string>
+    <string name="insights_breakdown_reason_warning">Упозорење, а не уштеда: рачуна се ако откажете или промените план</string>
+    <string name="insights_breakdown_reason_rate">Још нема курса</string>
+    <string name="insights_calc_habit">12 × %1$s × %2$d %%</string>
 </resources>

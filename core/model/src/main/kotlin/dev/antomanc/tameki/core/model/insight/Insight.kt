@@ -84,6 +84,8 @@ sealed interface Insight {
         override val yearlySaving: Money,
         override val severity: Severity = Severity.LOW,
         val estimate: Boolean = true,
+        /** The share of the projected yearly spend counted as [yearlySaving] ([InsightRules.smallFrequentSavingPercent]). */
+        val savingPercent: Int = 50,
     ) : Insight {
         override val id: String get() = "frequent-$merchantOrCategory"
 

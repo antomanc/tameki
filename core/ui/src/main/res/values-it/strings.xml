@@ -20,6 +20,7 @@
 
     <!-- Scheda del risparmio -->
     <string name="ui_insight_yearly_amount">%1$s/anno</string>
+    <string name="ui_insight_yearly_increase">+%1$s/anno</string>
 
     <!-- Righe -->
     <string name="ui_category_suggested">Suggerita</string>

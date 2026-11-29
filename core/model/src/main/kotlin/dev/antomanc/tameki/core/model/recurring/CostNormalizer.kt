@@ -74,15 +74,19 @@ object CostNormalizer {
         return Money(multiplyHalfEven(amount.minor, factor), amount.currency)
     }
 
-    private fun scaleToYear(amount: Money, cycle: Cycle): Money {
-        val factor = when (cycle.unit) {
-            CycleUnit.DAY -> BigDecimal("365.25").divide(BigDecimal(cycle.every), 16, RoundingMode.HALF_EVEN)
-            CycleUnit.WEEK -> BigDecimal("52.1785").divide(BigDecimal(cycle.every), 16, RoundingMode.HALF_EVEN)
-            CycleUnit.MONTH -> BigDecimal(12).divide(BigDecimal(cycle.every), 16, RoundingMode.HALF_EVEN)
-            CycleUnit.YEAR -> BigDecimal.ONE.divide(BigDecimal(cycle.every), 16, RoundingMode.HALF_EVEN)
-        }
-        return Money(multiplyHalfEven(amount.minor, factor), amount.currency)
+    /**
+     * How many renewals of [cycle] fall in a year (12 for monthly, 52.1785 for weekly), the factor
+     * [yearly] multiplies by. Exposed so a calculation shown to the user uses the same number.
+     */
+    fun timesPerYear(cycle: Cycle): BigDecimal = when (cycle.unit) {
+        CycleUnit.DAY -> BigDecimal("365.25").divide(BigDecimal(cycle.every), 16, RoundingMode.HALF_EVEN)
+        CycleUnit.WEEK -> BigDecimal("52.1785").divide(BigDecimal(cycle.every), 16, RoundingMode.HALF_EVEN)
+        CycleUnit.MONTH -> BigDecimal(12).divide(BigDecimal(cycle.every), 16, RoundingMode.HALF_EVEN)
+        CycleUnit.YEAR -> BigDecimal.ONE.divide(BigDecimal(cycle.every), 16, RoundingMode.HALF_EVEN)
     }
+
+    private fun scaleToYear(amount: Money, cycle: Cycle): Money =
+        Money(multiplyHalfEven(amount.minor, timesPerYear(cycle)), amount.currency)
 
     private fun divideHalfEven(minor: Long, divisor: Long): Long =
         BigDecimal.valueOf(minor)

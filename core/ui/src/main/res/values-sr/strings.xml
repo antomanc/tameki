@@ -20,6 +20,7 @@
 
     <!-- Картица са увидима -->
     <string name="ui_insight_yearly_amount">%1$s/годишње</string>
+    <string name="ui_insight_yearly_increase">+%1$s/годишње</string>
 
     <!-- Ставке -->
     <string name="ui_category_suggested">Предложено</string>

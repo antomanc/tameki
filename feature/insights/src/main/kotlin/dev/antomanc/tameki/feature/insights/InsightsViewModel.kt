@@ -18,8 +18,12 @@ import dev.antomanc.tameki.core.model.entity.Transaction
 import dev.antomanc.tameki.core.model.entity.TransactionKind
 import dev.antomanc.tameki.core.model.entity.Worth
 import dev.antomanc.tameki.core.model.insight.InsightInput
+import dev.antomanc.tameki.core.model.insight.Insight
 import dev.antomanc.tameki.core.model.insight.InsightRules
+import dev.antomanc.tameki.core.model.insight.SavingsBreakdown
+import dev.antomanc.tameki.core.model.insight.SavingsCalculation
 import dev.antomanc.tameki.core.model.insight.SavingsInsights
+import dev.antomanc.tameki.core.model.insight.SavingsLineStatus
 import dev.antomanc.tameki.core.model.money.baseWithRateUpdates
 import dev.antomanc.tameki.core.model.money.ExchangeRates
 import dev.antomanc.tameki.core.model.money.sumConvertingDated
@@ -85,7 +89,54 @@ data class InsightCardUi(
     val action: InsightAction,
     /** The core:ui category hue/icon key the card wears, or "other". */
     val categoryKey: String = "other",
+    /** A price rise over a year, shown as a warning: it is never a saving on its own. */
+    val yearlyIncrease: Money? = null,
 )
+
+/** The action one breakdown line stands for, named after the plan or habit it acts on. */
+sealed interface SavingsActionUi {
+    data class Cancel(val name: String) : SavingsActionUi
+    data class StopTrial(val name: String) : SavingsActionUi
+    data class SwitchAnnual(val name: String) : SavingsActionUi
+    /** [name] is the cheaper plan of the overlap, the one the saving drops; null when unknown. */
+    data class DropOverlap(val name: String?) : SavingsActionUi
+    data class PriceRise(val name: String) : SavingsActionUi
+    /** [label] is the merchant or category; null for uncategorized purchases. */
+    data class Habit(val label: String?) : SavingsActionUi
+}
+
+/** Whether a line adds to the total and, when it does not, why. */
+sealed interface SavingsLineStatusUi {
+    data object Counted : SavingsLineStatusUi
+    /** Another action on the same plan counts instead; [sameAmount] when both save the same. */
+    data class Overlapped(val countedBy: SavingsActionUi, val sameAmount: Boolean) : SavingsLineStatusUi
+    data object WarningOnly : SavingsLineStatusUi
+    data object NoRate : SavingsLineStatusUi
+}
+
+/** One line of the breakdown: the action, its yearly figure and how it is reached. */
+data class SavingsLineUi(
+    val id: String,
+    val action: SavingsActionUi,
+    val saving: Money,
+    val calculation: SavingsCalculation?,
+    val status: SavingsLineStatusUi,
+    val estimate: Boolean = false,
+)
+
+/**
+ * The hero total and everything behind it, from one [SavingsBreakdown]: the screen reads the
+ * figure from here, so the number and its breakdown cannot disagree.
+ */
+data class SavingsBreakdownUi(
+    val total: Money,
+    val lines: List<SavingsLineUi> = emptyList(),
+    /** Savings left out for lack of an exchange rate; the partial-total notice lists these. */
+    val unconverted: List<Money> = emptyList(),
+) {
+    val counted: List<SavingsLineUi> get() = lines.filter { it.status == SavingsLineStatusUi.Counted }
+    val notCounted: List<SavingsLineUi> get() = lines.filter { it.status != SavingsLineStatusUi.Counted }
+}
 
 /** A budget row: the pace numbers the bar needs, already in the base currency. */
 data class BudgetUi(
@@ -130,17 +181,21 @@ data class InsightsUiState(
     val loading: Boolean = true,
     val currency: CurrencyCode = CurrencyCode("EUR"),
     val today: LocalDate = LocalDate.of(1970, 1, 1),
-    val totalYearlySaving: Money = Money.zero(CurrencyCode("EUR")),
+    val savings: SavingsBreakdownUi = SavingsBreakdownUi(total = Money.zero(CurrencyCode("EUR"))),
     val insights: List<InsightCardUi> = emptyList(),
     val budgets: List<BudgetUi> = emptyList(),
     val goals: List<GoalUi> = emptyList(),
     val months: List<MonthSpend> = emptyList(),
     val categories: List<CategorySpend> = emptyList(),
     val categoryOptions: List<CategoryOptionUi> = emptyList(),
-    val unconverted: List<Money> = emptyList(),
+    /** Movements with no exchange rate, left out of the spending charts. */
+    val unconvertedSpending: List<Money> = emptyList(),
     /** The delete its snackbar can still undo, or null. A new token is a new snackbar. */
     val undoToken: Long? = null,
-)
+) {
+    /** The hero figure: always the breakdown's own total. */
+    val totalYearlySaving: Money get() = savings.total
+}
 
 /**
  * Builds the Save screen from repositories. Insight rules stay in [InsightRules]; the ranking and
@@ -351,7 +406,6 @@ class InsightsViewModel(
         val trailingStart = monthStart.minusMonths(3)
         val trailing = inRange(trailingStart, monthStart.minusDays(1))
 
-        val recurringById = core.recurrings.associateBy { it.id }
         val categoryById = core.categories.associateBy { it.id }
 
         val budgetRows = core.budgets
@@ -361,9 +415,13 @@ class InsightsViewModel(
 
         // Without any recorded expense a "streak" would be an invention, not a fact.
         val streak = if (expenses.isEmpty()) 0 else noSpendStreak(expenses, day)
+        // Plans in the base currency, so their savings can add up; a plan with no rate keeps its
+        // own currency and its saving is listed as left out, never dropped.
+        val recurrings = core.recurrings.map { toBase(it, currency, day) }
+        val recurringById = recurrings.associateBy { it.id }
         val insights = SavingsInsights.compute(
             InsightInput(
-                recurrings = core.recurrings,
+                recurrings = recurrings,
                 transactionsThisMonth = thisMonth,
                 transactionsTrailingThreeMonths = trailing,
                 budgets = core.budgets,
@@ -385,12 +443,13 @@ class InsightsViewModel(
                 )
             }
             .take(MaxCards)
+        val breakdown = SavingsBreakdown.compose(insights, recurrings, currency)
 
         return InsightsUiState(
             loading = false,
             currency = currency,
             today = day,
-            totalYearlySaving = SavingsInsights.totalYearlySaving(insights, currency),
+            savings = breakdownUi(breakdown, recurringById, categoryById),
             insights = cards,
             budgets = budgetRows,
             goals = core.goals.map {
@@ -401,8 +460,79 @@ class InsightsViewModel(
             categoryOptions = core.categories
                 .filter { it.kind == CategoryKind.EXPENSE }
                 .map { CategoryOptionUi(it.id, it.resolvedName(), it.icon) },
-            unconverted = unconverted,
+            unconvertedSpending = unconverted,
         )
+    }
+
+    /**
+     * [recurring] with its price, yearly plan and price history in [base], or unchanged when a
+     * rate is missing: a half-converted plan would compare euros with dollars.
+     */
+    private suspend fun toBase(recurring: Recurring, base: CurrencyCode, day: LocalDate): Recurring {
+        if (recurring.amount.currency == base) return recurring
+        val amount = exchangeRates.toBaseOrNull(recurring.amount, base, day) ?: return recurring
+        val annual = recurring.annualAlternative?.let {
+            exchangeRates.toBaseOrNull(it, base, day) ?: return recurring
+        }
+        val history = recurring.priceHistory.map { point ->
+            point.copy(amount = exchangeRates.toBaseOrNull(point.amount, base, day) ?: return recurring)
+        }
+        return recurring.copy(amount = amount, annualAlternative = annual, priceHistory = history)
+    }
+
+    private fun breakdownUi(
+        breakdown: SavingsBreakdown,
+        recurringById: Map<Long, Recurring>,
+        categoryById: Map<Long, Category>,
+    ): SavingsBreakdownUi {
+        val actions = breakdown.lines.associate { it.insight.id to action(it.insight, recurringById, categoryById) }
+        return SavingsBreakdownUi(
+            total = breakdown.total,
+            lines = breakdown.lines.mapNotNull { line ->
+                val action = actions[line.insight.id] ?: return@mapNotNull null
+                SavingsLineUi(
+                    id = line.insight.id,
+                    action = action,
+                    saving = line.saving,
+                    calculation = line.calculation,
+                    status = when (val status = line.status) {
+                        SavingsLineStatus.Counted -> SavingsLineStatusUi.Counted
+                        SavingsLineStatus.NoRate -> SavingsLineStatusUi.NoRate
+                        SavingsLineStatus.WarningOnly -> SavingsLineStatusUi.WarningOnly
+                        is SavingsLineStatus.Overlapped -> {
+                            val countedBy = actions[status.countedInsightId] ?: return@mapNotNull null
+                            SavingsLineStatusUi.Overlapped(countedBy, status.sameAmount)
+                        }
+                    },
+                    estimate = (line.insight as? Insight.SmallFrequentSpend)?.estimate == true,
+                )
+            },
+            unconverted = breakdown.unconverted,
+        )
+    }
+
+    private fun action(
+        insight: Insight,
+        recurringById: Map<Long, Recurring>,
+        categoryById: Map<Long, Category>,
+    ): SavingsActionUi? {
+        fun name(id: Long) = recurringById[id]?.name
+        return when (insight) {
+            is Insight.UnusedSubscription -> name(insight.recurringId)?.let(SavingsActionUi::Cancel)
+            is Insight.TrialEnding -> name(insight.recurringId)?.let(SavingsActionUi::StopTrial)
+            is Insight.AnnualPlanSaving -> name(insight.recurringId)?.let(SavingsActionUi::SwitchAnnual)
+            is Insight.PriceIncrease -> name(insight.recurringId)?.let(SavingsActionUi::PriceRise)
+            is Insight.OverlappingSubscriptions -> SavingsActionUi.DropOverlap(
+                SavingsBreakdown.overlapTarget(insight, recurringById)?.name,
+            )
+            is Insight.SmallFrequentSpend -> SavingsActionUi.Habit(
+                insight.merchant ?: insight.categoryId?.let { categoryById[it]?.resolvedName() },
+            )
+            is Insight.CategorySpike,
+            is Insight.BudgetAtRisk,
+            is Insight.NoSpendStreak,
+            -> null
+        }
     }
 
     private fun budgetRow(budget: Budget, expenses: List<Transaction>, today: LocalDate): BudgetUi {
@@ -481,7 +611,8 @@ class InsightsViewModel(
                 InsightCardUi(
                     id = insight.id,
                     kind = InsightKind.PriceIncrease(name, insight.old, insight.new),
-                    saving = insight.yearlySaving,
+                    saving = null,
+                    yearlyIncrease = insight.yearlySaving,
                     action = InsightAction.OpenSubscription(insight.recurringId),
                     categoryKey = recurringCategoryKey(insight.recurringId),
                 )

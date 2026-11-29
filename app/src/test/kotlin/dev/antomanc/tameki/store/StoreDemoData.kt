@@ -39,6 +39,10 @@ import dev.antomanc.tameki.feature.insights.InsightAction
 import dev.antomanc.tameki.feature.insights.InsightCardUi
 import dev.antomanc.tameki.feature.insights.InsightKind
 import dev.antomanc.tameki.feature.insights.InsightsUiState
+import dev.antomanc.tameki.feature.insights.SavingsActionUi
+import dev.antomanc.tameki.feature.insights.SavingsBreakdownUi
+import dev.antomanc.tameki.feature.insights.SavingsLineStatusUi
+import dev.antomanc.tameki.feature.insights.SavingsLineUi
 import dev.antomanc.tameki.feature.insights.MonthSpend
 import dev.antomanc.tameki.feature.subscriptions.CostPeriod
 import dev.antomanc.tameki.feature.subscriptions.RecurringRowUi
@@ -380,7 +384,24 @@ internal object StoreFixture {
             loading = false,
             currency = eur,
             today = today,
-            totalYearlySaving = totalYearlySaving,
+            // The hero reads its figure from the breakdown, so the store shot keeps the same total.
+            savings = SavingsBreakdownUi(
+                total = totalYearlySaving,
+                lines = listOf(
+                    SavingsLineUi(
+                        "unused-${prime.id}", SavingsActionUi.Cancel("Prime Video"), primeSaving, null,
+                        SavingsLineStatusUi.Counted,
+                    ),
+                    SavingsLineUi(
+                        "unused-${gym.id}", SavingsActionUi.Cancel(gym.name(locale)), gymSaving, null,
+                        SavingsLineStatusUi.Counted,
+                    ),
+                    SavingsLineUi(
+                        "annual-${spotify.id}", SavingsActionUi.SwitchAnnual("Spotify"), spotifyAnnualSaving, null,
+                        SavingsLineStatusUi.Counted,
+                    ),
+                ),
+            ),
             insights = insights,
             budgets = listOf(
                 BudgetUi(

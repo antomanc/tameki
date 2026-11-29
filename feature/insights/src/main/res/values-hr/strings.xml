@@ -84,4 +84,19 @@
     <string name="insights_deleted">Obrisano</string>
     <string name="insights_undo">Poništi</string>
     <string name="insights_cancel">Odustani</string>
+    <string name="insights_breakdown_open">Prikaži detalje</string>
+    <string name="insights_breakdown_not_counted">Nije uračunato</string>
+    <string name="insights_breakdown_cancel">Otkaži %1$s</string>
+    <string name="insights_breakdown_trial">Otkaži probno razdoblje za %1$s</string>
+    <string name="insights_breakdown_annual">Prebaci %1$s na godišnji plan</string>
+    <string name="insights_breakdown_overlap">Ukloni preklapanje: %1$s</string>
+    <string name="insights_breakdown_overlap_unnamed">Otkaži jednu od pretplata koje se preklapaju</string>
+    <string name="insights_breakdown_habit">Manje sitnih kupnji: %1$s</string>
+    <string name="insights_breakdown_increase">+%1$s</string>
+    <string name="insights_breakdown_estimate">%1$s · procjena</string>
+    <string name="insights_breakdown_reason_larger">„%1$s” donosi veću uštedu na istoj pretplati</string>
+    <string name="insights_breakdown_reason_same">Ista pretplata kao „%1$s”, računa se jednom</string>
+    <string name="insights_breakdown_reason_warning">Upozorenje, a ne ušteda: računa se ako otkažeš ili promijeniš plan</string>
+    <string name="insights_breakdown_reason_rate">Još nema tečaja</string>
+    <string name="insights_calc_habit">12 × %1$s × %2$d %%</string>
 </resources>
