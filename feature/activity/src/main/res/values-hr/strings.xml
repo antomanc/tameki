@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:tools="http://schemas.android.com/tools">
+<resources>
     <string name="activity_title">Aktivnosti</string>
     <string name="activity_search">Pretraži</string>
     <string name="activity_filters">Filtri</string>
@@ -59,10 +59,9 @@
     <string name="activity_save">Spremi</string>
     <string name="activity_saved_splits_scaled">Spremljeno · podijeljeni iznosi su preračunati</string>
     <string name="activity_saved_splits_dropped">Spremljeno · podjela je uklonjena zbog promjene vrste</string>
-    <plurals name="activity_split_note" tools:ignore="UnusedQuantity">
+    <plurals name="activity_split_note">
         <item quantity="one">Podijeljeno na %1$d kategoriju · promjena iznosa proporcionalno ga preračunava</item>
         <item quantity="few">Podijeljeno na %1$d kategorije · promjena iznosa proporcionalno ih preračunava</item>
-        <item quantity="many">Podijeljeno na %1$d kategorija · promjena iznosa proporcionalno ih preračunava</item>
         <item quantity="other">Podijeljeno na %1$d kategorija · promjena iznosa proporcionalno ih preračunava</item>
     </plurals>
     <string name="activity_receipt_engine_heuristic">Pravila za prepoznavanje teksta</string>

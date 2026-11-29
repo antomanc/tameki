@@ -27,8 +27,10 @@
     <string name="settings_theme_dark">Тамна</string>
     <string name="settings_dynamic_color">Динамичке боје</string>
     <string name="settings_language">Језик</string>
-    <string name="settings_lang_en">Енглески</string>
-    <string name="settings_lang_it">Италијански</string>
+    <string name="settings_lang_en">English</string>
+    <string name="settings_lang_it">Italiano</string>
+    <string name="settings_lang_sr">Српски</string>
+    <string name="settings_lang_hr">Hrvatski</string>
     <string name="settings_lang_system">Језик система</string>
     <string name="settings_biometric_lock">Закључавање отиском прста</string>
     <string name="settings_biometric_on">Закључавање отиском прста · Укључено</string>
@@ -144,7 +146,7 @@
     <string name="settings_export_failed">Извоз није успео</string>
     <string name="settings_accounts">Рачуни</string>
     <string name="settings_categories">Категорије</string>
-    <string name="settings_silent_saves">Дозволи чување</string>
+    <string name="settings_silent_saves">Дозволи чување без потврде</string>
     <string name="settings_automation_docs">Документација за аутоматизацију</string>
     <string name="settings_about_value">О апликацији · v%1$s</string>
     <string name="settings_version">Верзија %1$s</string>

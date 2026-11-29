@@ -4,14 +4,14 @@
     <string name="app_kanji">貯め木</string>
     <string name="nav_home">Danas</string>
     <string name="nav_activity">Aktivnosti</string>
-    <string name="nav_subscriptions">Pretplate</string>
+    <string name="nav_subscriptions">Ponavljanja</string>
     <string name="nav_insights">Ušteda</string>
     <string name="nav_add">Novi trošak</string>
     <string name="fab_quick_add">Brzi unos</string>
     <string name="fab_menu">Dodaj ili uvezi</string>
     <string name="fab_scan_receipt">Skeniraj račun</string>
     <string name="fab_paste_ai">Zalijepi iz AI-ja</string>
-    <string name="fab_new_recurring">Nova pretplata</string>
+    <string name="fab_new_recurring">Novo ponavljanje</string>
     <string name="app_notification_permission_rationale">Za podsjetnike je potrebno dopuštenje za obavijesti</string>
     <string name="app_automation_channel">Automatizacija</string>
     <string name="app_automation_added">Dodano automatizacijom</string>

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:tools="http://schemas.android.com/tools">
+<resources>
     <!-- Kartica Ušteda -->
     <string name="insights_title">Ušteda</string>
     <string name="insights_hero_label">Moguća godišnja ušteda</string>
@@ -24,10 +24,9 @@
     <string name="insights_card_price">%1$s sada košta više</string>
     <string name="insights_card_price_body">%1$s → %2$s</string>
     <string name="insights_card_trial">Probno razdoblje za %1$s istječe danas</string>
-    <plurals name="insights_card_trial_days" tools:ignore="UnusedQuantity">
+    <plurals name="insights_card_trial_days">
         <item quantity="one">Probno razdoblje za %1$s istječe sutra</item>
         <item quantity="few">Probno razdoblje za %1$s istječe za %2$d dana</item>
-        <item quantity="many">Probno razdoblje za %1$s istječe za %2$d dana</item>
         <item quantity="other">Probno razdoblje za %1$s istječe za %2$d dana</item>
     </plurals>
     <string name="insights_card_spike">%1$s: rast od %2$d%%</string>
@@ -36,10 +35,9 @@
     <string name="insights_card_frequent_body">Oko %1$s mjesečno. Procjena.</string>
     <string name="insights_card_budget">%1$s ide brže od plana</string>
     <string name="insights_card_budget_body">%1$s potrošeno, %2$s očekivano.</string>
-    <plurals name="insights_card_streak" tools:ignore="UnusedQuantity">
+    <plurals name="insights_card_streak">
         <item quantity="one">%1$d dan bez potrošnje</item>
         <item quantity="few">%1$d dana bez potrošnje</item>
-        <item quantity="many">%1$d dana bez potrošnje</item>
         <item quantity="other">%1$d dana bez potrošnje</item>
     </plurals>
 

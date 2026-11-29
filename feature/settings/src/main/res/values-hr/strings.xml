@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:tools="http://schemas.android.com/tools">
+<resources>
     <string name="settings_title">Postavke</string>
     <string name="settings_navigate_up">Natrag</string>
     <string name="settings_save">Spremi</string>
@@ -29,6 +29,8 @@
     <string name="settings_language">Jezik</string>
     <string name="settings_lang_en">English</string>
     <string name="settings_lang_it">Italiano</string>
+    <string name="settings_lang_sr">Српски</string>
+    <string name="settings_lang_hr">Hrvatski</string>
     <string name="settings_lang_system">Sustav</string>
     <string name="settings_biometric_lock">Otključavanje otiskom prsta</string>
     <string name="settings_biometric_on">Otključavanje otiskom prsta · Uključeno</string>
@@ -115,16 +117,14 @@
     <string name="settings_csv_not_mapped">Nije povezano</string>
     <string name="settings_csv_required">Obavezno</string>
     <string name="settings_csv_import_action">Uvezi</string>
-    <plurals name="settings_csv_rows" tools:ignore="UnusedQuantity">
+    <plurals name="settings_csv_rows">
         <item quantity="one">%1$d redak</item>
         <item quantity="few">%1$d retka</item>
-        <item quantity="many">%1$d redaka</item>
         <item quantity="other">%1$d redaka</item>
     </plurals>
-    <plurals name="settings_csv_problems" tools:ignore="UnusedQuantity">
+    <plurals name="settings_csv_problems">
         <item quantity="one">%1$d problem</item>
         <item quantity="few">%1$d problema</item>
-        <item quantity="many">%1$d problema</item>
         <item quantity="other">%1$d problema</item>
     </plurals>
     <string name="settings_csv_problem_line">Redak %1$d · %2$s</string>
@@ -146,7 +146,7 @@
     <string name="settings_export_failed">Izvoz nije uspio</string>
     <string name="settings_accounts">Računi</string>
     <string name="settings_categories">Kategorije</string>
-    <string name="settings_silent_saves">Dopusti tiho spremanje</string>
+    <string name="settings_silent_saves">Dopusti spremanje bez potvrde</string>
     <string name="settings_automation_docs">Dokumentacija za automatizaciju</string>
     <string name="settings_about_value">O aplikaciji · v%1$s</string>
     <string name="settings_version">Verzija %1$s</string>

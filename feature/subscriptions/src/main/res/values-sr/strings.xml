@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:tools="http://schemas.android.com/tools">
+<resources>
     <!-- Картица честих плаћања -->
-    <string name="subs_title">Претплате</string>
+    <string name="subs_title">Понављања</string>
     <string name="subs_period_month">Месечно</string>
     <string name="subs_period_year">Годишње</string>
-    <string name="subs_period_switch_yearly">Месечна. Додирните за приказ годишњег износа.</string>
-    <string name="subs_period_switch_monthly">Годишња. Додирните за приказ месечног износа.</string>
+    <string name="subs_period_switch_yearly">Месечни трошак. Додирните за приказ годишњег износа.</string>
+    <string name="subs_period_switch_monthly">Годишњи трошак. Додирните за приказ месечног износа.</string>
     <plurals name="subs_count_subscriptions">
         <item quantity="one">%d претплата</item>
         <item quantity="few">%d претплате</item>
@@ -39,7 +39,7 @@
     <string name="subs_strip_a11y">Наредних 30 дана, број дана са обновом: %1$d</string>
     <string name="subs_day_a11y">%1$s</string>
     <string name="subs_day_renewal_a11y">%1$s, обнова</string>
-    <string name="subs_empty_title">Нема претплата</string>
+    <string name="subs_empty_title">Нема ставки које се понављају</string>
     <string name="subs_empty_body">Додајте Netflix, чланарину за теретану или рачун за телефон.</string>
     <string name="subs_empty_action">Додај претплату</string>
     <string name="subs_empty_filtered">Нема ставки у овом филтеру</string>
@@ -64,22 +64,22 @@
     <string name="subs_cycle_every_week">сваке недеље</string>
     <string name="subs_cycle_every_day">сваког дана</string>
     <plurals name="subs_cycle_every_months">
-        <item quantity="one" tools:ignore="ImpliedQuantity">сваког месеца</item>
+        <item quantity="one">на сваки %d месец</item>
         <item quantity="few">на свака %d месеца</item>
         <item quantity="other">на сваких %d месеци</item>
     </plurals>
     <plurals name="subs_cycle_every_years">
-        <item quantity="one" tools:ignore="ImpliedQuantity">сваке године</item>
+        <item quantity="one">на сваку %d годину</item>
         <item quantity="few">на сваке %d године</item>
         <item quantity="other">на сваких %d година</item>
     </plurals>
     <plurals name="subs_cycle_every_weeks">
-        <item quantity="one" tools:ignore="ImpliedQuantity">сваке недеље</item>
+        <item quantity="one">на сваку %d недељу</item>
         <item quantity="few">на сваке %d недеље</item>
         <item quantity="other">на сваких %d недеља</item>
     </plurals>
     <plurals name="subs_cycle_every_days">
-        <item quantity="one" tools:ignore="ImpliedQuantity">сваког дана</item>
+        <item quantity="one">на сваки %d дан</item>
         <item quantity="few">на свака %d дана</item>
         <item quantity="other">на сваких %d дана</item>
     </plurals>
@@ -87,7 +87,7 @@
     <string name="subs_detail_cycle">%1$s · %2$s</string>
 
     <!-- Додавање / измена -->
-    <string name="subs_edit_title_new">Нова претплата</string>
+    <string name="subs_edit_title_new">Ново понављање</string>
     <string name="subs_edit_title_edit">Измени</string>
     <string name="subs_dialog_cancel">Откажи</string>
     <string name="subs_name">Назив</string>

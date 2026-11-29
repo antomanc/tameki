@@ -1,27 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:tools="http://schemas.android.com/tools">
+<resources>
     <!-- Kartica Ponavljajuće -->
-    <string name="subs_title">Pretplate i računi</string>
+    <string name="subs_title">Ponavljanja</string>
     <string name="subs_period_month">Mjesečno</string>
     <string name="subs_period_year">Godišnje</string>
     <string name="subs_period_switch_yearly">Mjesečni trošak. Dodirni za godišnji ukupni iznos.</string>
     <string name="subs_period_switch_monthly">Godišnji trošak. Dodirni za mjesečni ukupni iznos.</string>
-    <plurals name="subs_count_subscriptions" tools:ignore="UnusedQuantity">
+    <plurals name="subs_count_subscriptions">
         <item quantity="one">%d pretplata</item>
         <item quantity="few">%d pretplate</item>
-        <item quantity="many">%d pretplata</item>
         <item quantity="other">%d pretplata</item>
     </plurals>
     <plurals name="subs_count_bills">
         <item quantity="one">%d račun</item>
         <item quantity="few">%d računa</item>
-        <item quantity="many">%d računa</item>
         <item quantity="other">%d računa</item>
     </plurals>
-    <plurals name="subs_count_income" tools:ignore="UnusedQuantity">
+    <plurals name="subs_count_income">
         <item quantity="one">%d prihod</item>
         <item quantity="few">%d prihoda</item>
-        <item quantity="many">%d prihoda</item>
         <item quantity="other">%d prihoda</item>
     </plurals>
     <string name="subs_upcoming">Slijedi</string>
@@ -42,7 +39,7 @@
     <string name="subs_strip_a11y">Sljedećih 30 dana, %1$d dana obnove</string>
     <string name="subs_day_a11y">%1$s</string>
     <string name="subs_day_renewal_a11y">%1$s, obnova</string>
-    <string name="subs_empty_title">Nema pretplata</string>
+    <string name="subs_empty_title">Nema ponavljajućih stavki</string>
     <string name="subs_empty_body">Dodaj Netflix, teretanu ili račun za mobitel.</string>
     <string name="subs_empty_action">Dodaj pretplatu</string>
     <string name="subs_empty_filtered">Nema ničega u ovom filtru</string>
@@ -52,51 +49,45 @@
     <string name="subs_relative_today">danas</string>
     <string name="subs_relative_tomorrow">sutra</string>
     <string name="subs_relative_overdue">kasni</string>
-    <plurals name="subs_relative_in_days" tools:ignore="UnusedQuantity">
+    <plurals name="subs_relative_in_days">
         <item quantity="one">za %d dan</item>
         <item quantity="few">za %d dana</item>
-        <item quantity="many">za %d dana</item>
         <item quantity="other">za %d dana</item>
     </plurals>
-    <plurals name="subs_relative_days_late" tools:ignore="UnusedQuantity">
+    <plurals name="subs_relative_days_late">
         <item quantity="one">kasni %d dan</item>
         <item quantity="few">kasni %d dana</item>
-        <item quantity="many">kasni %d dana</item>
         <item quantity="other">kasni %d dana</item>
     </plurals>
     <string name="subs_cycle_every_month">svaki mjesec</string>
     <string name="subs_cycle_every_year">svake godine</string>
     <string name="subs_cycle_every_week">svaki tjedan</string>
     <string name="subs_cycle_every_day">svaki dan</string>
-    <plurals name="subs_cycle_every_months" tools:ignore="UnusedQuantity">
-        <item quantity="one" tools:ignore="ImpliedQuantity">svaki mjesec</item>
+    <plurals name="subs_cycle_every_months">
+        <item quantity="one">svaki %d mjesec</item>
         <item quantity="few">svaka %d mjeseca</item>
-        <item quantity="many">svakih %d mjeseci</item>
         <item quantity="other">svakih %d mjeseci</item>
     </plurals>
-    <plurals name="subs_cycle_every_years" tools:ignore="UnusedQuantity">
-        <item quantity="one" tools:ignore="ImpliedQuantity">svake godine</item>
+    <plurals name="subs_cycle_every_years">
+        <item quantity="one">svaku %d godinu</item>
         <item quantity="few">svake %d godine</item>
-        <item quantity="many">svakih %d godina</item>
         <item quantity="other">svakih %d godina</item>
     </plurals>
-    <plurals name="subs_cycle_every_weeks" tools:ignore="UnusedQuantity">
-        <item quantity="one" tools:ignore="ImpliedQuantity">svaki tjedan</item>
+    <plurals name="subs_cycle_every_weeks">
+        <item quantity="one">svaki %d tjedan</item>
         <item quantity="few">svaka %d tjedna</item>
-        <item quantity="many">svakih %d tjedana</item>
         <item quantity="other">svakih %d tjedana</item>
     </plurals>
-    <plurals name="subs_cycle_every_days" tools:ignore="UnusedQuantity">
-        <item quantity="one" tools:ignore="ImpliedQuantity">svaki dan</item>
+    <plurals name="subs_cycle_every_days">
+        <item quantity="one">svaki %d dan</item>
         <item quantity="few">svaka %d dana</item>
-        <item quantity="many">svakih %d dana</item>
         <item quantity="other">svakih %d dana</item>
     </plurals>
     <string name="subs_detail_year">%1$s godišnje</string>
     <string name="subs_detail_cycle">%1$s · %2$s</string>
 
     <!-- Dodavanje / uređivanje -->
-    <string name="subs_edit_title_new">Nove pretplate</string>
+    <string name="subs_edit_title_new">Novo ponavljanje</string>
     <string name="subs_edit_title_edit">Uredi</string>
     <string name="subs_dialog_cancel">Odustani</string>
     <string name="subs_name">Naziv</string>
@@ -122,20 +113,18 @@
     <string name="subs_type_income">Prihod</string>
     <string name="subs_reminder">Podsjetnik</string>
     <string name="subs_reminder_off">Bez podsjetnika</string>
-    <plurals name="subs_reminder_days" tools:ignore="UnusedQuantity">
+    <plurals name="subs_reminder_days">
         <item quantity="one">%d dan prije</item>
         <item quantity="few">%d dana prije</item>
-        <item quantity="many">%d dana prije</item>
         <item quantity="other">%d dana prije</item>
     </plurals>
     <string name="subs_auto_log">Bilježi svaku naplatu</string>
     <string name="subs_auto_log_hint">Dodaje naplatu u Aktivnosti kada se dogodi.</string>
     <string name="subs_annual_alternative">Cijena godišnjeg plana</string>
     <string name="subs_shared_with">Dijeljeno s</string>
-    <plurals name="subs_people" tools:ignore="UnusedQuantity">
+    <plurals name="subs_people">
         <item quantity="one">%d osoba</item>
         <item quantity="few">%d osobe</item>
-        <item quantity="many">%d osoba</item>
         <item quantity="other">%d osoba</item>
     </plurals>
     <string name="subs_cancel_url">Poveznica za otkazivanje</string>
@@ -181,25 +170,22 @@
     <string name="subs_review_cancelled">Pretplata je otkazana</string>
     <string name="subs_review_undo">Poništi</string>
     <string name="subs_review_summary_title">Gotovo</string>
-    <plurals name="subs_review_summary_cancelled" tools:ignore="UnusedQuantity">
+    <plurals name="subs_review_summary_cancelled">
         <item quantity="one">%d otkazana</item>
         <item quantity="few">%d otkazane</item>
-        <item quantity="many">%d otkazanih</item>
         <item quantity="other">%d otkazanih</item>
     </plurals>
-    <plurals name="subs_review_summary_kept" tools:ignore="UnusedQuantity">
+    <plurals name="subs_review_summary_kept">
         <item quantity="one">%d zadržana</item>
         <item quantity="few">%d zadržane</item>
-        <item quantity="many">%d zadržanih</item>
         <item quantity="other">%d zadržanih</item>
     </plurals>
     <string name="subs_review_summary_none">Ovaj put ništa nije otkazano.</string>
     <string name="subs_review_finish">Gotovo</string>
     <string name="subs_review_saving">Moguća godišnja ušteda</string>
-    <plurals name="subs_review_rarely_summary" tools:ignore="UnusedQuantity">
+    <plurals name="subs_review_rarely_summary">
         <item quantity="one">%d rijetko korištena</item>
         <item quantity="few">%d rijetko korištene</item>
-        <item quantity="many">%d rijetko korištenih</item>
         <item quantity="other">%d rijetko korištenih</item>
     </plurals>
     <string name="subs_review_empty_title">Nema ničega za pregled</string>

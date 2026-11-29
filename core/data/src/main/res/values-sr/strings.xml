@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="data_renewal_channel_name">Обнoвe претплата</string>
+    <string name="data_renewal_channel_name">Обнове претплата</string>
     <string name="data_renewal_channel_description">Подсети ме пре обнове претплате и истека пробног периода</string>
-    <string name="data_renewal_title">Предстојеће обновe</string>
+    <string name="data_renewal_title">Предстојећа обнова</string>
     <string name="data_renewal_body">%1$s се обнавља %2$s</string>
     <string name="data_trial_title">Истек пробног периода</string>
     <string name="data_trial_body">Пробни период за %1$s истиче %2$s</string>

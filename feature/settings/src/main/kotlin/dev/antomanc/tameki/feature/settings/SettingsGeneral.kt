@@ -23,15 +23,19 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.CurrencyExchange
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
@@ -48,6 +52,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.biometric.BiometricManager
@@ -79,7 +85,7 @@ internal fun GeneralSection(
     val spacing = MaterialTheme.spacing
     val locale = LocalConfiguration.current.locales[0]
     var pickingCurrency by remember { mutableStateOf(false) }
-    val selectedLangTag = remember(context, locale) { currentAppLocaleTag(context) }
+    var selectedLangTag by remember(context, locale) { mutableStateOf(currentAppLocaleTag(context)) }
 
     Column(
         Modifier
@@ -146,24 +152,11 @@ internal fun GeneralSection(
 
         SwitchRow(stringResource(R.string.settings_dynamic_color), state.dynamicColor, onSetDynamicColor)
 
-        Text(stringResource(R.string.settings_language), style = MaterialTheme.typography.titleSmall)
-        val langOptions = listOf(null, "it", "en")
-        val selectedLang = langOptions.firstOrNull { tag ->
-            when (tag) {
-                null -> selectedLangTag == null
-                else -> selectedLangTag?.startsWith(tag, ignoreCase = true) == true
-            }
-        }
-        ConnectedToggleGroup(
-            options = langOptions,
-            selected = selectedLang,
-            onSelect = { tag -> setAppLocales(context, tag) },
-            label = { tag ->
-                when (tag) {
-                    "it" -> stringResource(R.string.settings_lang_it)
-                    "en" -> stringResource(R.string.settings_lang_en)
-                    else -> stringResource(R.string.settings_lang_system)
-                }
+        LanguagePicker(
+            selectedTag = selectedLangTag,
+            onSelect = { tag ->
+                setAppLocales(context, tag)
+                selectedLangTag = currentAppLocaleTag(context)
             },
         )
     }
@@ -280,6 +273,50 @@ internal fun GeneralSection(
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LanguagePicker(selectedTag: String?, onSelect: (String?) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val languages = mapOf(
+        null to R.string.settings_lang_system,
+        "it" to R.string.settings_lang_it,
+        "en" to R.string.settings_lang_en,
+        "sr" to R.string.settings_lang_sr,
+        "hr" to R.string.settings_lang_hr,
+    )
+    val selectedLabel = languages[selectedTag] ?: R.string.settings_lang_system
+
+    Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.between)) {
+        Text(stringResource(R.string.settings_language), style = MaterialTheme.typography.titleSmall)
+        Box {
+            OutlinedButton(
+                onClick = { expanded = true },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(selectedLabel), modifier = Modifier.weight(1f, fill = false))
+                Icon(imageVector = Icons.Default.ArrowDropDown, contentDescription = null)
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                languages.forEach { (tag, label) ->
+                    val isSelected = label == selectedLabel
+                    DropdownMenuItem(
+                        text = { Text(stringResource(label)) },
+                        onClick = {
+                            expanded = false
+                            if (!isSelected) onSelect(tag)
+                        },
+                        modifier = Modifier.semantics { selected = isSelected },
+                        trailingIcon = if (isSelected) {
+                            { Icon(imageVector = Icons.Default.Check, contentDescription = null) }
+                        } else {
+                            null
+                        },
+                    )
                 }
             }
         }

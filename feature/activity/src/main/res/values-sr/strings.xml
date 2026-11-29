@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedQuantity">
+<resources>
     <string name="activity_title">Активности</string>
     <string name="activity_search">Претрага</string>
     <string name="activity_filters">Филтери</string>
@@ -15,7 +15,7 @@
     <string name="activity_source_notification">Обавештења</string>
     <string name="activity_source_ai_import">AI увоз</string>
     <string name="activity_source_automation">Аутоматизација</string>
-    <string name="activity_source_recurring">Честа плаћања</string>
+    <string name="activity_source_recurring">Понављајућа трансакција</string>
     <string name="activity_source_csv_import">CSV увоз</string>
     <string name="activity_source_opening_balance">Почетно стање</string>
     <string name="activity_period_any">Било који период</string>
@@ -59,10 +59,9 @@
     <string name="activity_save">Сачувај</string>
     <string name="activity_saved_splits_scaled">Сачувано · износи по категоријама су прерачунати</string>
     <string name="activity_saved_splits_dropped">Сачувано · расподела је уклоњена због промене типа трансакције</string>
-    <plurals name="activity_split_note" tools:ignore="MissingQuantity">
+    <plurals name="activity_split_note">
         <item quantity="one">Подељено на %1$d категорију · промена износа пропорционално прерачунава износе</item>
         <item quantity="few">Подељено на %1$d категорије · промена износа пропорционално прерачунава износе</item>
-        <item quantity="many">Подељено на %1$d категорија · промена износа пропорционално прерачунава износе</item>
         <item quantity="other">Подељено на %1$d категорија · промена износа пропорционално прерачунава износе</item>
     </plurals>
     <string name="activity_receipt_engine_heuristic">Правила за препознавање текста</string>

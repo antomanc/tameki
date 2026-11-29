@@ -60,11 +60,25 @@ internal fun relativeDateLabel(date: LocalDate, today: LocalDate): String {
 
 /** "every month", "every 3 months", "every year" — the billing cycle in words. */
 @Composable
-internal fun cycleLabel(cycle: Cycle): String = when (cycle.unit) {
-    CycleUnit.MONTH -> pluralStringResource(R.plurals.subs_cycle_every_months, cycle.every, cycle.every)
-    CycleUnit.YEAR -> pluralStringResource(R.plurals.subs_cycle_every_years, cycle.every, cycle.every)
-    CycleUnit.WEEK -> pluralStringResource(R.plurals.subs_cycle_every_weeks, cycle.every, cycle.every)
-    CycleUnit.DAY -> pluralStringResource(R.plurals.subs_cycle_every_days, cycle.every, cycle.every)
+internal fun cycleLabel(cycle: Cycle): String {
+    // The plural category "one" also includes counts like 21 in Serbian and Croatian.
+    if (cycle.every == 1) {
+        return stringResource(
+            when (cycle.unit) {
+                CycleUnit.MONTH -> R.string.subs_cycle_every_month
+                CycleUnit.YEAR -> R.string.subs_cycle_every_year
+                CycleUnit.WEEK -> R.string.subs_cycle_every_week
+                CycleUnit.DAY -> R.string.subs_cycle_every_day
+            },
+        )
+    }
+    val plural = when (cycle.unit) {
+        CycleUnit.MONTH -> R.plurals.subs_cycle_every_months
+        CycleUnit.YEAR -> R.plurals.subs_cycle_every_years
+        CycleUnit.WEEK -> R.plurals.subs_cycle_every_weeks
+        CycleUnit.DAY -> R.plurals.subs_cycle_every_days
+    }
+    return pluralStringResource(plural, cycle.every, cycle.every)
 }
 
 @Composable
