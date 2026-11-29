@@ -3,6 +3,8 @@ package dev.antomanc.tameki.core.model.money
 import dev.antomanc.tameki.core.model.CurrencyCode
 import dev.antomanc.tameki.core.model.Money
 import java.time.LocalDate
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 /**
  * Converts Money across currencies for aggregations and EUR-equivalent insight thresholds.
@@ -20,4 +22,10 @@ interface ExchangeRates {
 
     /** Best-effort refresh of ECB/Frankfurter daily rates; never throws to callers that ignore the result. */
     suspend fun refreshRemoteRates(base: CurrencyCode = CurrencyCode("EUR")): Boolean
+
+    /**
+     * Emits a new value whenever stored rates change, so totals computed with a missing rate can
+     * recompute once it arrives. Combine it with the data a total is built from.
+     */
+    val updates: Flow<Long> get() = flowOf(0L)
 }

@@ -20,6 +20,7 @@ import dev.antomanc.tameki.core.model.entity.Worth
 import dev.antomanc.tameki.core.model.insight.InsightInput
 import dev.antomanc.tameki.core.model.insight.InsightRules
 import dev.antomanc.tameki.core.model.insight.SavingsInsights
+import dev.antomanc.tameki.core.model.money.baseWithRateUpdates
 import dev.antomanc.tameki.core.model.money.ExchangeRates
 import dev.antomanc.tameki.core.model.money.sumConverting
 import dev.antomanc.tameki.core.model.money.toBaseOrNull
@@ -179,16 +180,6 @@ class InsightsViewModel(
     private val pendingDelete = MutableStateFlow<PendingDelete?>(null)
     private var nextToken = 0L
 
-    init {
-        // Rates refresh once per base currency, never inside the build: every database write
-        // would otherwise wait on the network before the screen could update.
-        viewModelScope.launch {
-            settings.observeBaseCurrency().distinctUntilChanged().collect { currency ->
-                runCatchingCancellable { exchangeRates.refreshRemoteRates(currency) }
-            }
-        }
-    }
-
     private val core: Flow<Core> = combine(
         recurrings.observeAll(),
         budgets.observeAll(),
@@ -212,7 +203,8 @@ class InsightsViewModel(
     val uiState: StateFlow<InsightsUiState> = combine(
         core,
         expensesWindow,
-        settings.observeBaseCurrency(),
+        // Conversions answer from the cache; missing rates load in the background and re-emit here.
+        exchangeRates.baseWithRateUpdates(settings.observeBaseCurrency()),
         snoozes.observeSnoozed(today),
         pendingDelete,
     ) { core, transactions, currency, snoozed, pending ->
@@ -234,6 +226,11 @@ class InsightsViewModel(
     )
 
     /** Puts one card away for 30 days. The date is stored, so it returns without a scheduler. */
+    /** «Aggiorna cambio» beside a partial total: the screen follows through [ExchangeRates.updates]. */
+    fun refreshRates() {
+        viewModelScope.launch { runCatchingCancellable { exchangeRates.refreshRemoteRates() } }
+    }
+
     fun snooze(insightId: String) {
         viewModelScope.launch { snoozes.snooze(insightId, today.plusDays(30)) }
     }

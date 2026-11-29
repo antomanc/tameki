@@ -1,5 +1,6 @@
 package dev.antomanc.tameki.feature.subscriptions
 
+import dev.antomanc.tameki.core.ui.components.PartialTotalNotice
 import dev.antomanc.tameki.core.ui.components.DelayedLoading
 import dev.antomanc.tameki.core.ui.brand.Brand
 import dev.antomanc.tameki.core.ui.brand.BrandCatalog
@@ -107,6 +108,7 @@ fun SubscriptionsRoute(
         onTypeFilter = viewModel::setTypeFilter,
         onStatusFilter = viewModel::setStatusFilter,
         onClearFilters = viewModel::clearFilters,
+        onRefreshRates = viewModel::refreshRates,
         onOpenSubscription = onOpenSubscription,
         onAddRecurring = onAddRecurring,
         onReview = onReviewSubscriptions,
@@ -130,6 +132,7 @@ fun SubscriptionsScreen(
     onTypeFilter: (RecurringType?) -> Unit,
     onStatusFilter: (StatusFilter) -> Unit,
     onClearFilters: () -> Unit,
+    onRefreshRates: () -> Unit = {},
     onOpenSubscription: (Long) -> Unit,
     onAddRecurring: () -> Unit,
     onReview: () -> Unit,
@@ -236,17 +239,12 @@ fun SubscriptionsScreen(
                         animateChanges = true,
                         contentDescription = "${formatter.format(state.total, omitZeroFraction = true)}. $periodHint",
                     )
-                    state.unconverted.forEach { amount ->
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = stringResource(
-                                dev.antomanc.tameki.core.ui.R.string.ui_unconverted_amount,
-                                formatter.format(amount),
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    PartialTotalNotice(
+                        unconverted = state.unconverted,
+                        formatter = formatter,
+                        onRefreshRates = onRefreshRates,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
                     val countLabels = buildList {
                         if (state.subscriptionCount > 0) {
                             add(

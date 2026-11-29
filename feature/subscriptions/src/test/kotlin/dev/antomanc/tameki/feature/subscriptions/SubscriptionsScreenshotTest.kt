@@ -47,6 +47,13 @@ class SubscriptionsScreenshotTest {
         val screens = listOf<Pair<String, @Composable () -> Unit>>(
             "list" to { SubscriptionsScreenSample() },
             "list_status" to { SubscriptionsScreenSample(sampleSubscriptionsStatePaused()) },
+            "list_partial" to {
+                SubscriptionsScreenSample(
+                    sampleSubscriptionsState().copy(
+                        unconverted = listOf(dev.antomanc.tameki.core.model.Money(1_000, dev.antomanc.tameki.core.model.CurrencyCode("USD"))),
+                    ),
+                )
+            },
             "detail" to { DetailSample() },
             "edit" to { EditSample() },
             "review" to { ReviewSample() },

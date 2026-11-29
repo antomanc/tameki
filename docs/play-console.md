@@ -44,8 +44,8 @@ Answers, with the reasoning, so the form can be filled consistently:
 
 What actually crosses the network:
 
-- `api.frankfurter.dev` receives a base currency code when exchange rates are refreshed, and the
-  request exposes the usual connection metadata (IP address) to that server. No identifier,
+- `api.frankfurter.dev` receives a request for the ECB euro rates (plus a one-month date range when
+  a past movement needs older rates), and the request exposes the usual connection metadata (IP address) to that server. No identifier,
   transaction or amount is sent.
 - The optional Gemini Nano download is handled by Google Play services. Receipt text is processed
   on the device by ML Kit and is not uploaded.

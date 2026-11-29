@@ -12,6 +12,7 @@ import dev.antomanc.tameki.core.model.entity.Worth
 import dev.antomanc.tameki.core.model.recurring.CostNormalizer
 import dev.antomanc.tameki.core.model.recurring.SubscriptionReview
 import dev.antomanc.tameki.core.model.recurring.RecurringLifecycle
+import dev.antomanc.tameki.core.model.money.baseWithRateUpdates
 import dev.antomanc.tameki.core.model.money.ExchangeRates
 import dev.antomanc.tameki.core.model.money.toBaseOrNull
 import dev.antomanc.tameki.core.model.repository.RecurringRepository
@@ -117,7 +118,7 @@ class SubscriptionsReviewViewModel(
         items,
         decisions,
         pendingCancel,
-        settings.observeBaseCurrency(),
+        exchangeRates.baseWithRateUpdates(settings.observeBaseCurrency()),
     ) { list, decided, pending, currency ->
         val queue = list.orEmpty()
         val cancelled = queue.filter { decided[it.id] == ReviewDecision.CANCEL }

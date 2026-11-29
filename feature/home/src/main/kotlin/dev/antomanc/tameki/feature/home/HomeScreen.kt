@@ -73,6 +73,7 @@ import dev.antomanc.tameki.core.model.entity.Transaction
 import dev.antomanc.tameki.core.model.entity.TransactionKind
 import dev.antomanc.tameki.core.model.entity.Worth
 import dev.antomanc.tameki.core.model.insight.Insight
+import dev.antomanc.tameki.core.ui.components.PartialTotalNotice
 import dev.antomanc.tameki.core.ui.components.AmountText
 import dev.antomanc.tameki.core.ui.components.EmptyState
 import dev.antomanc.tameki.core.ui.components.FadingScrollRow
@@ -128,6 +129,7 @@ fun HomeRoute(
             }
         },
         onOpenBudget = onOpenBudget,
+        onRefreshRates = viewModel::refreshRates,
         onOpenTransaction = onOpenTransaction,
         onOpenSubscription = onOpenSubscription,
         onAddTransaction = onAddTransaction,
@@ -151,6 +153,7 @@ fun HomeScreen(
     onOpenTransaction: (Long) -> Unit = {},
     onOpenSubscription: (Long) -> Unit = { onSeeAllRenewals() },
     onAddTransaction: () -> Unit = {},
+    onRefreshRates: () -> Unit = {},
 ) {
     val spacing = MaterialTheme.spacing
     Scaffold(
@@ -203,6 +206,7 @@ fun HomeScreen(
                         homeSummaryItems(
                             state = state,
                             onOpenBudget = onOpenBudget,
+                            onRefreshRates = onRefreshRates,
                             onOpenAccount = onOpenAccount,
                             onOpenInbox = onOpenInbox,
                             onDismissInsight = onDismissInsight,
@@ -239,6 +243,7 @@ fun HomeScreen(
                     homeSummaryItems(
                         state = state,
                         onOpenBudget = onOpenBudget,
+                        onRefreshRates = onRefreshRates,
                         onOpenAccount = onOpenAccount,
                         onOpenInbox = onOpenInbox,
                         onDismissInsight = onDismissInsight,
@@ -265,6 +270,7 @@ private fun LazyListScope.homeSummaryItems(
     onOpenInbox: () -> Unit,
     onDismissInsight: () -> Unit,
     onInsightAction: () -> Unit,
+    onRefreshRates: () -> Unit,
 ) {
     item(key = "hero") {
         AnimatedVisibility(
@@ -272,7 +278,7 @@ private fun LazyListScope.homeSummaryItems(
             enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
                 expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
         ) {
-            HeroBlock(state = state, onOpenBudget = onOpenBudget)
+            HeroBlock(state = state, onOpenBudget = onOpenBudget, onRefreshRates = onRefreshRates)
         }
     }
     if (state.accountBalances.isNotEmpty()) {
@@ -489,7 +495,7 @@ private fun accountTypeIcon(type: AccountType) = when (type) {
 }
 
 @Composable
-private fun HeroBlock(state: HomeUiState, onOpenBudget: () -> Unit) {
+private fun HeroBlock(state: HomeUiState, onOpenBudget: () -> Unit, onRefreshRates: () -> Unit) {
     val spacing = MaterialTheme.spacing
     val hero = state.hero ?: return
     val formatter = rememberMoneyFormatter(baseCurrency = state.baseCurrency)
@@ -539,17 +545,12 @@ private fun HeroBlock(state: HomeUiState, onOpenBudget: () -> Unit) {
                 modifier = Modifier.padding(top = 2.dp),
             )
         }
-        state.unconverted.forEach { amount ->
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = stringResource(
-                    dev.antomanc.tameki.core.ui.R.string.ui_unconverted_amount,
-                    formatter.format(amount),
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        PartialTotalNotice(
+            unconverted = state.unconverted,
+            formatter = formatter,
+            onRefreshRates = onRefreshRates,
+            modifier = Modifier.padding(top = 4.dp),
+        )
         if (hero.mode == HeroMode.SPENT_ONLY) {
             Spacer(Modifier.height(spacing.group))
             FilledTonalButton(onClick = onOpenBudget) {

@@ -3,6 +3,8 @@ package dev.antomanc.tameki.core.model.money
 import dev.antomanc.tameki.core.model.CurrencyCode
 import dev.antomanc.tameki.core.model.Money
 import java.time.LocalDate
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 
 /**
  * Converts [money] to [base] when needed. Returns the converted amount, or null when the rate is
@@ -27,3 +29,10 @@ suspend fun ExchangeRates.convertOrKeep(
     val converted = convert(money, base, on)
     return if (converted != null) converted to null else money to money
 }
+
+/**
+ * The base currency, re-emitted whenever stored rates change. Feed a total from this instead of the
+ * bare base flow and it recomputes as soon as a missing rate arrives.
+ */
+fun ExchangeRates.baseWithRateUpdates(base: Flow<CurrencyCode>): Flow<CurrencyCode> =
+    combine(base, updates) { currency, _ -> currency }

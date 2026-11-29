@@ -19,6 +19,11 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.Test
@@ -26,6 +31,12 @@ import org.junit.Test
 class ExchangeRatesTest : DbTestRule() {
     private val eur = CurrencyCode("EUR")
     private val usd = CurrencyCode("USD")
+    private val nov18 = Clock.fixed(Instant.parse("2026-11-18T12:00:00Z"), ZoneOffset.UTC)
+    private val jsonHeaders = headersOf(HttpHeaders.ContentType, "application/json")
+
+    private fun io.ktor.client.HttpClientConfig<*>.installJson() {
+        install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+    }
 
     @Test
     fun fakeConvertsWithManualRate() = runTest {
@@ -50,7 +61,7 @@ class ExchangeRatesTest : DbTestRule() {
         )
         val engine = MockEngine {
             respond(
-                content = """{"amount":1.0,"base":"EUR","date":"2026-11-18","rates":{"USD":1.08}}""",
+                content = """[{"date":"2026-11-18","base":"EUR","quote":"USD","rate":1.08}]""",
                 status = HttpStatusCode.OK,
                 headers = headersOf(HttpHeaders.ContentType, "application/json"),
             )
@@ -98,6 +109,97 @@ class ExchangeRatesTest : DbTestRule() {
         rates.setManualRate(eur, usd, "2.00", LocalDate.of(2026, 11, 15))
         val converted = rates.convert(Money(1_000L, eur), usd, LocalDate.of(2026, 11, 18))
         assertThat(converted!!.minor).isEqualTo(2_000L)
+    }
+
+    @Test
+    fun convertsToEuroWithTheReciprocalOfAnEuroBasedRate() = runTest {
+        // Regression: with only EUR→USD cached, "$10" used to stay "not converted".
+        db.exchangeRateDao().upsert(
+            ExchangeRateEntity("EUR", "USD", LocalDate.of(2026, 11, 18), "1.25", ExchangeRateEntity.SOURCE_ECB),
+        )
+        val rates = FrankfurterExchangeRates(
+            db.exchangeRateDao(),
+            HttpClient(MockEngine { respond("[]", HttpStatusCode.OK, jsonHeaders) }) { installJson() },
+            clock = nov18,
+        )
+        val converted = rates.convert(Money(1_000L, usd), eur, LocalDate.of(2026, 11, 18))
+        assertThat(converted).isEqualTo(Money(800L, eur))
+    }
+
+    @Test
+    fun crossesBetweenTwoNonEuroCurrencies() = runTest {
+        val dao = db.exchangeRateDao()
+        dao.upsert(ExchangeRateEntity("EUR", "USD", LocalDate.of(2026, 11, 18), "1.25", ExchangeRateEntity.SOURCE_ECB))
+        dao.upsert(ExchangeRateEntity("EUR", "GBP", LocalDate.of(2026, 11, 18), "0.85", ExchangeRateEntity.SOURCE_ECB))
+        val rates = FrankfurterExchangeRates(
+            dao,
+            HttpClient(MockEngine { respond("[]", HttpStatusCode.OK, jsonHeaders) }) { installJson() },
+            clock = nov18,
+        )
+        assertThat(rates.convert(Money(1_000L, usd), CurrencyCode("GBP"), LocalDate.of(2026, 11, 18)))
+            .isEqualTo(Money(680L, CurrencyCode("GBP")))
+    }
+
+    @Test
+    fun fetchesTheMonthOfAnOlderMovementInTheBackgroundOnce() = runTest {
+        db.exchangeRateDao().upsert(
+            ExchangeRateEntity("EUR", "USD", LocalDate.of(2026, 11, 18), "1.25", ExchangeRateEntity.SOURCE_ECB),
+        )
+        val requests = mutableListOf<String>()
+        val engine = MockEngine { request ->
+            requests += request.url.toString()
+            respond(
+                """[{"date":"2026-10-02","base":"EUR","quote":"USD","rate":1.1225}]""",
+                HttpStatusCode.OK,
+                jsonHeaders,
+            )
+        }
+        val job = SupervisorJob()
+        val rates = FrankfurterExchangeRates(
+            db.exchangeRateDao(),
+            HttpClient(engine) { installJson() },
+            clock = nov18,
+            scope = CoroutineScope(job + Dispatchers.IO),
+        )
+
+        // The first answer comes from the cache alone: the screen must not wait on the network.
+        assertThat(rates.convert(Money(11_225L, usd), eur, LocalDate.of(2026, 10, 4))).isNull()
+        job.children.toList().joinAll()
+        assertThat(rates.updates.first()).isGreaterThan(0L)
+
+        // Sunday 4 October uses Friday's published rate.
+        assertThat(rates.convert(Money(11_225L, usd), eur, LocalDate.of(2026, 10, 4)))
+            .isEqualTo(Money(10_000L, eur))
+        assertThat(requests).hasSize(1)
+        assertThat(requests.single()).contains("/v2/rates")
+        assertThat(requests.single()).contains("providers=ECB")
+        assertThat(requests.single()).contains("from=2026-09-24")
+        assertThat(requests.single()).contains("to=2026-10-31")
+
+        // Same month again: served from Room, no second request.
+        rates.convert(Money(100L, usd), eur, LocalDate.of(2026, 10, 20))
+        job.children.toList().joinAll()
+        assertThat(requests).hasSize(1)
+    }
+
+    @Test
+    fun offlineRefreshIsNotRetriedForEveryAmount() = runTest {
+        var calls = 0
+        val engine = MockEngine {
+            calls++
+            respond("oops", HttpStatusCode.ServiceUnavailable)
+        }
+        val job = SupervisorJob()
+        val rates = FrankfurterExchangeRates(
+            db.exchangeRateDao(),
+            HttpClient(engine) { installJson() },
+            clock = nov18,
+            scope = CoroutineScope(job + Dispatchers.IO),
+        )
+        repeat(5) { rates.convert(Money(1_000L, usd), eur, LocalDate.of(2026, 11, 18)) }
+        job.children.toList().joinAll()
+        // One request for the latest rates and one for this month's history, never one per amount.
+        assertThat(calls).isAtMost(2)
     }
 
     @Test

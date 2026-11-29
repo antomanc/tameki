@@ -58,6 +58,7 @@ import dev.antomanc.tameki.core.model.budget.Pace
 import dev.antomanc.tameki.core.model.budget.PaceStatus
 import dev.antomanc.tameki.core.model.entity.BudgetPeriod
 import dev.antomanc.tameki.core.model.entity.Worth
+import dev.antomanc.tameki.core.ui.components.PartialTotalNotice
 import dev.antomanc.tameki.core.ui.components.AmountText
 import dev.antomanc.tameki.core.ui.components.CategoryBar
 import dev.antomanc.tameki.core.ui.components.CategoryBars
@@ -112,6 +113,7 @@ fun InsightsRoute(
         onSaveGoal = viewModel::saveGoal,
         onDeleteGoal = viewModel::deleteGoal,
         onAddToGoal = viewModel::addToGoal,
+        onRefreshRates = viewModel::refreshRates,
         openBudget = openBudget,
         modifier = modifier,
     )
@@ -146,6 +148,7 @@ fun InsightsScreen(
     onAddToGoal: (Long, Money) -> Unit,
     onUndoDelete: (Long) -> Unit = {},
     onAcknowledgeDelete: (Long) -> Unit = {},
+    onRefreshRates: () -> Unit = {},
     modifier: Modifier = Modifier,
     openBudget: Boolean = false,
     /** The app's single host, owned by the root scaffold: features never draw their own. */
@@ -219,16 +222,11 @@ fun InsightsScreen(
                                 dimMinorUnits = true,
                                 omitZeroMinorUnits = true,
                             )
-                            state.unconverted.forEach { amount ->
-                                Text(
-                                    text = stringResource(
-                                        dev.antomanc.tameki.core.ui.R.string.ui_unconverted_amount,
-                                        formatter.formatWhole(amount),
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
+                            PartialTotalNotice(
+                                unconverted = state.unconverted,
+                                formatter = formatter,
+                                onRefreshRates = onRefreshRates,
+                            )
                         }
                     }
                 }

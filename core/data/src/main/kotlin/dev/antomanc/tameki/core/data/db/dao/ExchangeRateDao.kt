@@ -31,6 +31,16 @@ interface ExchangeRateDao {
     )
     suspend fun latestBySource(source: String): ExchangeRateEntity?
 
+    @Query(
+        """
+        SELECT * FROM exchange_rates
+        WHERE source = :source
+        ORDER BY rateDate ASC
+        LIMIT 1
+        """,
+    )
+    suspend fun oldestBySource(source: String): ExchangeRateEntity?
+
     @Upsert
     suspend fun upsert(entity: ExchangeRateEntity)
 

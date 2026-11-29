@@ -16,6 +16,7 @@ import dev.antomanc.tameki.core.model.entity.Recurring
 import dev.antomanc.tameki.core.model.entity.RecurringStatus
 import dev.antomanc.tameki.core.model.entity.RecurringType
 import dev.antomanc.tameki.core.model.entity.Worth
+import dev.antomanc.tameki.core.model.money.baseWithRateUpdates
 import dev.antomanc.tameki.core.model.money.ExchangeRates
 import dev.antomanc.tameki.core.model.money.sumConverting
 import dev.antomanc.tameki.core.model.money.toBaseOrNull
@@ -115,19 +116,10 @@ class SubscriptionsViewModel(
 
     private val filters = MutableStateFlow(Filters())
 
-    init {
-        // Rates are refreshed once per base currency, not on every filter tap: the list must
-        // react to a chip at once, never wait on the network.
-        viewModelScope.launch {
-            settings.observeBaseCurrency().distinctUntilChanged().collect { currency ->
-                runCatchingCancellable { exchangeRates.refreshRemoteRates(currency) }
-            }
-        }
-    }
-
+    // Rates load in the background when a conversion needs them; the list re-runs when they land.
     val uiState: StateFlow<SubscriptionsUiState> = combine(
         recurrings.observeAll(),
-        settings.observeBaseCurrency(),
+        exchangeRates.baseWithRateUpdates(settings.observeBaseCurrency()),
         filters,
     ) { all, currency, filter ->
         Triple(all, currency, filter)
@@ -152,6 +144,11 @@ class SubscriptionsViewModel(
     }
 
     fun setStatusFilter(status: StatusFilter) = filters.update { it.copy(status = status) }
+
+    /** «Aggiorna cambio» beside a partial total: the totals follow through [ExchangeRates.updates]. */
+    fun refreshRates() {
+        viewModelScope.launch { runCatchingCancellable { exchangeRates.refreshRemoteRates() } }
+    }
 
     /** A filtered-empty list must offer the way out: reset every facet, keep the chosen period. */
     fun clearFilters() = filters.update {

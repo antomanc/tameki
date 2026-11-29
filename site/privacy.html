@@ -133,8 +133,9 @@ inviati a noi.</p>
 <ol>
 <li><strong>Cambi di riferimento BCE.</strong> Quando converti un importo in una valuta diversa da quella di
    base, Tameki chiede i tassi giornalieri a <code>api.frankfurter.dev</code>, che pubblica i tassi di
-   riferimento della Banca Centrale Europea. La richiesta contiene la valuta di base scelta; come
-   ogni richiesta HTTP, il server vede l&rsquo;indirizzo IP da cui arriva. I tassi ricevuti vengono
+   riferimento della Banca Centrale Europea. La richiesta chiede i tassi in euro della BCE e, per
+   un movimento passato, l&rsquo;intervallo di date del mese che serve; come ogni richiesta HTTP, il
+   server vede l&rsquo;indirizzo IP da cui arriva. I tassi ricevuti vengono
    salvati sul telefono e riusati.</li>
 <li><strong>Modello Gemini Nano.</strong> Sui dispositivi che lo supportano, la lettura degli scontrini può usare
    il modello Gemini Nano. Il download e l&rsquo;esecuzione del modello sono gestiti dal sistema
@@ -206,8 +207,9 @@ to. The phone where you install the app is the only place your data exists.</p>
 <ol>
 <li><strong>ECB reference rates.</strong> When you convert an amount into a currency other than your base one,
    Tameki asks <code>api.frankfurter.dev</code> for the daily rates, which republish the European Central Bank
-   reference rates. The request carries the selected base currency; like every HTTP request, the
-   server sees the IP address it comes from. The rates are stored on the phone and reused.</li>
+   reference rates. The request asks for the ECB euro rates and, for a past movement, the date
+   range of the month it needs; like every HTTP request, the server sees the IP address it comes
+   from. The rates are stored on the phone and reused.</li>
 <li><strong>Gemini Nano model.</strong> On devices that support it, receipt reading can use Gemini Nano. The
    model download and execution are handled by the system (Google Play services) under Google&rsquo;s
    terms. The receipt and the recognised text stay on the phone.</li>

@@ -15,6 +15,7 @@ import dev.antomanc.tameki.core.model.entity.InboxItem
 import dev.antomanc.tameki.core.model.entity.InboxStatus
 import dev.antomanc.tameki.core.model.entity.Transaction
 import dev.antomanc.tameki.core.model.entity.TransactionKind
+import dev.antomanc.tameki.core.model.money.baseWithRateUpdates
 import dev.antomanc.tameki.core.model.money.ExchangeRates
 import dev.antomanc.tameki.core.model.money.sumConverting
 import dev.antomanc.tameki.core.model.money.toBaseOrNull
@@ -174,7 +175,8 @@ class ActivityViewModel(
         window,
         categories.observeAll(),
         accounts.observeAll(),
-        settings.observeBaseCurrency(),
+        // Day totals recompute when a missing rate lands in the background.
+        exchangeRates.baseWithRateUpdates(settings.observeBaseCurrency()),
     ) { w, cats, accs, base -> ListCatalog(w, cats, accs, base) }
         .flatMapLatest { catalog ->
             combine(
