@@ -603,13 +603,26 @@ private fun HeroBlock(
                 modifier = Modifier.padding(top = 2.dp).then(maskedSemantics),
             )
         }
-        if (hero.mode == HeroMode.AVAILABLE && (!hero.spentThisMonth.isZero || !hero.upcomingRecurring.isZero)) {
-            Text(
-                text = stringResource(
+        val hasRefunds = hero.refundsThisMonth.minor > 0L
+        if (hero.mode == HeroMode.AVAILABLE && (!hero.spentThisMonth.isZero || !hero.upcomingRecurring.isZero || hasRefunds)) {
+            // Refunds explain why more is available than the budget: «+€80 refunds», limit unchanged.
+            val parts = listOfNotNull(
+                stringResource(
                     R.string.home_hero_breakdown,
                     if (hidden) BALANCE_MASK else formatter.format(hero.spentThisMonth, omitZeroFraction = true),
                     if (hidden) BALANCE_MASK else formatter.format(hero.upcomingRecurring, omitZeroFraction = true),
-                ),
+                ).takeIf { !hero.spentThisMonth.isZero || !hero.upcomingRecurring.isZero },
+                if (hasRefunds) {
+                    stringResource(
+                        R.string.home_hero_refunds,
+                        if (hidden) BALANCE_MASK else formatter.format(hero.refundsThisMonth, omitZeroFraction = true),
+                    )
+                } else {
+                    null
+                },
+            )
+            Text(
+                text = parts.joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 2.dp).then(maskedSemantics),
@@ -637,7 +650,8 @@ private fun HeroBlock(
             PaceBar(
                 spent = hero.spentThisMonth,
                 expected = expected,
-                budget = hero.budgetLimit,
+                // Over means past what may be spent, refunds included.
+                budget = hero.budgetLimit?.let { it + hero.refundsThisMonth },
             )
         }
         Spacer(Modifier.height(spacing.group))

@@ -8,6 +8,8 @@ import dev.antomanc.tameki.core.model.entity.ReceiptItem
 import dev.antomanc.tameki.core.model.entity.TransactionDraft
 import dev.antomanc.tameki.core.model.entity.TransactionKind
 import dev.antomanc.tameki.core.model.money.MoneyParser
+import dev.antomanc.tameki.core.model.refund.ImportRefundLinks
+import dev.antomanc.tameki.core.model.refund.ImportRow
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -67,6 +69,8 @@ object AiExchangeFormat {
 
         val today = LocalDate.now(clock)
         val transactions = mutableListOf<TransactionDraft>()
+        // The array index of each parsed draft, so a problem names the row the user pasted.
+        val txIndices = mutableListOf<Int>()
         val txArray = root["transactions"]?.asArrayOrNull()
         if (txArray != null) {
             txArray.forEachIndexed { index, el ->
@@ -75,9 +79,27 @@ object AiExchangeFormat {
                     problems += Problem("transactions[$index]", "Expected object", ProblemCode.EXPECTED_OBJECT)
                 } else {
                     val parsed = parseTransaction(obj, "transactions[$index]", baseCurrency, today, problems)
-                    if (parsed != null) transactions += parsed
+                    if (parsed != null) {
+                        transactions += parsed
+                        txIndices += index
+                    }
                 }
             }
+        }
+
+        // A refund_of that cannot be kept is named on its row; the row still imports, as income.
+        val links = ImportRefundLinks.resolve(
+            transactions.map { ImportRow(it.ref, it.refundOfRef, it.kind, it.amount, it.occurredAt?.toLocalDate()) },
+        )
+        for ((index, _) in links.issues) {
+            val draft = transactions[index]
+            problems += Problem(
+                "transactions[${txIndices[index]}].refund_of",
+                "Refund link ignored",
+                ProblemCode.REFUND_LINK_IGNORED,
+                draft.refundOfRef,
+            )
+            transactions[index] = draft.copy(refundOfRef = null)
         }
 
         val subscriptions = mutableListOf<SubscriptionDraft>()
@@ -155,6 +177,8 @@ object AiExchangeFormat {
             items = items,
             accountHint = obj.string("account"),
             toAccountHint = obj.string("to_account"),
+            ref = obj.string("id")?.trim()?.takeIf { it.isNotEmpty() },
+            refundOfRef = obj.string("refund_of")?.trim()?.takeIf { it.isNotEmpty() },
         )
     }
 

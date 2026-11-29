@@ -81,4 +81,17 @@
     <string name="activity_duplicate_recorded">Registrato</string>
     <string name="activity_duplicate_already">Già registrato</string>
     <string name="activity_duplicate_record_anyway">Registra comunque</string>
+    <string name="activity_refund_chip">Rimborso di…</string>
+    <string name="activity_refund_chip_linked">Rimborso · %1$s</string>
+    <string name="activity_refund_picker_empty">Nessuna spesa recente in %1$s da collegare</string>
+    <string name="activity_refund_unlink">Non è un rimborso</string>
+    <string name="activity_refund_selected">Collegato</string>
+    <string name="activity_refund_left">restano %1$s</string>
+    <string name="activity_refund_net_cost">%1$s · rimborsati %2$s · costo netto %3$s</string>
+    <string name="activity_refund_problem_exceeds">Supera la spesa: restano %1$s da rimborsare</string>
+    <string name="activity_refund_problem_currency">La spesa è in %1$s: il rimborso si collega solo nella stessa valuta</string>
+    <string name="activity_refund_problem_before">Data precedente alla spesa rimborsata</string>
+    <string name="activity_refund_problem_missing">La spesa collegata non esiste più</string>
+    <string name="activity_refund_problem_below">%1$s già rimborsati su questa spesa: l’importo non può scendere sotto</string>
+    <string name="activity_refund_problem_has">%1$s già rimborsati su questa spesa: resta una spesa nella sua valuta</string>
 </resources>

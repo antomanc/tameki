@@ -9,6 +9,7 @@ import dev.antomanc.tameki.core.model.entity.RecurringStatus
 import dev.antomanc.tameki.core.model.entity.Transaction
 import dev.antomanc.tameki.core.model.entity.TransactionKind
 import dev.antomanc.tameki.core.model.entity.countsAsIncome
+import dev.antomanc.tameki.core.model.refund.RefundLedger
 import dev.antomanc.tameki.core.model.insight.Insight
 import dev.antomanc.tameki.core.model.recurring.CostNormalizer
 import java.time.YearMonth
@@ -29,6 +30,10 @@ object MonthSummaryBuilder {
         }
         var expenses = Money.zero(base)
         var income = Money.zero(base)
+        // A linked refund is not income: it is listed apart, capped at its expense like everywhere.
+        val refunds = RefundLedger.credits(transactions)
+            .filter { YearMonth.from(it.on) == month && it.amount.currency == base }
+            .fold(Money.zero(base)) { acc, credit -> acc + credit.amount }
         val byCat = linkedMapOf<Long, Money>()
         for (tx in inMonth) {
             when (tx.kind) {
@@ -61,6 +66,7 @@ object MonthSummaryBuilder {
             byCategory = byCategory,
             subscriptions = subscriptions,
             insights = insights,
+            totalRefunds = refunds,
         )
     }
 }

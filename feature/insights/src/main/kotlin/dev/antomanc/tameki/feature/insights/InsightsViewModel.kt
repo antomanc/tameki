@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dev.antomanc.tameki.core.model.CurrencyCode
 import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.budget.BudgetPace
+import dev.antomanc.tameki.core.model.budget.BudgetRefunds
 import dev.antomanc.tameki.core.model.budget.Pace
 import dev.antomanc.tameki.core.model.budget.PaceStatus
 import dev.antomanc.tameki.core.model.coroutines.runCatchingCancellable
@@ -25,6 +26,9 @@ import dev.antomanc.tameki.core.model.insight.SavingsCalculation
 import dev.antomanc.tameki.core.model.insight.SavingsInsights
 import dev.antomanc.tameki.core.model.insight.SavingsLineStatus
 import dev.antomanc.tameki.core.model.money.baseWithRateUpdates
+import dev.antomanc.tameki.core.model.money.creditsToBase
+import dev.antomanc.tameki.core.model.refund.RefundCredit
+import dev.antomanc.tameki.core.model.refund.RefundLedger
 import dev.antomanc.tameki.core.model.money.ExchangeRates
 import dev.antomanc.tameki.core.model.money.recurringToBase
 import dev.antomanc.tameki.core.model.money.sumConvertingDated
@@ -50,6 +54,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -155,7 +160,12 @@ data class BudgetUi(
     val period: BudgetPeriod,
     val categoryIds: Set<Long>,
     val rollover: Boolean,
-)
+    /** Linked refunds that arrived this period: they add to what may be spent, not to [limit]. */
+    val refunds: Money = Money.zero(limit.currency),
+) {
+    /** What may be spent this period: the limit plus the refunds. The bar measures against it. */
+    val available: Money get() = Money(limit.minor + refunds.minor, limit.currency)
+}
 
 /** A category offered when creating a budget. */
 data class CategoryOptionUi(val id: Long, val name: String, val categoryKey: String)
@@ -261,17 +271,25 @@ class InsightsViewModel(
             transactions.observe(TransactionFilter(from = from, to = today))
         }
 
+    /**
+     * The refund credits of the whole journal, unconverted: a refund in the window may give back
+     * an expense from before it, and its cap needs that expense.
+     */
+    private val refundCredits: Flow<List<RefundCredit>> = transactions.observe(TransactionFilter())
+        .map { RefundLedger.credits(it) }
+        .distinctUntilChanged()
+
     val uiState: StateFlow<InsightsUiState> = combine(
         core,
-        expensesWindow,
+        combine(expensesWindow, refundCredits) { window, credits -> window to credits },
         // Conversions answer from the cache; missing rates load in the background and re-emit here.
         exchangeRates.baseWithRateUpdates(settings.observeBaseCurrency()),
         snoozes.observeSnoozed(today),
         pendingDelete,
-    ) { core, transactions, currency, snoozed, pending ->
-        Quad(core, transactions, currency, snoozed, pending?.token)
-    }.mapLatest { (core, transactions, currency, snoozed, token) ->
-        build(core, transactions, currency, snoozed).copy(undoToken = token)
+    ) { core, (transactions, credits), currency, snoozed, pending ->
+        Quad(core, transactions, credits, currency, snoozed, pending?.token)
+    }.mapLatest { quad ->
+        build(quad.core, quad.transactions, quad.credits, quad.currency, quad.snoozed).copy(undoToken = quad.undoToken)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -281,6 +299,7 @@ class InsightsViewModel(
     private data class Quad(
         val core: Core,
         val transactions: List<Transaction>,
+        val credits: List<RefundCredit>,
         val currency: CurrencyCode,
         val snoozed: Set<String>,
         val undoToken: Long?,
@@ -385,6 +404,7 @@ class InsightsViewModel(
     private suspend fun build(
         core: Core,
         allTransactions: List<Transaction>,
+        ledger: List<RefundCredit>,
         currency: CurrencyCode,
         snoozed: Set<String>,
     ): InsightsUiState {
@@ -413,11 +433,14 @@ class InsightsViewModel(
         val trailing = inRange(trailingStart, monthStart.minusDays(1))
 
         val categoryById = core.categories.associateBy { it.id }
+        // Each refund on the day it arrived, in the base currency, like every other movement.
+        val credits = exchangeRates.creditsToBase(ledger, currency)
+        fun creditsIn(from: LocalDate, to: LocalDate) = credits.filter { !it.on.isBefore(from) && !it.on.isAfter(to) }
 
         val budgetRows = core.budgets
             .filter { it.limit.currency == currency }
-            .map { budget -> budgetRow(budget, expenses, day) }
-        val paces = budgetRows.associate { it.id to Pace(it.spent, it.limit, it.spent, it.status) }
+            .map { budget -> budgetRow(budget, expenses, credits, day) }
+        val paces = budgetRows.associate { it.id to Pace(it.spent, it.limit, it.spent, it.status, it.refunds) }
 
         // Without any recorded expense a "streak" would be an invention, not a fact.
         val streak = if (expenses.isEmpty()) 0 else noSpendStreak(expenses, day)
@@ -434,6 +457,9 @@ class InsightsViewModel(
                 budgetPaces = paces,
                 noSpendStreakDays = streak,
                 rules = core.rules,
+                refundsThisMonth = creditsIn(monthStart, monthEnd),
+                refundsTrailingThreeMonths = creditsIn(trailingStart, monthStart.minusDays(1)),
+                fullyRefundedExpenseIds = ledger.filter { it.closesExpense }.map { it.expense.id }.toSet(),
             ),
             day,
         ).filterNot { it.id in snoozed }
@@ -529,15 +555,24 @@ class InsightsViewModel(
         }
     }
 
-    private fun budgetRow(budget: Budget, expenses: List<Transaction>, today: LocalDate): BudgetUi {
+    private fun budgetRow(
+        budget: Budget,
+        expenses: List<Transaction>,
+        credits: List<RefundCredit>,
+        today: LocalDate,
+    ): BudgetUi {
+        val currency = budget.limit.currency
         val (start, end) = periodBounds(budget.period, today)
-        val spent = sumExpenses(expenses, budget.categoryIds, start, today, budget.limit.currency)
+        val spent = sumExpenses(expenses, budget.categoryIds, start, today, currency)
+        // A refund frees margin in the period its money arrives, for the categories it was spent in.
+        val refunds = BudgetRefunds.inPeriod(credits, budget.categoryIds, start, end, currency)
         val previousStart = if (budget.period == BudgetPeriod.WEEK) start.minusWeeks(1) else start.minusMonths(1)
         val previousEnd = start.minusDays(1)
-        val previousSpent = sumExpenses(expenses, budget.categoryIds, previousStart, previousEnd, budget.limit.currency)
+        val previousSpent = sumExpenses(expenses, budget.categoryIds, previousStart, previousEnd, currency)
+        val previousRefunds = BudgetRefunds.inPeriod(credits, budget.categoryIds, previousStart, previousEnd, currency)
         val previousUnspent = Money(
-            (budget.limit.minor - previousSpent.minor).coerceAtLeast(0L),
-            budget.limit.currency,
+            (budget.limit.minor + previousRefunds.minor - previousSpent.minor).coerceAtLeast(0L),
+            currency,
         )
         val pace = BudgetPace.evaluate(
             budget = budget,
@@ -546,17 +581,19 @@ class InsightsViewModel(
             periodEnd = end,
             today = today,
             previousPeriodUnspent = previousUnspent,
+            refunds = refunds,
         )
         return BudgetUi(
             id = budget.id,
             name = budget.name,
             spent = pace.spent,
             limit = pace.limit,
-            expected = expectedByToday(pace.limit, start, end, today),
+            expected = expectedByToday(pace.available, start, end, today),
             status = pace.status,
             period = budget.period,
             categoryIds = budget.categoryIds,
             rollover = budget.rollover,
+            refunds = pace.refunds,
         )
     }
 

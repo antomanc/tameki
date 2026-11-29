@@ -226,6 +226,68 @@ class ActivityScreenshotTest {
     fun quickAddTransferInvalidFont200() =
         captureQuickAdd("quickadd_transfer_invalid_font200", sampleQuickAddTransferInvalid(), false, 2f)
 
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun quickAddRefundLight() = captureQuickAdd("quickadd_refund_light", sampleQuickAddRefundTooMuch(), false, 1f)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun quickAddRefundDark() = captureQuickAdd("quickadd_refund_dark", sampleQuickAddRefundTooMuch(), true, 1f)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun quickAddRefundFont200() = captureQuickAdd("quickadd_refund_font200", sampleQuickAddRefundTooMuch(), false, 2f)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun quickAddNetCostLight() = captureQuickAdd("quickadd_net_cost_light", sampleQuickAddNetCost(), false, 1f)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun quickAddNetCostDark() = captureQuickAdd("quickadd_net_cost_dark", sampleQuickAddNetCost(), true, 1f)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun quickAddNetCostFont200() = captureQuickAdd("quickadd_net_cost_font200", sampleQuickAddNetCost(), false, 2f)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun refundPickerLight() = captureRefundPicker("quickadd_refund_picker_light", dark = false, fontScale = 1f)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun refundPickerDark() = captureRefundPicker("quickadd_refund_picker_dark", dark = true, fontScale = 1f)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun refundPickerFont200() = captureRefundPicker("quickadd_refund_picker_font200", dark = false, fontScale = 2f)
+
+    /** The picker is a dialog window: captured as a screen, with the system font scaled like the duplicate one. */
+    @OptIn(ExperimentalRoborazziApi::class)
+    private fun captureRefundPicker(name: String, dark: Boolean, fontScale: Float) {
+        RuntimeEnvironment.setFontScale(fontScale)
+        compose.setContent {
+            TamekiTheme(darkTheme = dark, dynamicColor = false, motionEnabled = false) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background),
+                ) {
+                    RefundPickerDialog(
+                        candidates = sampleRefundCandidates(),
+                        currency = CurrencyCode("EUR"),
+                        selectedId = 41,
+                        onSelect = {},
+                        onClear = {},
+                        onDismiss = {},
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+        captureScreenRoboImage("build/outputs/roborazzi/$name.png")
+    }
+
     private fun captureActivity(
         name: String,
         dark: Boolean,

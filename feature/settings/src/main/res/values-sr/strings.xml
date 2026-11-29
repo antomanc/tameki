@@ -194,4 +194,5 @@
     <string name="settings_csv_problem_transfer_unknown_destination">Непознат одредишни рачун: %1$s</string>
     <string name="settings_csv_problem_transfer_same_account">Пренос на исти рачун</string>
     <string name="settings_csv_problem_transfer_currency">Пренос између различитих валута: %1$s</string>
+    <string name="settings_csv_problem_refund_link">Повраћај за ред %1$s није повезан: увезено као приход</string>
 </resources>

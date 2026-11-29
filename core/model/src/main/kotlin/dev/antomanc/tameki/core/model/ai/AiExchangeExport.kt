@@ -13,7 +13,8 @@ import kotlinx.serialization.json.put
 /**
  * Writes the journal as tameki v1 JSON, the format [AiExchangeFormat] reads, so a JSON export
  * comes back in through the AI import. Accounts and categories are written by name; a transfer
- * keeps its destination as `to_account`, like the CSV export. Pure.
+ * keeps its destination as `to_account`, like the CSV export. Every row carries its `id`, and a
+ * refund the `refund_of` id of its expense when that expense is exported too. Pure.
  */
 object AiExchangeExport {
     private val json = Json { prettyPrint = true }
@@ -24,6 +25,7 @@ object AiExchangeExport {
         accountNames: Map<Long, String>,
         categoryNames: Map<Long, String>,
     ): String {
+        val exported = transactions.map { it.id }.toSet()
         val root = buildJsonObject {
             put("tameki", AiExchangeFormat.VERSION)
             put(
@@ -32,6 +34,7 @@ object AiExchangeExport {
                     for (tx in transactions) {
                         add(
                             buildJsonObject {
+                                put("id", tx.id)
                                 put("date", tx.occurredAt.toLocalDate().toString())
                                 put("time", tx.occurredAt.format(time))
                                 put("amount", plainAmount(tx.amount))
@@ -42,6 +45,7 @@ object AiExchangeExport {
                                 put("account", accountNames[tx.accountId].orEmpty())
                                 tx.toAccountId?.let { accountNames[it] }?.let { put("to_account", it) }
                                 put("note", tx.note.orEmpty())
+                                tx.refundOf?.takeIf { it in exported }?.let { put("refund_of", it) }
                             },
                         )
                     }

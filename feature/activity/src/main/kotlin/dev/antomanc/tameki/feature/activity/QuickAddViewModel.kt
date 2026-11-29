@@ -21,7 +21,10 @@ import dev.antomanc.tameki.core.model.repository.ReceiptRepository
 import dev.antomanc.tameki.core.model.repository.SettingsRepository
 import dev.antomanc.tameki.core.model.repository.TransactionFilter
 import dev.antomanc.tameki.core.model.repository.TransactionRepository
+import dev.antomanc.tameki.core.model.refund.RefundLedger
+import dev.antomanc.tameki.core.model.refund.RefundRules
 import dev.antomanc.tameki.core.ui.components.TransactionKind
+import dev.antomanc.tameki.core.ui.format.TransactionTitle
 import dev.antomanc.tameki.scan.api.ReceiptEngine
 import dev.antomanc.tameki.scan.api.ReceiptReader
 import dev.antomanc.tameki.scan.api.ReceiptScanOrchestrator
@@ -172,6 +175,17 @@ class QuickAddViewModel(
         viewModelScope.launch {
             val tx = transactions.get(transactionId) ?: return@launch
             val ledger = accounts.observeAll(includeArchived = true).first()
+            val journal = transactions.observe(TransactionFilter()).first()
+            // A link whose expense is gone opens unlinked: saving then drops it for good.
+            val target = tx.refundOf
+                ?.let { id -> journal.firstOrNull { it.id == id } ?: transactions.get(id) }
+                ?.takeIf { tx.kind == ModelKind.INCOME && it.kind == ModelKind.EXPENSE }
+                ?.let { refundTarget(it, journal, refundId = tx.id) }
+            val linked = if (tx.kind == ModelKind.EXPENSE) {
+                RefundLedger.linkedTotal(tx, journal).takeIf { it.minor > 0L }
+            } else {
+                null
+            }
             editingOriginal = tx
             _state.value = fresh {
                 copy(
@@ -192,6 +206,8 @@ class QuickAddViewModel(
                     receiptId = tx.receiptId,
                     splitCount = tx.splits.size,
                     accounts = _state.value.accounts,
+                    refundTarget = target,
+                    linkedRefunds = linked,
                 )
             }
             refreshCategories()
@@ -297,7 +313,11 @@ class QuickAddViewModel(
     }
 
     fun selectKind(kind: TransactionKind) {
-        _state.update { it.copy(kind = kind, selectedCategoryId = null).withTransferCurrency() }
+        _state.update {
+            // Only income refunds an expense: switching away drops the link.
+            val target = it.refundTarget.takeIf { kind == TransactionKind.INCOME }
+            it.copy(kind = kind, selectedCategoryId = null, refundTarget = target).withTransferCurrency()
+        }
         refreshCategories()
     }
 
@@ -433,6 +453,7 @@ class QuickAddViewModel(
                 occurredAt = occurred,
                 receiptId = s.receiptId,
                 recurringId = existing?.recurringId?.takeIf { !dayMoved },
+                refundOf = s.refundTarget?.expense?.id?.takeIf { modelKind == ModelKind.INCOME },
                 source = existing?.source
                     ?: if (mode is QuickAddMode.FromInbox) TransactionSource.NOTIFICATION else TransactionSource.MANUAL,
             )
@@ -540,6 +561,82 @@ class QuickAddViewModel(
         if (undoable?.first == token) undoable = null
         _state.update { if (it.notice?.token == token) it.copy(notice = null) else it }
     }
+
+    /** «Refund of…»: lists recent expenses in the refund's currency, the same merchant first. */
+    fun openRefundPicker() {
+        viewModelScope.launch {
+            val s = _state.value
+            val journal = transactions.observe(TransactionFilter()).first()
+            val categoryList = categories.observeAll().first()
+            val day = s.date ?: LocalDate.now(clock)
+            val candidates = RefundRules.candidates(
+                transactions = journal,
+                currency = s.currency,
+                merchant = s.merchant,
+                on = day,
+                refundId = s.editingId,
+                keepId = s.refundTarget?.expense?.id,
+            ).map { c ->
+                RefundCandidateUi(
+                    id = c.expense.id,
+                    title = titleOf(c.expense, categoryList),
+                    date = c.expense.occurredAt.toLocalDate(),
+                    amount = c.expense.amount,
+                    refundable = c.refundable,
+                )
+            }
+            _state.update { it.copy(refundCandidates = candidates) }
+        }
+    }
+
+    fun closeRefundPicker() {
+        _state.update { it.copy(refundCandidates = null) }
+    }
+
+    /**
+     * Links the income to [expenseId]. An empty amount takes what is still refundable and an
+     * empty merchant the expense's, so a full refund is two taps.
+     */
+    fun selectRefundTarget(expenseId: Long) {
+        viewModelScope.launch {
+            val journal = transactions.observe(TransactionFilter()).first()
+            val expense = journal.firstOrNull { it.id == expenseId && it.kind == ModelKind.EXPENSE } ?: return@launch
+            val target = refundTarget(expense, journal, refundId = _state.value.editingId)
+            _state.update { s ->
+                val fill = s.money().minor == 0L && expense.amount.currency == s.currency
+                val refundable = RefundRules.refundable(expense, target.othersLinked)
+                s.copy(
+                    refundTarget = target,
+                    refundCandidates = null,
+                    amount = if (fill) AmountDraft.fromMoney(refundable) else s.amount,
+                    merchant = s.merchant ?: expense.merchant,
+                )
+            }
+        }
+    }
+
+    /** «Not a refund»: the income stays, unlinked. */
+    fun clearRefundTarget() {
+        _state.update { it.copy(refundTarget = null, refundCandidates = null) }
+    }
+
+    private suspend fun refundTarget(expense: Transaction, journal: List<Transaction>, refundId: Long?): RefundTarget {
+        val categoryList = categories.observeAll().first()
+        return RefundTarget(
+            expense = expense,
+            title = titleOf(expense, categoryList),
+            othersLinked = RefundLedger.linkedTotal(expense, journal, excludingRefundId = refundId),
+        )
+    }
+
+    private fun titleOf(tx: Transaction, categoryList: List<dev.antomanc.tameki.core.model.entity.Category>): String =
+        TransactionTitle.of(
+            merchant = tx.merchant,
+            category = tx.categoryId?.let { id -> categoryList.firstOrNull { it.id == id } },
+            account = null,
+            note = tx.note,
+            occurredAt = tx.occurredAt,
+        )
 
     private fun applyScanReady(ready: ReceiptScanReady, fillEmptyOnly: Boolean) {
         val draft = ready.draft

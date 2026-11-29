@@ -13,9 +13,12 @@ import dev.antomanc.tameki.core.model.entity.Goal
 import dev.antomanc.tameki.core.model.entity.PricePoint
 import dev.antomanc.tameki.core.model.entity.Recurring
 import dev.antomanc.tameki.core.model.entity.RecurringType
+import dev.antomanc.tameki.core.model.entity.Transaction
+import dev.antomanc.tameki.core.model.entity.TransactionKind
 import dev.antomanc.tameki.core.model.entity.Worth
 import java.time.Clock
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneOffset
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -270,6 +273,36 @@ class InsightsViewModelTest {
 
         vm.uiState.test {
             assertThat(loaded().insights.map { it.id }).contains("unused-1")
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a refund frees budget margin in the month it arrives and keeps the limit`() = runTest {
+        val budget = Budget(id = 1, name = "Mese", limit = money(30000), period = BudgetPeriod.MONTH)
+        // Bought in April, before the six-month window: the refund still finds its expense.
+        val coat = expense(1, 8000, LocalDate.of(2026, 4, 20), categoryId = 1)
+        val refund = Transaction(
+            id = 2,
+            kind = TransactionKind.INCOME,
+            amount = money(8000),
+            accountId = 1,
+            occurredAt = LocalDateTime.of(2026, 11, 2, 9, 0),
+            refundOf = 1,
+        )
+        val vm = viewModel(
+            transactions = FakeTransactionRepository(listOf(coat, refund, expense(3, 33000, LocalDate.of(2026, 11, 5), categoryId = 1))),
+            budgets = FakeBudgetRepository(listOf(budget)),
+            categories = FakeCategoryRepository(listOf(category(1, "Abiti", "clothing"))),
+        )
+
+        vm.uiState.test {
+            val row = loaded().budgets.single()
+            assertThat(row.limit).isEqualTo(money(30000))
+            assertThat(row.refunds).isEqualTo(money(8000))
+            assertThat(row.available).isEqualTo(money(38000))
+            // 330 spent of 380: not over, though past the €300 limit alone.
+            assertThat(row.status).isNotEqualTo(PaceStatus.OVER)
             cancelAndIgnoreRemainingEvents()
         }
     }

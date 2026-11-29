@@ -278,6 +278,10 @@ internal fun csvProblemText(problem: CsvProblem): String = when (problem.kind) {
         R.string.settings_csv_problem_transfer_currency,
         problem.detail.orEmpty(),
     )
+    CsvProblemKind.REFUND_LINK_IGNORED -> stringResource(
+        R.string.settings_csv_problem_refund_link,
+        problem.detail.orEmpty(),
+    )
 }
 
 @Composable

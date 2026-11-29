@@ -27,6 +27,9 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import dev.antomanc.tameki.core.model.CurrencyCode
 import dev.antomanc.tameki.core.model.Money
+import dev.antomanc.tameki.core.model.budget.BudgetRefunds
+import dev.antomanc.tameki.core.model.money.creditsToBase
+import dev.antomanc.tameki.core.model.refund.RefundLedger
 import dev.antomanc.tameki.core.model.budget.HeroMode
 import dev.antomanc.tameki.core.model.money.ExchangeRates
 import dev.antomanc.tameki.core.model.money.toBaseOrNull
@@ -78,9 +81,9 @@ class MonthSummaryWidget : GlanceAppWidget(), KoinComponent {
         val month = YearMonth.from(today)
         val settings = get<SettingsRepository>()
         val base = settings.observeBaseCurrency().first()
-        val txs = get<TransactionRepository>().observe(
-            TransactionFilter(from = month.atDay(1), to = month.atEndOfMonth()),
-        ).first()
+        // The whole journal: a refund this month may give back an earlier month's expense.
+        val journal = get<TransactionRepository>().observe(TransactionFilter()).first()
+        val txs = journal.filter { YearMonth.from(it.occurredAt) == month }
         val budgets = get<BudgetRepository>().observeAll().first()
         val recurrings = get<RecurringRepository>().observeAll().first()
         val rates = get<ExchangeRates>()
@@ -95,7 +98,9 @@ class MonthSummaryWidget : GlanceAppWidget(), KoinComponent {
                 ?: return@mapNotNull recurring.takeIf { it.amount.currency == base }
             if (converted == recurring.amount) recurring else recurring.copy(amount = converted)
         }
-        return MonthSummaryModel.compute(budgets, normalizedTx, normalizedRecurrings, today, base)
+        val credits = rates.creditsToBase(RefundLedger.credits(journal), base)
+        val refunds = BudgetRefunds.inPeriod(credits, emptySet(), month.atDay(1), month.atEndOfMonth(), base)
+        return MonthSummaryModel.compute(budgets, normalizedTx, normalizedRecurrings, today, base, refunds)
     }
 }
 

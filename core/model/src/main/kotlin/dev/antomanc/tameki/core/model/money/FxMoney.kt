@@ -36,3 +36,15 @@ suspend fun ExchangeRates.convertOrKeep(
  */
 fun ExchangeRates.baseWithRateUpdates(base: Flow<CurrencyCode>): Flow<CurrencyCode> =
     combine(base, updates) { currency, _ -> currency }
+
+/**
+ * [credits] in [base], each converted on the day its refund arrived. A credit with no rate is left
+ * out, like a movement the totals cannot convert; the refund row itself is already listed as
+ * unconverted beside the total.
+ */
+suspend fun ExchangeRates.creditsToBase(
+    credits: List<dev.antomanc.tameki.core.model.refund.RefundCredit>,
+    base: CurrencyCode,
+): List<dev.antomanc.tameki.core.model.refund.RefundCredit> = credits.mapNotNull { credit ->
+    toBaseOrNull(credit.amount, base, credit.on)?.let { credit.withAmount(it) }
+}

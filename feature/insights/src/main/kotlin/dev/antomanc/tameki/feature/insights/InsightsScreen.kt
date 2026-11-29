@@ -517,12 +517,18 @@ private fun BudgetRow(budget: BudgetUi, onClick: () -> Unit) {
                 )
             }
             Spacer(Modifier.height(8.dp))
-            PaceBar(spent = budget.spent, expected = budget.expected, budget = budget.limit)
+            PaceBar(spent = budget.spent, expected = budget.expected, budget = budget.available)
+            // The limit stays the one the user set; refunds are named beside it as extra margin.
+            val limitText = stringResource(R.string.insights_budget_limit_amount, formatter.formatWhole(budget.limit))
             Text(
-                text = stringResource(
-                    R.string.insights_budget_limit_amount,
-                    formatter.formatWhole(budget.limit),
-                ),
+                text = if (budget.refunds.minor > 0L) {
+                    limitText + " · " + stringResource(
+                        R.string.insights_budget_refunds,
+                        formatter.format(budget.refunds, omitZeroFraction = true),
+                    )
+                } else {
+                    limitText
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp),

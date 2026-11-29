@@ -18,4 +18,8 @@ data class TransactionDraft(
     val accountHint: String? = null,
     /** TRANSFER only: the destination account's name, matched without guessing. */
     val toAccountHint: String? = null,
+    /** A file-local id (AI/CSV import) another row's [refundOfRef] can point at. */
+    val ref: String? = null,
+    /** INCOME only: the [ref] of the expense in the same file this refund gives back. */
+    val refundOfRef: String? = null,
 )

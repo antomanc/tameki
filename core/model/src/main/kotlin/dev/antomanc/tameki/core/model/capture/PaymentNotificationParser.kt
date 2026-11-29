@@ -18,7 +18,15 @@ object PaymentNotificationParser {
     )
 
     private val incomeHints = Regex(
-        """(?i)\b(accredito|bonifico\s+ricevuto|hai\s+ricevuto|rimborso|incoming|received\s+(?:a\s+)?(?:payment|transfer|credit)|credit\s+of|refund)\b""",
+        """(?i)\b(accredito|bonifico\s+ricevuto|hai\s+ricevuto|rimborso|rimborsat[oai]|storno|stornat[oai]|incoming|received\s+(?:a\s+)?(?:payment|transfer|credit)|credit\s+of|refund(?:ed)?)\b""",
+    )
+
+    /**
+     * Money given back for a purchase (a refund or a reversed card payment). Booked as income in
+     * the Refund category; the user links it to the expense in the sheet.
+     */
+    private val refundHints = Regex(
+        """(?i)\b(rimborso|rimborsat[oai]|storno|stornat[oai]|refund(?:ed)?|reversal|reversed)\b""",
     )
 
     private data class Rule(
@@ -76,7 +84,7 @@ object PaymentNotificationParser {
         // Bonifico ricevuto / Accredito / Hai ricevuto 100,00 EUR da X
         Rule(
             pattern = Regex(
-                """(?i)(?:bonifico\s+ricevuto|accredito|hai\s+ricevuto|rimborso)(?:\s+di)?\s*(€|\$|£)?\s*([\d.,]+)\s*([A-Z]{3}|€|\$|£)?(?:.*?\b(?:da|from)\s+(.+))?""",
+                """(?i)(?:bonifico\s+ricevuto|accredito|hai\s+ricevuto|rimborso|storno)(?:\s+di)?\s*(€|\$|£)?\s*([\d.,]+)\s*([A-Z]{3}|€|\$|£)?(?:.*?\b(?:da|from)\s+(.+))?""",
             ),
             amountGroup = 2,
             currencyGroup = 1,
@@ -136,11 +144,12 @@ object PaymentNotificationParser {
         if (blob.isBlank()) return null
         if (otp.containsMatchIn(blob)) return null
 
-        val kind = if (incomeHints.containsMatchIn(blob)) {
+        val kind = if (incomeHints.containsMatchIn(blob) || refundHints.containsMatchIn(blob)) {
             TransactionKind.INCOME
         } else {
             TransactionKind.EXPENSE
         }
+        val categoryHint = if (refundHints.containsMatchIn(blob)) REFUND_CATEGORY_HINT else null
 
         val candidates = listOf(blob) + blob.lines().map { it.trim() }.filter { it.isNotEmpty() }
         for (candidate in candidates) {
@@ -162,6 +171,7 @@ object PaymentNotificationParser {
                     kind = kind,
                     amount = absolute,
                     merchant = merchant,
+                    categoryHint = categoryHint,
                     occurredAt = LocalDateTime.ofInstant(postedAt, zone),
                     note = "from:$packageName",
                 )
@@ -180,6 +190,7 @@ object PaymentNotificationParser {
                     return TransactionDraft(
                         kind = TransactionKind.INCOME,
                         amount = if (amount.minor < 0) amount.negate() else amount,
+                        categoryHint = categoryHint,
                         occurredAt = LocalDateTime.ofInstant(postedAt, zone),
                         note = "from:$packageName",
                     )
@@ -188,6 +199,9 @@ object PaymentNotificationParser {
         }
         return null
     }
+
+    /** Resolved by [dev.antomanc.tameki.core.model.entity.CategoryMatcher] to the seeded Refund category. */
+    const val REFUND_CATEGORY_HINT: String = "refund"
 
     private fun cleanMerchant(raw: String): String? {
         val cleaned = raw

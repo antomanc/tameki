@@ -71,6 +71,12 @@ object CsvColumns {
 
     /** Transfer only: the account that receives the money. */
     const val TO_ACCOUNT = "to_account"
+
+    /** A row id local to the file, so a refund can name its expense. Tameki's own export writes it. */
+    const val ID = "id"
+
+    /** Income only: the [ID] of the expense in the same file this refund gives back. */
+    const val REFUND_OF = "refund_of"
 }
 
 /** How signed amounts map to expense/income when [CsvColumns.KIND] is absent. */
@@ -123,6 +129,12 @@ enum class CsvProblemKind {
 
     /** A transfer row across currencies; [CsvProblem.detail] names them ("EUR → USD"). */
     TRANSFER_CURRENCY_MISMATCH,
+
+    /**
+     * A `refund_of` that cannot be kept (no such expense in the file, not income, another
+     * currency, more than the expense). Not blocking: the row imports as plain income.
+     */
+    REFUND_LINK_IGNORED,
 }
 
 data class CsvParsedRow(
@@ -138,6 +150,8 @@ data class CsvParsedRow(
     val tags: String? = null,
     val toAccount: String? = null,
     val problems: List<CsvProblem> = emptyList(),
+    val ref: String? = null,
+    val refundOf: String? = null,
 )
 
 data class CsvImportPreview(

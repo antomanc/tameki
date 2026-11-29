@@ -81,4 +81,17 @@
     <string name="activity_duplicate_recorded">Recorded</string>
     <string name="activity_duplicate_already">Already recorded</string>
     <string name="activity_duplicate_record_anyway">Record anyway</string>
+    <string name="activity_refund_chip">Refund of…</string>
+    <string name="activity_refund_chip_linked">Refund · %1$s</string>
+    <string name="activity_refund_picker_empty">No recent %1$s expenses to link</string>
+    <string name="activity_refund_unlink">Not a refund</string>
+    <string name="activity_refund_selected">Linked</string>
+    <string name="activity_refund_left">%1$s left</string>
+    <string name="activity_refund_net_cost">%1$s · refunded %2$s · net cost %3$s</string>
+    <string name="activity_refund_problem_exceeds">More than the expense: %1$s left to refund</string>
+    <string name="activity_refund_problem_currency">The expense is in %1$s: a refund links only in the same currency</string>
+    <string name="activity_refund_problem_before">Dated before the expense it refunds</string>
+    <string name="activity_refund_problem_missing">The linked expense no longer exists</string>
+    <string name="activity_refund_problem_below">%1$s refunded on this expense: the amount can\'t go below it</string>
+    <string name="activity_refund_problem_has">%1$s refunded on this expense: it stays an expense in its currency</string>
 </resources>

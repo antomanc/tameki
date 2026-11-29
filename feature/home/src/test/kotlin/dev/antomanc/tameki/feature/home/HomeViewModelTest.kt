@@ -331,6 +331,55 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `a refund for last month's purchase frees margin this month and keeps the limit`() = runTest {
+        val txs = MutableStateFlow(
+            listOf(
+                Transaction(
+                    id = 1,
+                    kind = TransactionKind.EXPENSE,
+                    amount = Money(8_000, eur),
+                    accountId = 1,
+                    merchant = "Zalando",
+                    occurredAt = LocalDateTime.of(2026, 10, 20, 12, 0),
+                ),
+                Transaction(
+                    id = 2,
+                    kind = TransactionKind.INCOME,
+                    amount = Money(8_000, eur),
+                    accountId = 1,
+                    merchant = "Zalando",
+                    occurredAt = LocalDateTime.of(2026, 11, 2, 9, 0),
+                    refundOf = 1,
+                ),
+            ),
+        )
+        val vm = HomeViewModel(
+            transactions = FakeTransactions(txs),
+            recurrings = FakeRecurrings(),
+            budgets = FakeBudgets(
+                MutableStateFlow(listOf(Budget(1, "Mese", limit = Money(30_000, eur), period = BudgetPeriod.MONTH))),
+            ),
+            categories = FakeCategories(),
+            accounts = FakeAccounts(listOf(Account(1, "Carta", eur, AccountType.CARD))),
+            inbox = FakeInbox(),
+            snoozes = FakeHomeSnoozes(),
+            settings = FakeSettings(eur),
+            exchangeRates = FakeExchangeRates(),
+            clock = clock,
+            balanceReveal = BalanceReveal(),
+        )
+        vm.uiState.test {
+            dispatcher.scheduler.advanceUntilIdle()
+            val hero = expectMostRecentItem().hero
+            assertThat(hero?.amount).isEqualTo(Money(38_000, eur))
+            assertThat(hero?.budgetLimit).isEqualTo(Money(30_000, eur))
+            assertThat(hero?.refundsThisMonth).isEqualTo(Money(8_000, eur))
+            assertThat(hero?.incomeThisMonth).isEqualTo(Money(0, eur))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `a single month of spending is not a category spike`() = runTest {
         // The trailing average must come from the previous three months, not from this month
         // itself: with only October/November rows the old code compared 50 against 16.67 and

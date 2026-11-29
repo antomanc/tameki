@@ -34,6 +34,7 @@ object MonthSummaryModel {
         recurrings: List<Recurring>,
         today: LocalDate,
         base: CurrencyCode,
+        refundsThisMonth: Money = Money.zero(base),
     ): MonthSummaryWidgetData {
         val hero = AvailableToSpendCalculator.compute(
             budgets = budgets,
@@ -41,6 +42,7 @@ object MonthSummaryModel {
             recurrings = recurrings,
             today = today,
             baseCurrency = base,
+            refundsThisMonth = refundsThisMonth,
         )
         // Settled first: an ending plan whose final charge has passed is closed, not "next".
         val next = recurrings
@@ -52,7 +54,8 @@ object MonthSummaryModel {
             available = hero.amount,
             mode = hero.mode,
             spent = hero.spentThisMonth,
-            pool = hero.budgetLimit ?: hero.incomeThisMonth.takeUnless { it.isZero },
+            // What may be spent, as on Today: the pool plus the margin refunds freed.
+            pool = (hero.budgetLimit ?: hero.incomeThisMonth.takeUnless { it.isZero })?.let { it + hero.refundsThisMonth },
             nextRenewalName = next?.name,
             nextRenewalDate = next?.nextDate,
             today = today,

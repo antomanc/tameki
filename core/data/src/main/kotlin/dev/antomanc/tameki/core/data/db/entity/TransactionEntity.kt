@@ -22,6 +22,7 @@ import java.time.LocalDateTime
         Index("source"),
         Index("recurringId"),
         Index(value = ["recurringId", "occurredAt"], unique = true),
+        Index("refundOf"),
     ],
 )
 data class TransactionEntity(
@@ -38,6 +39,8 @@ data class TransactionEntity(
     val receiptId: Long? = null,
     val recurringId: Long? = null,
     val source: String = TransactionSource.MANUAL.name,
+    /** INCOME only: the expense this refund gives back. No foreign key: Undo restores a deleted expense by id. */
+    val refundOf: Long? = null,
 )
 
 @Fts4(contentEntity = TransactionEntity::class)
@@ -101,6 +104,7 @@ fun TransactionEntity.toDomain(
     receiptId = receiptId,
     recurringId = recurringId,
     source = TransactionSource.valueOf(source),
+    refundOf = refundOf,
 )
 
 fun Transaction.toEntity(): TransactionEntity = TransactionEntity(
@@ -117,4 +121,5 @@ fun Transaction.toEntity(): TransactionEntity = TransactionEntity(
     receiptId = receiptId,
     recurringId = recurringId,
     source = source.name,
+    refundOf = refundOf.takeIf { kind == TransactionKind.INCOME },
 )

@@ -80,6 +80,37 @@ class BackupServiceTest : DbTestRule() {
     }
 
     @Test
+    fun aRefundKeepsItsLinkThroughARestore() = runTest {
+        val accountId = accounts.upsert(Account(name = "Card", currency = eur, type = AccountType.CARD))
+        val expenseId = transactions.upsert(
+            Transaction(
+                kind = TransactionKind.EXPENSE,
+                amount = Money(8_000L, eur),
+                accountId = accountId,
+                merchant = "Zalando",
+                occurredAt = LocalDateTime.of(2026, 10, 5, 12, 0),
+            ),
+        )
+        val refundId = transactions.upsert(
+            Transaction(
+                kind = TransactionKind.INCOME,
+                amount = Money(3_000L, eur),
+                accountId = accountId,
+                occurredAt = LocalDateTime.of(2026, 11, 2, 9, 0),
+                refundOf = expenseId,
+            ),
+        )
+        val file = File(context.cacheDir, "refund.tameki")
+        backup.export(file, password)
+        db.transactionDao().deleteAll()
+
+        backup.import(file, password)
+
+        assertThat(transactions.get(refundId)?.refundOf).isEqualTo(expenseId)
+        assertThat(transactions.get(expenseId)?.refundOf).isNull()
+    }
+
+    @Test
     fun wrongPasswordFailsCleanly() = runTest {
         accounts.upsert(Account(name = "Card", currency = eur, type = AccountType.CARD))
         val file = File(context.cacheDir, "badpass.tameki")

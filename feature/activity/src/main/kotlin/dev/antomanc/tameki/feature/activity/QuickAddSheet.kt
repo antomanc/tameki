@@ -1,6 +1,18 @@
 package dev.antomanc.tameki.feature.activity
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.automirrored.outlined.Undo
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import dev.antomanc.tameki.core.model.refund.NetCost
+import dev.antomanc.tameki.core.model.refund.RefundProblem
+import dev.antomanc.tameki.core.ui.format.rememberMoneyFormatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -121,7 +133,21 @@ fun QuickAddSheet(
     onAlreadyRecorded: () -> Unit = {},
     onRecordAnyway: () -> Unit = {},
     onCloseDuplicate: () -> Unit = {},
+    onOpenRefundPicker: () -> Unit = {},
+    onSelectRefund: (Long) -> Unit = {},
+    onClearRefund: () -> Unit = {},
+    onCloseRefundPicker: () -> Unit = {},
 ) {
+    state.refundCandidates?.let { candidates ->
+        RefundPickerDialog(
+            candidates = candidates,
+            currency = state.currency,
+            selectedId = state.refundTarget?.expense?.id,
+            onSelect = onSelectRefund,
+            onClear = onClearRefund,
+            onDismiss = onCloseRefundPicker,
+        )
+    }
     state.duplicate?.let { prompt ->
         DuplicateDialog(
             prompt = prompt,
@@ -173,6 +199,7 @@ fun QuickAddSheet(
             onSave = onSave,
             onClose = onDismiss,
             onDelete = onDelete,
+            onOpenRefundPicker = onOpenRefundPicker,
         )
     }
 }
@@ -198,6 +225,7 @@ fun QuickAddContent(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     onDelete: (() -> Unit)? = null,
+    onOpenRefundPicker: () -> Unit = {},
 ) {
     val spacing = MaterialTheme.spacing
     val haptics = LocalHapticFeedback.current
@@ -271,6 +299,10 @@ fun QuickAddContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth(),
                 )
+            }
+            state.netCost?.let { net ->
+                Spacer(Modifier.height(6.dp))
+                NetCostLine(net)
             }
             Spacer(Modifier.height(spacing.between))
             // A transfer has no category: the chip row folds away instead of popping out.
@@ -370,6 +402,10 @@ fun QuickAddContent(
                     }
                 }
 
+                // Right after the account: a refund is mostly «which purchase is this money for».
+                if (state.kind == TransactionKind.INCOME) {
+                    RefundChip(target = state.refundTarget, onClick = onOpenRefundPicker)
+                }
                 // Single smart date chip: shows Today / Yesterday / formatted date; opens quick menu.
                 val dateLabel = when {
                     today != null && state.date == today -> stringResource(R.string.activity_chip_today)
@@ -451,6 +487,10 @@ fun QuickAddContent(
                     onScan = onScanReceipt,
                     onClear = onClearReceipt,
                 )
+            }
+            // Save waits while a refund would give back more than its expense; this says why.
+            state.refundProblem?.let { problem ->
+                ProblemLine(text = refundProblemText(problem))
             }
             // Save stays disabled while a transfer cannot credit its destination; this line is
             // the reason, right under the accounts it is about.
@@ -583,6 +623,194 @@ fun QuickAddContent(
 }
 
 private const val MILLIS_PER_DAY = 86_400_000L
+
+/** «Refund of…» until linked, then «Refund · Zalando»: the chip names what it points at. */
+@Composable
+private fun RefundChip(target: RefundTarget?, onClick: () -> Unit) {
+    AssistChip(
+        onClick = onClick,
+        leadingIcon = {
+            Icon(
+                imageVector = Icons.AutoMirrored.Outlined.Undo,
+                contentDescription = null,
+                modifier = Modifier.size(AssistChipDefaults.IconSize),
+            )
+        },
+        colors = if (target != null) {
+            AssistChipDefaults.assistChipColors(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                leadingIconContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+        } else {
+            AssistChipDefaults.assistChipColors()
+        },
+        label = {
+            Text(
+                text = target?.let { stringResource(R.string.activity_refund_chip_linked, it.title) }
+                    ?: stringResource(R.string.activity_refund_chip),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        modifier = Modifier.testTag("quick_add_refund_chip"),
+    )
+}
+
+/** «€80 · refunded €30 · net cost €50» under the kind switch of a refunded expense. */
+@Composable
+private fun NetCostLine(net: NetCost) {
+    val formatter = rememberMoneyFormatter()
+    Text(
+        text = stringResource(
+            R.string.activity_refund_net_cost,
+            formatter.format(net.expense, omitZeroFraction = true),
+            formatter.format(net.refunded, omitZeroFraction = true),
+            formatter.format(net.net, omitZeroFraction = true),
+        ),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth().testTag("quick_add_net_cost"),
+    )
+}
+
+/** The amber reason line, shared by refund problems. */
+@Composable
+private fun ProblemLine(text: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = MaterialTheme.spacing.tight)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.ErrorOutline,
+            contentDescription = null,
+            tint = MaterialTheme.tamekiColors.amber,
+            modifier = Modifier.padding(top = 1.dp).size(18.dp),
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun refundProblemText(problem: RefundProblem): String {
+    val formatter = rememberMoneyFormatter()
+    return when (problem) {
+        is RefundProblem.ExceedsExpense -> stringResource(
+            R.string.activity_refund_problem_exceeds,
+            formatter.format(problem.refundable, omitZeroFraction = true),
+        )
+        is RefundProblem.CurrencyMismatch -> stringResource(
+            R.string.activity_refund_problem_currency,
+            problem.expenseCurrency.value,
+        )
+        RefundProblem.BeforeExpense -> stringResource(R.string.activity_refund_problem_before)
+        RefundProblem.NotAnExpense -> stringResource(R.string.activity_refund_problem_missing)
+        is RefundProblem.BelowRefunds -> stringResource(
+            R.string.activity_refund_problem_below,
+            formatter.format(problem.refunded, omitZeroFraction = true),
+        )
+        is RefundProblem.HasRefunds -> stringResource(
+            R.string.activity_refund_problem_has,
+            formatter.format(problem.refunded, omitZeroFraction = true),
+        )
+    }
+}
+
+/**
+ * «Refund of…»: recent expenses in the refund's currency, the same merchant first. A row names
+ * what is left to refund when other refunds are linked already. «Not a refund» unlinks.
+ */
+@Composable
+internal fun RefundPickerDialog(
+    candidates: List<RefundCandidateUi>,
+    currency: CurrencyCode,
+    selectedId: Long?,
+    onSelect: (Long) -> Unit,
+    onClear: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val formatter = rememberMoneyFormatter()
+    val dates = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.activity_refund_chip)) },
+        text = {
+            if (candidates.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.activity_refund_picker_empty, currency.value),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            } else {
+                LazyColumn(Modifier.heightIn(max = 380.dp)) {
+                    items(candidates, key = { it.id }) { c ->
+                        val partial = c.refundable != c.amount
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = MaterialTheme.spacing.touchTarget)
+                                .clickable { onSelect(c.id) }
+                                .padding(vertical = 8.dp)
+                                .testTag("refund_candidate_${c.id}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = c.title,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = if (partial) {
+                                        dates.format(c.date) + " · " + stringResource(
+                                            R.string.activity_refund_left,
+                                            formatter.format(c.refundable, omitZeroFraction = true),
+                                        )
+                                    } else {
+                                        dates.format(c.date)
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Spacer(Modifier.width(MaterialTheme.spacing.tight))
+                            Text(
+                                text = formatter.format(c.amount, omitZeroFraction = true),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = if (c.id == selectedId) FontWeight.SemiBold else null,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            if (c.id == selectedId) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = stringResource(R.string.activity_refund_selected),
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(start = 8.dp).size(20.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (selectedId != null) {
+                TextButton(onClick = onClear) { Text(stringResource(R.string.activity_refund_unlink)) }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.activity_date_cancel)) }
+        },
+    )
+}
 
 /**
  * One chip, no menu: launch the document scanner, or show a thumbnail + clear once attached.
@@ -953,6 +1181,38 @@ internal fun sampleQuickAddWithReceipt(): QuickAddUiState = sampleQuickAddFilled
     receiptPath = "/nonexistent/receipt.jpg",
     receiptId = 1L,
     receiptEngineLabel = "Gemini Nano",
+)
+
+private fun sampleRefundedExpense() = dev.antomanc.tameki.core.model.entity.Transaction(
+    id = 41,
+    kind = dev.antomanc.tameki.core.model.entity.TransactionKind.EXPENSE,
+    amount = Money(8000, CurrencyCode("EUR")),
+    accountId = 1,
+    merchant = "Zalando",
+    occurredAt = java.time.LocalDateTime.of(2026, 10, 5, 12, 0),
+)
+
+/** An income linked to «Zalando» for more than is left on it: the chip names it, Save waits. */
+internal fun sampleQuickAddRefundTooMuch(): QuickAddUiState = sampleQuickAddEmpty().copy(
+    kind = TransactionKind.INCOME,
+    amount = AmountDraft.fromMoney(Money(6000, CurrencyCode("EUR"))),
+    merchant = "Zalando",
+    refundTarget = RefundTarget(sampleRefundedExpense(), "Zalando", othersLinked = Money(5000, CurrencyCode("EUR"))),
+)
+
+/** Editing the refunded expense: «€80 · refunded €30 · net cost €50». */
+internal fun sampleQuickAddNetCost(): QuickAddUiState = sampleQuickAddEmpty().copy(
+    mode = QuickAddMode.Edit(41),
+    amount = AmountDraft.fromMoney(Money(8000, CurrencyCode("EUR"))),
+    merchant = "Zalando",
+    selectedCategoryId = 2,
+    linkedRefunds = Money(3000, CurrencyCode("EUR")),
+)
+
+internal fun sampleRefundCandidates(): List<RefundCandidateUi> = listOf(
+    RefundCandidateUi(41, "Zalando", LocalDate.of(2026, 10, 5), Money(8000, CurrencyCode("EUR")), Money(5000, CurrencyCode("EUR"))),
+    RefundCandidateUi(40, "Esselunga", LocalDate.of(2026, 11, 16), Money(4320, CurrencyCode("EUR")), Money(4320, CurrencyCode("EUR"))),
+    RefundCandidateUi(39, "Amazon", LocalDate.of(2026, 11, 2), Money(2999, CurrencyCode("EUR")), Money(2999, CurrencyCode("EUR"))),
 )
 
 internal fun sampleQuickAddTransfer(): QuickAddUiState = sampleQuickAddEmpty().copy(

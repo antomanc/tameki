@@ -192,4 +192,5 @@
     <string name="settings_capture_test_no_merchant">Merchant not detected</string>
     <string name="settings_capture_test_ignored">Ignored (OTP or unrecognized format)</string>
     <string name="settings_capture_test_done">Done</string>
+    <string name="settings_csv_problem_refund_link">Refund of row %1$s not linked: imported as income</string>
 </resources>

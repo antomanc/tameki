@@ -46,7 +46,28 @@ class InsightsScreenshotTest {
     @Test
     fun fontScale200() = shoot(prefix = "insights_font200", dark = false, fontScale = 2f)
 
-    private fun shoot(prefix: String, dark: Boolean, fontScale: Float) {
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun refundsLight() = shoot(prefix = "insights_refunds_light", dark = false, fontScale = 1f, state = refundState())
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun refundsDark() = shoot(prefix = "insights_refunds_dark", dark = true, fontScale = 1f, state = refundState())
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun refundsFontScale200() = shoot(prefix = "insights_refunds_font200", dark = false, fontScale = 2f, state = refundState())
+
+    /** A €300 budget with €80 refunded this month: «Limite €300 · +€80 di rimborsi». */
+    private fun refundState() = sampleInsightsState().let { base ->
+        base.copy(
+            budgets = base.budgets.mapIndexed { index, row ->
+                if (index == 0) row.copy(limit = money(30000), refunds = money(8000), expected = money(22800)) else row
+            },
+        )
+    }
+
+    private fun shoot(prefix: String, dark: Boolean, fontScale: Float, state: InsightsUiState = sampleInsightsState()) {
         compose.setContent {
             TamekiTheme(darkTheme = dark, dynamicColor = false, motionEnabled = false) {
                 val density = LocalDensity.current
@@ -57,7 +78,7 @@ class InsightsScreenshotTest {
                             .background(MaterialTheme.colorScheme.background),
                     ) {
                         InsightsScreen(
-                            state = sampleInsightsState(),
+                            state = state,
                             onSnooze = {},
                             onOpenSubscription = {},
                             onReviewSubscriptions = {},

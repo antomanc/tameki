@@ -34,6 +34,12 @@ enum class ProblemCode {
     TRANSFER_SAME_ACCOUNT,
     /** A transfer between accounts, or with an amount, in different currencies; [Problem.arg] names them. */
     TRANSFER_CURRENCY_MISMATCH,
+    /**
+     * `refund_of` names no expense in the same paste, sits on a row that is not income, or would
+     * refund more than the expense (or another currency): the row imports as plain income.
+     * [Problem.arg] is the id it named.
+     */
+    REFUND_LINK_IGNORED,
 }
 
 data class Problem(

@@ -4,6 +4,7 @@ import dev.antomanc.tameki.core.model.budget.Pace
 import dev.antomanc.tameki.core.model.entity.Budget
 import dev.antomanc.tameki.core.model.entity.Recurring
 import dev.antomanc.tameki.core.model.entity.Transaction
+import dev.antomanc.tameki.core.model.refund.RefundCredit
 
 /**
  * Everything [SavingsInsights] needs, already converted to the user's base currency.
@@ -18,4 +19,13 @@ data class InsightInput(
     val budgetPaces: Map<Long, Pace> = emptyMap(),
     val noSpendStreakDays: Int = 0,
     val rules: InsightRules = InsightRules(),
+    /**
+     * Linked refunds that arrived this month (any expense month), in the base currency. A category
+     * spike is measured on spending net of them, the way budgets count them.
+     */
+    val refundsThisMonth: List<RefundCredit> = emptyList(),
+    /** Linked refunds that arrived in the trailing three months, for the same net average. */
+    val refundsTrailingThreeMonths: List<RefundCredit> = emptyList(),
+    /** Expenses their refunds give back in full: they are not purchases a habit is made of. */
+    val fullyRefundedExpenseIds: Set<Long> = emptySet(),
 )

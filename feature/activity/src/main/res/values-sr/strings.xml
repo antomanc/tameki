@@ -83,4 +83,17 @@
     <string name="activity_duplicate_recorded">Унето</string>
     <string name="activity_duplicate_already">Већ унето</string>
     <string name="activity_duplicate_record_anyway">Ипак унеси</string>
+    <string name="activity_refund_chip">Повраћај за…</string>
+    <string name="activity_refund_chip_linked">Повраћај · %1$s</string>
+    <string name="activity_refund_picker_empty">Нема недавних трошкова у %1$s за повезивање</string>
+    <string name="activity_refund_unlink">Није повраћај</string>
+    <string name="activity_refund_selected">Повезано</string>
+    <string name="activity_refund_left">преостаје %1$s</string>
+    <string name="activity_refund_net_cost">%1$s · враћено %2$s · нето трошак %3$s</string>
+    <string name="activity_refund_problem_exceeds">Више од трошка: за повраћај преостаје %1$s</string>
+    <string name="activity_refund_problem_currency">Трошак је у %1$s: повраћај се повезује само у истој валути</string>
+    <string name="activity_refund_problem_before">Датум је пре трошка за који је повраћај</string>
+    <string name="activity_refund_problem_missing">Повезани трошак више не постоји</string>
+    <string name="activity_refund_problem_below">За овај трошак је враћено %1$s: износ не може бити мањи</string>
+    <string name="activity_refund_problem_has">За овај трошак је враћено %1$s: остаје трошак у својој валути</string>
 </resources>

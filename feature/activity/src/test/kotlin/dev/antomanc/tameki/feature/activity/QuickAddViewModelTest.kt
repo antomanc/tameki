@@ -6,6 +6,7 @@ import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import dev.antomanc.tameki.core.model.CurrencyCode
 import dev.antomanc.tameki.core.model.Money
+import dev.antomanc.tameki.core.model.refund.RefundProblem
 import dev.antomanc.tameki.core.model.entity.Account
 import dev.antomanc.tameki.core.model.entity.AccountType
 import dev.antomanc.tameki.core.model.entity.Category
@@ -107,6 +108,129 @@ class QuickAddViewModelTest {
         merchant = "Esselunga",
         occurredAt = today.minusDays(1).atTime(19, 30),
     )
+
+    private val coat = Transaction(
+        id = 41,
+        kind = TransactionKind.EXPENSE,
+        amount = Money(8_000, eur),
+        accountId = 1,
+        merchant = "Zalando",
+        occurredAt = today.minusDays(20).atTime(12, 0),
+    )
+
+    @Test
+    fun anIncomeLinkedFromThePickerSavesAsARefundOfThatExpense() = runTest {
+        val transactions = FakeTransactionRepository(mutableMapOf(41L to coat, 4L to typedByHand))
+        val vm = viewModel(transactions = transactions)
+        advanceUntilIdle()
+        vm.openNew()
+        advanceUntilIdle()
+        vm.selectKind(dev.antomanc.tameki.core.ui.components.TransactionKind.INCOME)
+        vm.openRefundPicker()
+        advanceUntilIdle()
+        assertThat(vm.uiState.value.refundCandidates?.map { it.id }).containsExactly(4L, 41L).inOrder()
+
+        vm.selectRefundTarget(41)
+        advanceUntilIdle()
+        // An empty amount takes what is left to refund, an empty merchant the expense's.
+        assertThat(vm.uiState.value.money()).isEqualTo(Money(8_000, eur))
+        assertThat(vm.uiState.value.merchant).isEqualTo("Zalando")
+        assertThat(vm.uiState.value.refundCandidates).isNull()
+
+        vm.save()
+        advanceUntilIdle()
+        val refund = transactions.get(42)
+        assertThat(refund?.kind).isEqualTo(TransactionKind.INCOME)
+        assertThat(refund?.refundOf).isEqualTo(41L)
+    }
+
+    @Test
+    fun aRefundPastWhatIsLeftIsNamedAndNotSaved() = runTest {
+        val earlier = Transaction(
+            id = 50,
+            kind = TransactionKind.INCOME,
+            amount = Money(5_000, eur),
+            accountId = 1,
+            occurredAt = today.minusDays(5).atTime(9, 0),
+            refundOf = 41,
+        )
+        val transactions = FakeTransactionRepository(mutableMapOf(41L to coat, 50L to earlier))
+        val vm = viewModel(transactions = transactions)
+        advanceUntilIdle()
+        vm.openNew()
+        advanceUntilIdle()
+        vm.selectKind(dev.antomanc.tameki.core.ui.components.TransactionKind.INCOME)
+        "40".forEach(vm::digit)
+        vm.selectRefundTarget(41)
+        advanceUntilIdle()
+
+        assertThat(vm.uiState.value.refundProblem).isEqualTo(RefundProblem.ExceedsExpense(Money(3_000, eur)))
+        assertThat(vm.uiState.value.canSave).isFalse()
+
+        vm.clearAmount()
+        "30".forEach(vm::digit)
+        assertThat(vm.uiState.value.refundProblem).isNull()
+        assertThat(vm.uiState.value.canSave).isTrue()
+    }
+
+    @Test
+    fun editingARefundedExpenseShowsItsNetCostAndKeepsItAboveItsRefunds() = runTest {
+        val refund = Transaction(
+            id = 50,
+            kind = TransactionKind.INCOME,
+            amount = Money(3_000, eur),
+            accountId = 1,
+            occurredAt = today.minusDays(5).atTime(9, 0),
+            refundOf = 41,
+        )
+        val vm = viewModel(transactions = FakeTransactionRepository(mutableMapOf(41L to coat, 50L to refund)))
+        advanceUntilIdle()
+        vm.openEdit(41)
+        advanceUntilIdle()
+
+        val net = checkNotNull(vm.uiState.value.netCost)
+        assertThat(net.refunded).isEqualTo(Money(3_000, eur))
+        assertThat(net.net).isEqualTo(Money(5_000, eur))
+
+        vm.clearAmount()
+        "20".forEach(vm::digit)
+        assertThat(vm.uiState.value.refundProblem).isEqualTo(RefundProblem.BelowRefunds(Money(3_000, eur)))
+        assertThat(vm.uiState.value.canSave).isFalse()
+
+        vm.selectKind(dev.antomanc.tameki.core.ui.components.TransactionKind.INCOME)
+        assertThat(vm.uiState.value.refundProblem).isEqualTo(RefundProblem.HasRefunds(Money(3_000, eur)))
+    }
+
+    @Test
+    fun editingARefundKeepsItsLinkAndSwitchingKindDropsIt() = runTest {
+        val refund = Transaction(
+            id = 50,
+            kind = TransactionKind.INCOME,
+            amount = Money(3_000, eur),
+            accountId = 1,
+            occurredAt = today.minusDays(5).atTime(9, 0),
+            refundOf = 41,
+        )
+        val transactions = FakeTransactionRepository(mutableMapOf(41L to coat, 50L to refund))
+        val vm = viewModel(transactions = transactions)
+        advanceUntilIdle()
+        vm.openEdit(50)
+        advanceUntilIdle()
+        assertThat(vm.uiState.value.refundTarget?.expense?.id).isEqualTo(41L)
+        // Its own 30 does not count against itself: the whole 80 is still open to it.
+        assertThat(vm.uiState.value.refundProblem).isNull()
+
+        vm.save()
+        advanceUntilIdle()
+        assertThat(transactions.get(50)?.refundOf).isEqualTo(41L)
+
+        vm.openEdit(50)
+        advanceUntilIdle()
+        vm.selectKind(dev.antomanc.tameki.core.ui.components.TransactionKind.EXPENSE)
+        vm.save()
+        advanceUntilIdle()
+        assertThat(transactions.get(50)?.refundOf).isNull()
+    }
 
     @Test
     fun reviewedCaptureThatRepeatsARecordedMovementAsksFirst() = runTest {

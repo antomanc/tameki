@@ -47,4 +47,5 @@
     <string name="ai_problem_transfer_unknown_destination">Unknown destination account: %1$s</string>
     <string name="ai_problem_transfer_same_account">Transfer to the same account</string>
     <string name="ai_problem_transfer_currency">Transfer across currencies: %1$s</string>
+    <string name="ai_problem_refund_link">Refund of “%1$s” not linked: imported as income</string>
 </resources>

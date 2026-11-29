@@ -47,4 +47,5 @@
     <string name="ai_problem_transfer_unknown_destination">Conto di destinazione sconosciuto: %1$s</string>
     <string name="ai_problem_transfer_same_account">Trasferimento verso lo stesso conto</string>
     <string name="ai_problem_transfer_currency">Trasferimento tra valute diverse: %1$s</string>
+    <string name="ai_problem_refund_link">Rimborso di «%1$s» non collegato: importato come entrata</string>
 </resources>

@@ -30,14 +30,26 @@ data class AvailableToSpend(
     val upcomingRecurring: Money,
     val budgetLimit: Money?,
     val incomeThisMonth: Money,
+    /**
+     * Refunds that arrived this month for linked expenses (of any month). They add margin on top
+     * of the budget or income without changing either, so the hero can say «+€80 refunds».
+     */
+    val refundsThisMonth: Money = Money.zero(amount.currency),
 )
 
 /**
  * Pure calculator for the Today hero figure.
  *
  * available = (unscoped budget total if any, else income this month)
+ *           + refunds that arrived this month
  *           − spent this month
  *           − upcoming recurring charges until month end.
+ *
+ * A refund linked to an expense is not income ([countsAsIncome]); it gives back part of an
+ * expense, so it frees margin in the month the money arrives, whichever month the expense was in:
+ * €300 budget + an €80 refund for last month's purchase = €380 available, limit still €300.
+ * Callers pass [refundsThisMonth] from [dev.antomanc.tameki.core.model.refund.RefundLedger.credits]
+ * (capped at each expense's amount), already in [baseCurrency].
  *
  * Only a budget with no [Budget.categoryIds] is a global spending pool. Category budgets are
  * compared inside their own category (and against their own spend); summing them into one pot
@@ -58,7 +70,9 @@ object AvailableToSpendCalculator {
         recurrings: List<Recurring>,
         today: LocalDate,
         baseCurrency: CurrencyCode,
+        refundsThisMonth: Money = Money.zero(baseCurrency),
     ): AvailableToSpend {
+        require(refundsThisMonth.currency == baseCurrency) { "refunds must be in the base currency" }
         val monthEnd = today.withDayOfMonth(today.lengthOfMonth())
         val spent = sumByKind(transactionsThisMonth, TransactionKind.EXPENSE, baseCurrency)
         val income = sumByKind(
@@ -93,10 +107,11 @@ object AvailableToSpendCalculator {
                 upcomingRecurring = upcoming,
                 budgetLimit = null,
                 incomeThisMonth = income,
+                refundsThisMonth = refundsThisMonth,
             )
         }
         val pool = budgetTotal ?: income
-        val available = pool - spent - upcoming
+        val available = pool + refundsThisMonth - spent - upcoming
         return AvailableToSpend(
             amount = available,
             mode = HeroMode.AVAILABLE,
@@ -104,6 +119,7 @@ object AvailableToSpendCalculator {
             upcomingRecurring = upcoming,
             budgetLimit = budgetTotal,
             incomeThisMonth = income,
+            refundsThisMonth = refundsThisMonth,
         )
     }
 

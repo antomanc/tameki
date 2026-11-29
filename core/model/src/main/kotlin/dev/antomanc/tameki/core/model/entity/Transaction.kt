@@ -28,10 +28,12 @@ enum class TransactionSource {
 
 /**
  * True when the row is money earned this month. An opening balance records a snapshot of an
- * account, not income, so the Today hero and monthly summaries must leave it out.
+ * account, not income, so the Today hero and monthly summaries must leave it out. A refund linked
+ * to an expense is not earnings either: it gives back part of that expense, so it frees budget
+ * margin instead (see `refund.RefundLedger`).
  */
 fun Transaction.countsAsIncome(): Boolean =
-    kind == TransactionKind.INCOME && source != TransactionSource.OPENING_BALANCE
+    kind == TransactionKind.INCOME && source != TransactionSource.OPENING_BALANCE && refundOf == null
 
 
 data class Split(
@@ -59,4 +61,9 @@ data class Transaction(
     val receiptId: Long? = null,
     val recurringId: Long? = null,
     val source: TransactionSource = TransactionSource.MANUAL,
+    /**
+     * INCOME only: the expense this money gives back. Same currency as that expense; the linked
+     * refunds of one expense never count for more than its amount (`refund.RefundRules`).
+     */
+    val refundOf: Long? = null,
 )

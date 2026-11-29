@@ -6,6 +6,7 @@ import dev.antomanc.tameki.core.model.CurrencyCode
 import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.account.AccountBalanceCalculator
 import dev.antomanc.tameki.core.model.budget.AvailableToSpendCalculator
+import dev.antomanc.tameki.core.model.budget.BudgetRefunds
 import dev.antomanc.tameki.core.model.coroutines.CombinedStateFlow
 import dev.antomanc.tameki.core.model.coroutines.runCatchingCancellable
 import dev.antomanc.tameki.core.model.entity.Account
@@ -22,6 +23,8 @@ import dev.antomanc.tameki.core.model.insight.InsightInput
 import dev.antomanc.tameki.core.model.insight.InsightRules
 import dev.antomanc.tameki.core.model.insight.SavingsInsights
 import dev.antomanc.tameki.core.model.money.baseWithRateUpdates
+import dev.antomanc.tameki.core.model.money.creditsToBase
+import dev.antomanc.tameki.core.model.refund.RefundLedger
 import dev.antomanc.tameki.core.model.money.ExchangeRates
 import dev.antomanc.tameki.core.model.money.sumConvertingDated
 import dev.antomanc.tameki.core.model.money.recurringToBase
@@ -143,14 +146,22 @@ class HomeViewModel(
             exchangeRates.toBaseOrNull(recurring.amount, base, day)?.let { recurring.id to it }
         }.toMap()
         val unconverted = collectUnconverted(monthTx, core.recurrings, base, day)
+        // Refunds read the whole journal: the expense they give back may be from an earlier month.
+        val ledger = RefundLedger.credits(recentTx)
+        val credits = exchangeRates.creditsToBase(ledger, base)
+        val monthStart = day.withDayOfMonth(1)
+        val monthEnd = day.withDayOfMonth(day.lengthOfMonth())
         val hero = AvailableToSpendCalculator.compute(
             budgets = core.budgets,
             transactionsThisMonth = normalizedMonth,
             recurrings = normalizedRecurring,
             today = day,
             baseCurrency = base,
+            refundsThisMonth = BudgetRefunds.inPeriod(credits, emptySet(), monthStart, monthEnd, base),
         )
-        val pool = hero.budgetLimit ?: hero.incomeThisMonth.takeIf { !it.isZero }
+        // The pace reads what may be spent: the pool plus the margin refunds freed.
+        val pool = (hero.budgetLimit ?: hero.incomeThisMonth.takeIf { !it.isZero })
+            ?.let { it + hero.refundsThisMonth }
         val expected = pool?.let { AvailableToSpendCalculator.expectedByToday(it, day) }
         val renewals = nextSevenDays(core.recurrings, day, recurringConverted)
         val insights = SavingsInsights.compute(
@@ -160,6 +171,9 @@ class HomeViewModel(
                 transactionsTrailingThreeMonths = normalizedTrailing,
                 budgets = core.budgets,
                 rules = core.rules,
+                refundsThisMonth = credits.filter { !it.on.isBefore(monthStart) && !it.on.isAfter(monthEnd) },
+                refundsTrailingThreeMonths = credits.filter { !it.on.isBefore(trailingStart) && !it.on.isAfter(trailingEnd) },
+                fullyRefundedExpenseIds = ledger.filter { it.closesExpense }.map { it.expense.id }.toSet(),
             ),
             day,
         ).filterNot { it.id in core.dismissedInsights }

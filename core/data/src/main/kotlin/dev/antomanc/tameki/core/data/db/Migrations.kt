@@ -135,3 +135,14 @@ val MIGRATION_5_6 = object : Migration(5, 6) {
         db.execSQL("ALTER TABLE inbox_items ADD COLUMN transactionId INTEGER")
     }
 }
+
+/**
+ * v7 links a refund (an income row) to the expense it gives back. Every row starts unlinked: the
+ * app never guessed which expense an earlier refund was for.
+ */
+val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE transactions ADD COLUMN refundOf INTEGER")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_refundOf` ON `transactions` (`refundOf`)")
+    }
+}

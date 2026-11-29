@@ -800,6 +800,10 @@ private fun TamekiRoot(
             onAlreadyRecorded = quickAdd::alreadyRecorded,
             onRecordAnyway = quickAdd::recordAnyway,
             onCloseDuplicate = quickAdd::closeDuplicate,
+            onOpenRefundPicker = quickAdd::openRefundPicker,
+            onSelectRefund = quickAdd::selectRefundTarget,
+            onClearRefund = quickAdd::clearRefundTarget,
+            onCloseRefundPicker = quickAdd::closeRefundPicker,
         )
     }
 }

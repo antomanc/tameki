@@ -11,6 +11,7 @@ import dev.antomanc.tameki.core.model.ai.AiExchangeFormat
 import dev.antomanc.tameki.core.model.ai.AiPrompts
 import dev.antomanc.tameki.core.model.ai.Problem
 import dev.antomanc.tameki.core.model.ai.ProblemCode
+import dev.antomanc.tameki.core.model.entity.Transaction
 import dev.antomanc.tameki.core.model.entity.TransactionSource
 import dev.antomanc.tameki.core.model.repository.AccountRepository
 import dev.antomanc.tameki.core.model.repository.CategoryRepository
@@ -192,15 +193,26 @@ class AiBridgeViewModel(
         viewModelScope.launch {
             _state.update { it.copy(importing = true) }
             var count = 0
+            // File-local ids of the rows written, so a refund can point at its expense. The
+            // parser already dropped links that break the refund rule.
+            val storedByRef = mutableMapOf<String, Long>()
+            val refunds = mutableListOf<Triple<Long, Transaction, String>>()
             for (r in resolvedTx) {
                 val tx = AiDraftMapper.toTransaction(r, clock, TransactionSource.AI_IMPORT) ?: continue
-                transactions.upsert(tx)
+                val id = transactions.upsert(tx)
+                r.draft.ref?.let { storedByRef[it] = id }
+                r.draft.refundOfRef?.let { refunds += Triple(id, tx, it) }
                 val merchant = tx.merchant
                 val categoryId = tx.categoryId
                 if (!merchant.isNullOrBlank() && categoryId != null) {
                     categories.rememberMerchantCategory(merchant, categoryId)
                 }
                 count++
+            }
+            // A refund whose expense was not imported (a row left out) stays plain income.
+            for ((id, tx, ref) in refunds) {
+                val expenseId = storedByRef[ref] ?: continue
+                transactions.upsert(tx.copy(id = id, refundOf = expenseId))
             }
             for (r in resolvedSubs) {
                 val recurring = AiDraftMapper.toRecurring(r, clock) ?: continue
@@ -284,11 +296,9 @@ class AiBridgeViewModel(
         val natural = AiPrompts.naturalLanguageEntry(locale, categoryNames, accountNames)
         val subs = AiPrompts.subscriptionDiscovery(locale, categoryNames)
         val month = YearMonth.from(LocalDate.now(clock))
-        val monthStart = month.atDay(1)
-        val monthEnd = month.atEndOfMonth()
-        val txs = transactions.observe(
-            TransactionFilter(from = monthStart, to = monthEnd),
-        ).first()
+        // The whole journal: a refund this month may give back an expense from an earlier one,
+        // and the builder keeps only this month's rows.
+        val txs = transactions.observe(TransactionFilter()).first()
         val cats = categories.observeAll().first()
         val recs = recurrings.observeAll().first()
         val summary = MonthSummaryBuilder.build(month, base, txs, cats, recs)

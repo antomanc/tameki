@@ -83,4 +83,17 @@
     <string name="activity_duplicate_recorded">Uneseno</string>
     <string name="activity_duplicate_already">Već uneseno</string>
     <string name="activity_duplicate_record_anyway">Ipak unesi</string>
+    <string name="activity_refund_chip">Povrat za…</string>
+    <string name="activity_refund_chip_linked">Povrat · %1$s</string>
+    <string name="activity_refund_picker_empty">Nema nedavnih troškova u %1$s za povezivanje</string>
+    <string name="activity_refund_unlink">Nije povrat</string>
+    <string name="activity_refund_selected">Povezano</string>
+    <string name="activity_refund_left">ostaje %1$s</string>
+    <string name="activity_refund_net_cost">%1$s · vraćeno %2$s · neto trošak %3$s</string>
+    <string name="activity_refund_problem_exceeds">Više od troška: za povrat ostaje %1$s</string>
+    <string name="activity_refund_problem_currency">Trošak je u %1$s: povrat se povezuje samo u istoj valuti</string>
+    <string name="activity_refund_problem_before">Datum je prije troška koji se vraća</string>
+    <string name="activity_refund_problem_missing">Povezani trošak više ne postoji</string>
+    <string name="activity_refund_problem_below">Za ovaj trošak vraćeno je %1$s: iznos ne može biti manji</string>
+    <string name="activity_refund_problem_has">Za ovaj trošak vraćeno je %1$s: ostaje trošak u svojoj valuti</string>
 </resources>

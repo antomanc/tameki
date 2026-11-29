@@ -136,8 +136,9 @@ object SavingsInsights {
         currency: CurrencyCode,
         rules: InsightRules,
     ): List<Insight> {
-        val thisMonth = sumByCategory(input.transactionsThisMonth)
-        val trailing = sumByCategory(input.transactionsTrailingThreeMonths)
+        // Net of linked refunds, like a budget: a purchase given back is not a spike.
+        val thisMonth = netOfRefunds(sumByCategory(input.transactionsThisMonth), input.refundsThisMonth)
+        val trailing = netOfRefunds(sumByCategory(input.transactionsTrailingThreeMonths), input.refundsTrailingThreeMonths)
         val out = mutableListOf<Insight>()
         for ((categoryId, monthTotal) in thisMonth) {
             if (monthTotal.currency != currency) continue
@@ -168,8 +169,10 @@ object SavingsInsights {
         currency: CurrencyCode,
         rules: InsightRules,
     ): List<Insight> {
+        // A purchase refunded in full did not happen, as far as a habit goes.
         val expenses = input.transactionsThisMonth.filter {
-            it.kind == TransactionKind.EXPENSE && it.amount.currency == currency
+            it.kind == TransactionKind.EXPENSE && it.amount.currency == currency &&
+                it.id !in input.fullyRefundedExpenseIds
         }
         val byKey = expenses.groupBy { tx ->
             tx.merchant?.takeIf { it.isNotBlank() } ?: "category:${tx.categoryId}"
@@ -216,6 +219,24 @@ object SavingsInsights {
             }
         }
         return map
+    }
+
+    /** [totals] minus each category's share of [credits], never below zero. */
+    private fun netOfRefunds(
+        totals: Map<Long, Money>,
+        credits: List<dev.antomanc.tameki.core.model.refund.RefundCredit>,
+    ): Map<Long, Money> {
+        if (credits.isEmpty()) return totals
+        val out = totals.toMutableMap()
+        for (credit in credits) {
+            for ((categoryId, share) in credit.categoryShares()) {
+                if (categoryId == null) continue
+                val current = out[categoryId] ?: continue
+                if (current.currency != share.currency) continue
+                out[categoryId] = Money((current.minor - share.minor).coerceAtLeast(0L), current.currency)
+            }
+        }
+        return out
     }
 
     /**

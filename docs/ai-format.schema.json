@@ -59,6 +59,14 @@
           "description": "Transfer only: destination account name. Must differ from account and share its currency."
         },
         "note": { "type": "string" },
+        "id": {
+          "oneOf": [{ "type": "string" }, { "type": "number" }],
+          "description": "Local to this file: lets a refund point at its expense."
+        },
+        "refund_of": {
+          "oneOf": [{ "type": "string" }, { "type": "number" }],
+          "description": "Income only: the id of the expense in the same file this refund gives back. Same currency; refunds never add up to more than the expense."
+        },
         "tags": {
           "type": "array",
           "items": { "type": "string" }

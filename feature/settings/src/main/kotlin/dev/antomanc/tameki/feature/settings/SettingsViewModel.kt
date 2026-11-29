@@ -381,6 +381,9 @@ class SettingsViewModel(
                 CsvColumns.DATE, CsvColumns.AMOUNT, CsvColumns.CURRENCY, CsvColumns.MERCHANT,
                 CsvColumns.CATEGORY, CsvColumns.NOTE, CsvColumns.ACCOUNT, CsvColumns.KIND, CsvColumns.TAGS,
                 CsvColumns.TO_ACCOUNT,
+                // Tameki's own export: the row ids that carry refund links. Matched by name only,
+                // so a bank file without them is unaffected; the form does not list them.
+                CsvColumns.ID, CsvColumns.REFUND_OF,
             )) {
                 val match = headers.firstOrNull { it.equals(col, ignoreCase = true) }
                 if (match != null) put(col, match)

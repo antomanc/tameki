@@ -52,6 +52,30 @@ class HomeScreenshotTest {
     @Test
     fun hiddenFontScale200() = capture("home_hidden_font200", dark = false, fontScale = 2f, state = hiddenState())
 
+    @Test
+    fun refundsLight() = capture("home_refunds_light", dark = false, fontScale = 1f, state = refundState())
+
+    @Test
+    fun refundsDark() = capture("home_refunds_dark", dark = true, fontScale = 1f, state = refundState())
+
+    @Test
+    fun refundsFontScale200() = capture("home_refunds_font200", dark = false, fontScale = 2f, state = refundState())
+
+    /** Q22: €300 budget, €80 refunded for last month's purchase: €380 available, limit still €300. */
+    private fun refundState() = sampleHomeState().let { base ->
+        val eur = base.baseCurrency
+        base.copy(
+            hero = base.hero?.copy(
+                amount = dev.antomanc.tameki.core.model.Money(38_000, eur),
+                spentThisMonth = dev.antomanc.tameki.core.model.Money(0, eur),
+                upcomingRecurring = dev.antomanc.tameki.core.model.Money(0, eur),
+                budgetLimit = dev.antomanc.tameki.core.model.Money(30_000, eur),
+                refundsThisMonth = dev.antomanc.tameki.core.model.Money(8_000, eur),
+            ),
+            expectedByToday = dev.antomanc.tameki.core.model.Money(1_226, eur),
+        )
+    }
+
     private fun hiddenState() = sampleHomeState().copy(hideBalancesOnOpen = true, balancesHidden = true)
 
     /** Option on, figures revealed: the eye offers to hide them again. */

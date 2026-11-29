@@ -129,6 +129,32 @@ class MigrationTest {
         }
     }
 
+    @Test fun v6To7LeavesEveryMovementUnlinked() = runTest {
+        createFromSchema(version = 6) { db ->
+            db.execSQL(
+                "INSERT INTO transactions (id, kind, amountMinor, currency, accountId, occurredAt, source) " +
+                    "VALUES (1, 'EXPENSE', 8000, 'EUR', 1, '2026-10-05T12:00', 'MANUAL')",
+            )
+            db.execSQL(
+                "INSERT INTO transactions (id, kind, amountMinor, currency, accountId, merchant, occurredAt, source) " +
+                    "VALUES (2, 'INCOME', 3000, 'EUR', 1, 'Rimborso', '2026-11-02T09:00', 'NOTIFICATION')",
+            )
+        }
+
+        val db = TamekiDatabase.build(context, name = name)
+        try {
+            val rows = db.transactionDao().getAll().associateBy { it.id }
+            assertThat(rows.keys).containsExactly(1L, 2L)
+            assertThat(rows.values.map { it.refundOf }).containsExactly(null, null)
+            assertThat(rows.getValue(2).merchant).isEqualTo("Rimborso")
+            // The new column is writable through the DAO.
+            db.transactionDao().upsert(rows.getValue(2).copy(refundOf = 1))
+            assertThat(db.transactionDao().get(2)?.refundOf).isEqualTo(1L)
+        } finally {
+            db.close()
+        }
+    }
+
     private fun pricePointInsert(id: Long, since: String, minor: Long) =
         "INSERT INTO recurring_price_points (recurringId, since, amountMinor, currency) " +
             "VALUES ($id, '$since', $minor, 'EUR')"

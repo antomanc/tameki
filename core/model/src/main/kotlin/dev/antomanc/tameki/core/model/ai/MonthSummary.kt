@@ -14,12 +14,15 @@ data class MonthSummary(
     val byCategory: List<Pair<String, Money>>,
     val subscriptions: List<Pair<String, Money>>,
     val insights: List<Insight>,
+    /** Linked refunds that arrived this month: money back for expenses, not income. */
+    val totalRefunds: Money = Money.zero(totalExpenses.currency),
 ) {
     fun toMarkdown(): String = buildString {
         appendLine("# ${month.year}-${month.monthValue.toString().padStart(2, '0')}")
         appendLine()
         appendLine("- Expenses: ${format(totalExpenses)}")
         appendLine("- Income: ${format(totalIncome)}")
+        if (totalRefunds.minor > 0L) appendLine("- Refunds for earlier expenses: ${format(totalRefunds)}")
         appendLine()
         appendLine("## Categories")
         for ((name, amount) in byCategory) {

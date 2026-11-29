@@ -10,6 +10,9 @@ import dev.antomanc.tameki.core.model.entity.TransactionSource
 import dev.antomanc.tameki.core.model.entity.TransferProblem
 import dev.antomanc.tameki.core.model.entity.TransferRules
 import dev.antomanc.tameki.core.model.money.MoneyParser
+import dev.antomanc.tameki.core.model.refund.ImportLinks
+import dev.antomanc.tameki.core.model.refund.ImportRefundLinks
+import dev.antomanc.tameki.core.model.refund.ImportRow
 import dev.antomanc.tameki.core.model.repository.AccountRepository
 import dev.antomanc.tameki.core.model.repository.CategoryRepository
 import dev.antomanc.tameki.core.model.repository.CsvColumns
@@ -47,8 +50,15 @@ class CsvServiceImpl(
         val rows = transactions.observe().first()
         val accountNames = accounts.observeAll(includeArchived = true).first().associate { it.id to it.name }
         val categoryNames = categories.observeAll(includeArchived = true).first().associate { it.id to it.name }
+        // Refund links travel as two extra columns, written only when the file has one to carry,
+        // so a journal without refunds exports exactly as before.
+        val exported = rows.map { it.id }.toSet()
+        val withLinks = rows.any { it.refundOf != null && it.refundOf in exported }
         destination.bufferedWriter(Charsets.UTF_8).use { writer ->
-            writer.appendLine("date,amount,currency,merchant,category,note,account,kind,tags,to_account")
+            writer.appendLine(
+                "date,amount,currency,merchant,category,note,account,kind,tags,to_account" +
+                    if (withLinks) ",id,refund_of" else "",
+            )
             for (tx in rows) {
                 val date = tx.occurredAt.toLocalDate().toString()
                 val amount = formatAmount(tx.amount)
@@ -71,7 +81,13 @@ class CsvServiceImpl(
                         tx.kind.name.lowercase(),
                         tags,
                         toAccount,
-                    ).joinToString(","),
+                    ).let { cells ->
+                        if (withLinks) {
+                            cells + tx.id.toString() + tx.refundOf?.takeIf { it in exported }?.toString().orEmpty()
+                        } else {
+                            cells
+                        }
+                    }.joinToString(","),
                 )
             }
         }
@@ -85,7 +101,32 @@ class CsvServiceImpl(
         val baseCurrency = settings.observeBaseCurrency().first()
         val accountList = accounts.observeAll(includeArchived = true).first()
         val accountNames = accountList.map { it.name }.toSet()
-        parseFile(source, columnMapping, baseCurrency, options, accountNames, accountList)
+        val preview = parseFile(source, columnMapping, baseCurrency, options, accountNames, accountList)
+        // A broken refund_of is named but never blocks its row: it imports as plain income.
+        val ignored = refundLinks(preview, options).issues.keys.map { index ->
+            val row = preview.rows[index]
+            CsvProblem(row.lineNumber, CsvProblemKind.REFUND_LINK_IGNORED, row.refundOf)
+        }
+        if (ignored.isEmpty()) preview else preview.copy(problems = preview.problems + ignored)
+    }
+
+    /** The file's refund links by row index, checked with the sheet's own rule. */
+    private fun refundLinks(preview: CsvImportPreview, options: CsvImportOptions): ImportLinks {
+        if (preview.rows.none { it.refundOf != null }) return ImportLinks()
+        return ImportRefundLinks.resolve(
+            preview.rows.map { row ->
+                val currency = row.currency
+                val money = row.amount?.let { if (currency == null || it.currency == currency) it else Money(it.minor, currency) }
+                val kind = money?.let { resolveKind(row.kind, it, options.signConvention) }
+                ImportRow(
+                    ref = row.ref,
+                    refundOfRef = row.refundOf,
+                    kind = kind ?: TransactionKind.EXPENSE,
+                    amount = money?.let { if (it.minor < 0) it.negate() else it },
+                    on = row.date,
+                )
+            },
+        )
     }
 
     override suspend fun importTransactions(
@@ -117,7 +158,10 @@ class CsvServiceImpl(
     ): CsvImportResult {
         var imported = 0
         var skipped = 0
-        for (row in preview.rows) {
+        val storedIds = mutableMapOf<Int, Long>()
+        val pendingLinks = mutableListOf<Triple<Int, Long, Transaction>>()
+        val links = refundLinks(preview, options)
+        for ((rowIndex, row) in preview.rows.withIndex()) {
             if (row.problems.isNotEmpty()) continue
             val amount = row.amount ?: continue
             val date = row.date ?: continue
@@ -168,21 +212,33 @@ class CsvServiceImpl(
                 ?.filter { it.isNotEmpty() }
                 ?.toSet()
                 .orEmpty()
-            transactions.upsert(
-                Transaction(
-                    kind = kind,
-                    amount = absolute,
-                    accountId = accountId,
-                    toAccountId = toAccountId,
-                    categoryId = if (transfer) null else categoryId,
-                    merchant = merchant,
-                    note = row.note,
-                    tags = tags,
-                    occurredAt = occurredAt,
-                    source = TransactionSource.CSV_IMPORT,
-                ),
+            // An expense comes before its refund in date order, but not always in the file: the
+            // link is written once both rows exist.
+            val target = links.targets[rowIndex]
+            val tx = Transaction(
+                kind = kind,
+                amount = absolute,
+                accountId = accountId,
+                toAccountId = toAccountId,
+                categoryId = if (transfer) null else categoryId,
+                merchant = merchant,
+                note = row.note,
+                tags = tags,
+                occurredAt = occurredAt,
+                source = TransactionSource.CSV_IMPORT,
+                refundOf = target?.let { storedIds[it] },
             )
+            val id = transactions.upsert(tx)
+            storedIds[rowIndex] = id
+            pendingLinks += Triple(rowIndex, id, tx)
             imported++
+        }
+        // Refunds listed before their expense: link them now that the expense has its id. A
+        // refund whose expense was skipped (a duplicate already recorded) stays plain income.
+        for ((rowIndex, id, tx) in pendingLinks) {
+            if (tx.refundOf != null) continue
+            val expenseId = links.targets[rowIndex]?.let { storedIds[it] } ?: continue
+            transactions.upsert(tx.copy(id = id, refundOf = expenseId))
         }
         return CsvImportResult(imported = imported, skippedDuplicates = skipped)
     }
@@ -296,6 +352,8 @@ class CsvServiceImpl(
                 tags = cell(CsvColumns.TAGS),
                 toAccount = toAccount,
                 problems = rowProblems,
+                ref = cell(CsvColumns.ID),
+                refundOf = cell(CsvColumns.REFUND_OF),
             )
             rows += row
             problems += rowProblems

@@ -64,6 +64,8 @@ data class TransactionDto(
     val recurringId: Long? = null,
     val source: String,
     val splits: List<SplitDto> = emptyList(),
+    /** INCOME only: the id of the expense this refund gives back (ids are kept on restore). */
+    val refundOf: Long? = null,
 )
 
 @Serializable

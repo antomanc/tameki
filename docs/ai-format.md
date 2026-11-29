@@ -5,7 +5,7 @@ The app never calls an LLM API; the user copies a prompt, pastes JSON back (or o
 
 Machine-readable schema: [`ai-format.schema.json`](ai-format.schema.json).
 
-Settings → JSON export writes the journal in this format (with `time` and, for transfers, `to_account`), so an export comes back in through the AI import.
+Settings → JSON export writes the journal in this format (with `time`, `id`, `to_account` for transfers and `refund_of` for refunds linked to an expense), so an export comes back in through the AI import.
 
 ## Envelope
 
@@ -37,6 +37,8 @@ Settings → JSON export writes the journal in this format (with `time` and, for
 | `note` | string | Optional. |
 | `tags` | string[] | Optional. |
 | `items` | array | Line items `{ "name", "amount", "quantity"? }`. |
+| `id` | string or number | Optional. Local to this file: lets a refund point at its expense. |
+| `refund_of` | string or number | Income only: the `id` of the expense in the same file this money gives back. Same currency as that expense, and the refunds of one expense never add up to more than it. A link that breaks these rules is dropped with a problem; the row still imports as income. |
 
 ## Subscription object
 

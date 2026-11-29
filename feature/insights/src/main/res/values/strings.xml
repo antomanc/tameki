@@ -105,4 +105,5 @@
     <string name="insights_calc_equals" translatable="false">%1$s = %2$s</string>
     <string name="insights_calc_rise" translatable="false">%1$s × (%2$s − %3$s)</string>
     <string name="insights_calc_approx" translatable="false">≈%1$s</string>
+    <string name="insights_budget_refunds">+%1$s refunds</string>
 </resources>
