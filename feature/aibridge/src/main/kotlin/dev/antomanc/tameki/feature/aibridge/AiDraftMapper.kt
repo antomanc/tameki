@@ -11,7 +11,10 @@ import dev.antomanc.tameki.core.model.entity.RecurringStatus
 import dev.antomanc.tameki.core.model.entity.RecurringType
 import dev.antomanc.tameki.core.model.entity.Transaction
 import dev.antomanc.tameki.core.model.entity.TransactionDraft
+import dev.antomanc.tameki.core.model.entity.TransactionKind
 import dev.antomanc.tameki.core.model.entity.TransactionSource
+import dev.antomanc.tameki.core.model.entity.TransferProblem
+import dev.antomanc.tameki.core.model.entity.TransferRules
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -24,6 +27,8 @@ object AiDraftMapper {
         val categoryId: Long?,
         val accountId: Long?,
         val problems: List<Problem>,
+        /** TRANSFER only: the destination resolved from `to_account`, never guessed. */
+        val toAccountId: Long? = null,
     )
 
     data class ResolvedSubscription(
@@ -69,7 +74,64 @@ object AiDraftMapper {
         if (accountId == null) {
             problems += Problem(path, "No account", ProblemCode.NO_ACCOUNT)
         }
-        return ResolvedTransaction(draft, categoryId, accountId, problems)
+        val toAccountId = if (draft.kind == TransactionKind.TRANSFER) {
+            TransferRules.accountByHint(draft.toAccountHint, accounts)?.id
+        } else {
+            null
+        }
+        problems += transferProblems(draft, accountId, toAccountId, accounts, path)
+        return ResolvedTransaction(draft, categoryId, accountId, problems, toAccountId)
+    }
+
+    /** Problem codes owned by the transfer rule; recomputed whenever the row's accounts change. */
+    val transferCodes: Set<ProblemCode> = setOf(
+        ProblemCode.TRANSFER_NO_DESTINATION,
+        ProblemCode.TRANSFER_SAME_ACCOUNT,
+        ProblemCode.TRANSFER_CURRENCY_MISMATCH,
+    )
+
+    /**
+     * The transfer rule applied to one AI row: a transfer with no valid destination is reported
+     * (and so skipped by the import) instead of being booked on one side only. Without a source
+     * account the row already carries [ProblemCode.NO_ACCOUNT], so nothing more is said here.
+     */
+    fun transferProblems(
+        draft: TransactionDraft,
+        accountId: Long?,
+        toAccountId: Long?,
+        accounts: List<Account>,
+        path: String,
+    ): List<Problem> {
+        if (draft.kind != TransactionKind.TRANSFER || accountId == null) return emptyList()
+        val problem = TransferRules.check(accountId, toAccountId, draft.amount?.currency, accounts)
+            ?: return emptyList()
+        return listOf(
+            when (problem) {
+                TransferProblem.NoDestination -> Problem(
+                    "$path.to_account",
+                    "No destination account",
+                    ProblemCode.TRANSFER_NO_DESTINATION,
+                    draft.toAccountHint?.trim()?.takeIf { it.isNotEmpty() },
+                )
+                TransferProblem.SameAccount -> Problem(
+                    "$path.to_account",
+                    "Same source and destination account",
+                    ProblemCode.TRANSFER_SAME_ACCOUNT,
+                )
+                is TransferProblem.AccountCurrenciesDiffer -> Problem(
+                    "$path.to_account",
+                    "Accounts use different currencies",
+                    ProblemCode.TRANSFER_CURRENCY_MISMATCH,
+                    "${problem.from.value} → ${problem.to.value}",
+                )
+                is TransferProblem.AmountCurrencyDiffers -> Problem(
+                    "$path.currency",
+                    "Amount currency differs from the accounts'",
+                    ProblemCode.TRANSFER_CURRENCY_MISMATCH,
+                    "${problem.amount.value} → ${problem.accounts.value}",
+                )
+            },
+        )
     }
 
     fun resolveSubscription(
@@ -105,13 +167,17 @@ object AiDraftMapper {
         val accountId = resolved.accountId ?: return null
         if (amount.minor <= 0) return null
         if (resolved.problems.any { it.code.blocking }) return null
+        val transfer = resolved.draft.kind == TransactionKind.TRANSFER
+        // Belt and braces: a transfer without a distinct destination is never written one-sided.
+        if (transfer && (resolved.toAccountId == null || resolved.toAccountId == accountId)) return null
         val occurred = resolved.draft.occurredAt
             ?: LocalDateTime.of(LocalDate.now(clock), LocalTime.NOON)
         return Transaction(
             kind = resolved.draft.kind,
             amount = amount,
             accountId = accountId,
-            categoryId = resolved.categoryId,
+            toAccountId = if (transfer) resolved.toAccountId else null,
+            categoryId = if (transfer) null else resolved.categoryId,
             merchant = resolved.draft.merchant,
             note = resolved.draft.note,
             occurredAt = occurred,
@@ -159,6 +225,9 @@ internal val ProblemCode.blocking: Boolean
         ProblemCode.UNKNOWN_CATEGORY,
         ProblemCode.UNKNOWN_ACCOUNT,
         ProblemCode.NO_ACCOUNT,
+        ProblemCode.TRANSFER_NO_DESTINATION,
+        ProblemCode.TRANSFER_SAME_ACCOUNT,
+        ProblemCode.TRANSFER_CURRENCY_MISMATCH,
         ProblemCode.MISSING_NAME,
         ProblemCode.NO_JSON,
         ProblemCode.INVALID_JSON,

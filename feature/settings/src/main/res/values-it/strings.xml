@@ -116,6 +116,7 @@
     <string name="settings_csv_field_account">Conto</string>
     <string name="settings_csv_field_kind">Tipo</string>
     <string name="settings_csv_field_tags">Tag</string>
+    <string name="settings_csv_field_to_account">Conto di destinazione</string>
     <string name="settings_csv_not_mapped">Non mappato</string>
     <string name="settings_csv_required">Obbligatorio</string>
     <string name="settings_csv_import_action">Importa</string>
@@ -137,6 +138,10 @@
     <string name="settings_csv_problem_missing_amount">Importo mancante</string>
     <string name="settings_csv_problem_unknown_account">Conto sconosciuto: %1$s</string>
     <string name="settings_csv_problem_unknown_kind">Tipo sconosciuto: %1$s</string>
+    <string name="settings_csv_problem_transfer_no_destination">Trasferimento senza conto di destinazione</string>
+    <string name="settings_csv_problem_transfer_unknown_destination">Conto di destinazione sconosciuto: %1$s</string>
+    <string name="settings_csv_problem_transfer_same_account">Trasferimento verso lo stesso conto</string>
+    <string name="settings_csv_problem_transfer_currency">Trasferimento tra valute diverse: %1$s</string>
     <string name="settings_csv_exported">CSV esportato</string>
     <string name="settings_json_exported">JSON esportato</string>
     <string name="settings_csv_imported">CSV importato</string>

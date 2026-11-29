@@ -400,6 +400,7 @@ class SettingsViewModel(
             for (col in listOf(
                 CsvColumns.DATE, CsvColumns.AMOUNT, CsvColumns.CURRENCY, CsvColumns.MERCHANT,
                 CsvColumns.CATEGORY, CsvColumns.NOTE, CsvColumns.ACCOUNT, CsvColumns.KIND, CsvColumns.TAGS,
+                CsvColumns.TO_ACCOUNT,
             )) {
                 val match = headers.firstOrNull { it.equals(col, ignoreCase = true) }
                 if (match != null) put(col, match)

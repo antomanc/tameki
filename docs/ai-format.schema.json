@@ -54,6 +54,10 @@
         "merchant": { "type": "string" },
         "category": { "type": "string" },
         "account": { "type": "string" },
+        "to_account": {
+          "type": "string",
+          "description": "Transfer only: destination account name. Must differ from account and share its currency."
+        },
         "note": { "type": "string" },
         "tags": {
           "type": "array",

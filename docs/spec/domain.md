@@ -52,8 +52,9 @@ data class Goal(id, name, target: Money, saved: Money, deadline: LocalDate?, ico
 
 enum class InboxStatus { PENDING, ACCEPTED, DISMISSED }
 data class InboxItem(id, draft: TransactionDraft, origin: TransactionSource, rawText: String, receivedAt: Instant, status)
-data class TransactionDraft(kind, amount: Money?, merchant: String?, categoryHint: String?, occurredAt: LocalDateTime?, note: String?, items: List<ReceiptItem>, accountHint: String?)
+data class TransactionDraft(kind, amount: Money?, merchant: String?, categoryHint: String?, occurredAt: LocalDateTime?, note: String?, items: List<ReceiptItem>, accountHint: String?, toAccountHint: String? /* TRANSFER only */)
 ```
+A transfer stores one amount, so it is valid only between two distinct accounts that share the amount's currency. `TransferRules.check(from, to, amountCurrency, accounts): TransferProblem?` (pure) is the one rule every writer applies (Quick add, edit, CSV, AI, automation, capture); none may save a transfer it rejects. Stored transfers that break it (`TransferRules.needingFix`) are flagged in Activity for a guided fix and never repaired by guessing.
 
 ## Pure logic (each its own file + test)
 - `RecurrenceCalculator` (pure): `next(date, cycle)`, `occurrencesBetween(r, from, to): List<LocalDate>`; month-end clamping (Jan 31 + 1 month = Feb 28/29, then stays anchored to 31 when possible via `startDate`).
@@ -76,7 +77,7 @@ data class TransactionDraft(kind, amount: Money?, merchant: String?, categoryHin
 - `PaymentNotificationParser` (pure): `parse(packageName, title, text, postedAt): TransactionDraft?`. Rule table of regexes (IT + EN): "Pagamento di 12,50 EUR presso X", "Hai pagato 12,50 € a X", "Addebito ... carta ... importo", "You paid €12.50 to X", "Payment of $3.20 at X", Google Wallet style "€4.50 at X". Ignores OTP/security codes, "accredito"/incoming recognised as INCOME. Known banking/wallet package list is data, user allowlist overrides it.
 - `ReceiptTextParser` (pure): OCR text → `TransactionDraft` (total from TOTALE/TOTAL/IMPORTO PAGATO lines, date in common IT/EN formats, merchant = first meaningful line, items as `name  amount` lines). Fallback when no LLM is available.
 - `AiExchangeFormat` (pure): see below.
-- `DeepLinkRequest` (pure): parses `tameki://add?amount=&currency=&kind=&merchant=&category=&account=&date=&note=&tags=&save=` into a `TransactionDraft` + `save: Boolean`; rejects malformed input with a reason.
+- `DeepLinkRequest` (pure): parses `tameki://add?amount=&currency=&kind=&merchant=&category=&account=&to_account=&date=&note=&tags=&save=` into a `TransactionDraft` + `save: Boolean`; rejects malformed input with a reason.
 - `CategoryMatcher` (pure): maps a free-text hint ("Groceries", "spesa", "supermarket") to a category id via names, synonyms (IT/EN) and history of merchant→category.
 
 ## AI exchange format v1

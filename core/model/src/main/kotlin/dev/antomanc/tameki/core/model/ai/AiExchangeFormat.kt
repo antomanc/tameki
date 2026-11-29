@@ -154,6 +154,7 @@ object AiExchangeFormat {
             note = obj.string("note"),
             items = items,
             accountHint = obj.string("account"),
+            toAccountHint = obj.string("to_account"),
         )
     }
 

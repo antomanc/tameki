@@ -28,6 +28,12 @@ enum class ProblemCode {
     UNKNOWN_CATEGORY,
     UNKNOWN_ACCOUNT,
     NO_ACCOUNT,
+    /** A transfer without a known destination account (`to_account`). */
+    TRANSFER_NO_DESTINATION,
+    /** A transfer whose source and destination are the same account. */
+    TRANSFER_SAME_ACCOUNT,
+    /** A transfer between accounts, or with an amount, in different currencies; [Problem.arg] names them. */
+    TRANSFER_CURRENCY_MISMATCH,
 }
 
 data class Problem(

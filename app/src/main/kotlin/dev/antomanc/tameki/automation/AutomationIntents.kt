@@ -21,6 +21,7 @@ object AutomationIntents {
     const val EXTRA_MERCHANT: String = "merchant"
     const val EXTRA_CATEGORY: String = "category"
     const val EXTRA_ACCOUNT: String = "account"
+    const val EXTRA_TO_ACCOUNT: String = "to_account"
     const val EXTRA_DATE: String = "date"
     const val EXTRA_NOTE: String = "note"
     const val EXTRA_TAGS: String = "tags"
@@ -90,6 +91,7 @@ object AutomationIntents {
             occurredAt = date?.atTime(LocalTime.NOON),
             note = intent.getStringExtra(EXTRA_NOTE),
             accountHint = intent.getStringExtra(EXTRA_ACCOUNT),
+            toAccountHint = intent.getStringExtra(EXTRA_TO_ACCOUNT),
         )
         return Result.success(DeepLinkParseResult(draft = draft, save = save, tags = tags))
     }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -45,6 +47,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -60,6 +63,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
@@ -86,6 +90,7 @@ import dev.antomanc.tameki.core.model.entity.Transaction
 import dev.antomanc.tameki.core.model.entity.TransactionDraft
 import dev.antomanc.tameki.core.model.entity.TransactionKind
 import dev.antomanc.tameki.core.model.entity.TransactionSource
+import dev.antomanc.tameki.core.model.entity.TransferProblem
 import dev.antomanc.tameki.core.ui.components.DayHeader
 import dev.antomanc.tameki.core.ui.components.EmptyState
 import dev.antomanc.tameki.core.ui.components.FadingScrollRow
@@ -95,6 +100,7 @@ import dev.antomanc.tameki.core.ui.components.TransactionRow
 import dev.antomanc.tameki.core.ui.seed.displayName
 import dev.antomanc.tameki.core.ui.theme.TamekiTheme
 import dev.antomanc.tameki.core.ui.theme.spacing
+import dev.antomanc.tameki.core.ui.theme.tamekiColors
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -330,6 +336,13 @@ fun ActivityScreen(
                     )
                     Spacer(Modifier.height(spacing.tight))
                     PeriodChips(filters = state.filters, onApply = onApplyFilters)
+                    if (state.transfersToFix > 0 && !state.filters.transfersToFix) {
+                        Spacer(Modifier.height(spacing.tight))
+                        TransfersToFixNotice(
+                            count = state.transfersToFix,
+                            onReview = { onApplyFilters(state.filters.showingTransfersToFix()) },
+                        )
+                    }
                     if (state.filters.hasSheetFacets) {
                         Spacer(Modifier.height(spacing.tight))
                         ActiveFilterChips(
@@ -586,6 +599,9 @@ private fun SwipeRow(
                 modifier = Modifier.fillMaxWidth(),
                 containerColor = MaterialTheme.colorScheme.background,
                 meta = item.meta,
+                // A broken transfer says what is wrong on its own row; tapping it opens the edit
+                // sheet, where the same line explains why Save waits.
+                note = item.transferProblem?.let { transferProblemText(it) },
                 income = item.income,
                 onClick = { onEdit(item.transaction.id) },
                 // TalkBack cannot swipe: the destructive action lives on the row's own merged
@@ -640,7 +656,12 @@ private fun ActiveFilterChips(
     val sourceChip = filters.source
         ?.let { stringResource(it.labelRes()) to filters.copy(source = null) }
     val tagChip = filters.tag?.let { it to filters.copy(tag = null) }
-    val chips = listOfNotNull(categoryChip, accountChip, sourceChip, tagChip)
+    val fixChip = if (filters.transfersToFix) {
+        stringResource(R.string.activity_filter_transfers_to_fix) to filters.copy(transfersToFix = false)
+    } else {
+        null
+    }
+    val chips = listOfNotNull(fixChip, categoryChip, accountChip, sourceChip, tagChip)
     // An id can outlive its category or account; the header's Clear filters still removes it.
     if (chips.isEmpty()) return
 
@@ -663,6 +684,41 @@ private fun ActiveFilterChips(
                     )
                 },
             )
+        }
+    }
+}
+
+/**
+ * Stored transfers that cannot credit their destination. One line of fact and one action: the
+ * fix happens row by row in the edit sheet, so the notice only opens the list of them.
+ */
+@Composable
+private fun TransfersToFixNotice(count: Int, onReview: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.ErrorOutline,
+                contentDescription = null,
+                tint = MaterialTheme.tamekiColors.amber,
+                modifier = Modifier.size(20.dp),
+            )
+            Text(
+                text = pluralStringResource(R.plurals.activity_transfers_to_fix, count, count),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+            )
+            TextButton(onClick = onReview) {
+                Text(stringResource(R.string.activity_transfers_review))
+            }
         }
     }
 }
@@ -941,6 +997,42 @@ internal fun sampleActivityItems(): List<ActivityListItem> {
             categoryKey = "coffee",
             meta = "Carta",
             income = false,
+        ),
+    )
+}
+
+/** The journal with two stored transfers that cannot credit their destination. */
+internal fun sampleActivityTransfersToFixState(filters: ActivityFilters = ActivityFilters()): ActivityUiState =
+    sampleActivityState(filters).copy(inbox = emptyList(), transfersToFix = 2)
+
+/** A day of the fix list: each broken transfer names its own problem under the row. */
+internal fun sampleActivityTransfersToFixItems(): List<ActivityListItem> {
+    val eur = CurrencyCode("EUR")
+    val day = LocalDate.of(2026, 11, 18)
+    val transfer = Transaction(
+        id = 20,
+        kind = TransactionKind.TRANSFER,
+        amount = Money(50000, eur),
+        accountId = 1,
+        occurredAt = LocalDateTime.of(2026, 11, 18, 9, 30),
+    )
+    return listOf(
+        ActivityListItem.Header(date = day, label = "Oggi", net = Money(0, eur)),
+        ActivityListItem.Row(
+            transaction = transfer,
+            title = "Carta",
+            categoryKey = "other",
+            meta = "Carta · 09:30",
+            income = false,
+            transferProblem = TransferProblem.NoDestination,
+        ),
+        ActivityListItem.Row(
+            transaction = transfer.copy(id = 21, toAccountId = 4, amount = Money(12000, eur)),
+            title = "Carta",
+            categoryKey = "other",
+            meta = "Carta · 08:05",
+            income = false,
+            transferProblem = TransferProblem.AccountCurrenciesDiffer(eur, CurrencyCode("USD")),
         ),
     )
 }

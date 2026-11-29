@@ -49,6 +49,16 @@
     <string name="activity_date_cancel">Cancel</string>
     <string name="activity_chip_account">Account</string>
     <string name="activity_chip_to_account">To</string>
+    <string name="activity_transfer_no_destination">No destination account</string>
+    <string name="activity_transfer_same_account">From and to are the same account</string>
+    <string name="activity_transfer_currencies_differ">Accounts use different currencies: %1$s and %2$s</string>
+    <string name="activity_transfer_amount_currency">Amount is in %1$s, the accounts use %2$s</string>
+    <string name="activity_transfers_review">Review</string>
+    <string name="activity_filter_transfers_to_fix">Transfers to fix</string>
+    <plurals name="activity_transfers_to_fix">
+        <item quantity="one">%1$d transfer to fix</item>
+        <item quantity="other">%1$d transfers to fix</item>
+    </plurals>
     <string name="activity_chip_note">Note</string>
     <string name="activity_chip_receipt">Receipt</string>
     <string name="activity_close">Close</string>

@@ -51,6 +51,9 @@ object CsvColumns {
     const val ACCOUNT = "account"
     const val KIND = "kind"
     const val TAGS = "tags"
+
+    /** Transfer only: the account that receives the money. */
+    const val TO_ACCOUNT = "to_account"
 }
 
 /** How signed amounts map to expense/income when [CsvColumns.KIND] is absent. */
@@ -94,6 +97,15 @@ enum class CsvProblemKind {
     MISSING_AMOUNT,
     UNKNOWN_ACCOUNT,
     UNKNOWN_KIND,
+
+    /** A transfer row with no destination, or one naming no account ([CsvProblem.detail]). */
+    TRANSFER_NO_DESTINATION,
+
+    /** A transfer row whose source and destination are the same account. */
+    TRANSFER_SAME_ACCOUNT,
+
+    /** A transfer row across currencies; [CsvProblem.detail] names them ("EUR → USD"). */
+    TRANSFER_CURRENCY_MISMATCH,
 }
 
 data class CsvParsedRow(
@@ -107,6 +119,7 @@ data class CsvParsedRow(
     val account: String?,
     val kind: String? = null,
     val tags: String? = null,
+    val toAccount: String? = null,
     val problems: List<CsvProblem> = emptyList(),
 )
 

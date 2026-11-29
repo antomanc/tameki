@@ -15,6 +15,7 @@ import dev.antomanc.tameki.core.model.entity.InboxItem
 import dev.antomanc.tameki.core.model.entity.InboxStatus
 import dev.antomanc.tameki.core.model.entity.Transaction
 import dev.antomanc.tameki.core.model.entity.TransactionKind
+import dev.antomanc.tameki.core.model.entity.TransferRules
 import dev.antomanc.tameki.core.model.money.ExchangeRates
 import dev.antomanc.tameki.core.model.money.sumConverting
 import dev.antomanc.tameki.core.model.money.toBaseOrNull
@@ -110,14 +111,28 @@ class ActivityViewModel(
         val categories: List<Category>,
         val accounts: List<Account>,
         val base: CurrencyCode,
+        val transfersToFix: Int = 0,
     )
 
     /** The day a preset resolves against, and the filter it resolved to that day. */
-    private data class Window(val day: LocalDate, val repositoryFilter: TransactionFilter)
+    private data class Window(
+        val day: LocalDate,
+        val repositoryFilter: TransactionFilter,
+        val transfersToFix: Boolean = false,
+    )
 
     private val window: Flow<Window> = combine(filters, today) { f, day ->
-        Window(day = day, repositoryFilter = f.toRepo(day))
+        Window(day = day, repositoryFilter = f.toRepo(day), transfersToFix = f.transfersToFix)
     }
+
+    /** Every account, archived too: the transfer rule must know a destination that was archived. */
+    private val ledger: Flow<List<Account>> = accounts.observeAll(includeArchived = true)
+
+    /** How many stored transfers break the rule; the journal's notice shows it. */
+    private val transfersToFixCount: Flow<Int> = combine(
+        transactions.observe(TransactionFilter()),
+        ledger,
+    ) { rows, all -> TransferRules.needingFix(rows, all).size }.distinctUntilChanged()
 
     val uiState: StateFlow<ActivityUiState> = combine(
         combine(
@@ -131,8 +146,9 @@ class ActivityViewModel(
             categories.observeAll(),
             accounts.observeAll(),
             settings.observeBaseCurrency(),
-        ) { pending, cats, accs, base ->
-            Catalog(pending, cats, accs, base)
+            transfersToFixCount,
+        ) { pending, cats, accs, base, toFix ->
+            Catalog(pending, cats, accs, base, toFix)
         },
     ) { shell, catalog ->
         ActivityUiState(
@@ -156,6 +172,7 @@ class ActivityViewModel(
             accounts = catalog.accounts,
             notice = shell.notice,
             baseCurrency = catalog.base,
+            transfersToFix = catalog.transfersToFix,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ActivityUiState())
 
@@ -173,17 +190,18 @@ class ActivityViewModel(
     internal val pagingKeys: Flow<PagingKey> = combine(
         window,
         categories.observeAll(),
-        accounts.observeAll(),
+        combine(accounts.observeAll(), ledger) { active, all -> active to all },
         settings.observeBaseCurrency(),
         // A rate landing in the background must rebuild the day totals: rates live outside the
         // transactions table, so Room would never invalidate the pager for them.
         exchangeRates.updates,
-    ) { w, cats, accs, base, rates -> ListCatalog(w, cats, accs, base, rates) }
+    ) { w, cats, (accs, all), base, rates -> ListCatalog(w, cats, accs, base, rates, all) }
         .flatMapLatest { catalog ->
             combine(
                 transactions.observe(catalog.window.repositoryFilter).distinctUntilChanged(),
                 transactions.observeDayTotals(catalog.window.repositoryFilter),
             ) { rows, totals ->
+                val toFix = catalog.window.transfersToFix
                 PagingKey(
                     filter = catalog.window.repositoryFilter,
                     day = catalog.window.day,
@@ -191,8 +209,12 @@ class ActivityViewModel(
                     accounts = catalog.accounts,
                     base = catalog.base,
                     ratesRevision = catalog.ratesRevision,
-                    totals = totals,
-                    transactions = rows,
+                    // A transfer moves no money in or out of the day, so the fix list's headers
+                    // carry no totals rather than the unfiltered day's.
+                    totals = if (toFix) emptyList() else totals,
+                    transactions = if (toFix) TransferRules.needingFix(rows, catalog.ledger) else rows,
+                    ledger = catalog.ledger,
+                    transfersToFix = toFix,
                 )
             }
         }
@@ -223,6 +245,7 @@ class ActivityViewModel(
                             today = key.day,
                             base = key.base,
                             rates = exchangeRates,
+                            ledger = key.ledger,
                         ),
                         prevKey = null,
                         nextKey = null,
@@ -400,6 +423,7 @@ class ActivityViewModel(
         val accounts: List<Account>,
         val base: CurrencyCode,
         val ratesRevision: Long,
+        val ledger: List<Account>,
     )
 
     /**
@@ -415,6 +439,8 @@ class ActivityViewModel(
         val ratesRevision: Long,
         val totals: List<DayTotal>,
         val transactions: List<Transaction>,
+        val ledger: List<Account> = accounts,
+        val transfersToFix: Boolean = false,
     )
 
     private fun ActivityFilters.toRepo(day: LocalDate): TransactionFilter {
@@ -442,6 +468,8 @@ class ActivityViewModel(
             base: CurrencyCode,
             rates: ExchangeRates,
             locale: Locale = Locale.getDefault(),
+            /** Every account, archived too, for the transfer rule; defaults to [accounts]. */
+            ledger: List<Account> = accounts,
         ): List<ActivityListItem> {
             val catById = categories.associateBy { it.id }
             val accById = accounts.associateBy { it.id }
@@ -488,6 +516,7 @@ class ActivityViewModel(
                         } else {
                             rates.toBaseOrNull(tx.amount, base, date)
                         },
+                        transferProblem = TransferRules.problemOf(tx, ledger),
                     )
                 }
             }

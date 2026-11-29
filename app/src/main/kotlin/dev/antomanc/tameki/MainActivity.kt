@@ -77,7 +77,9 @@ import dev.antomanc.tameki.core.model.coroutines.runCatchingCancellable
 import dev.antomanc.tameki.core.model.entity.CategoryMatcher
 import dev.antomanc.tameki.core.model.entity.Recurring
 import dev.antomanc.tameki.core.model.entity.Transaction
+import dev.antomanc.tameki.core.model.entity.TransactionKind
 import dev.antomanc.tameki.core.model.entity.TransactionSource
+import dev.antomanc.tameki.core.model.entity.TransferRules
 import dev.antomanc.tameki.core.model.lock.AppLockEvent
 import dev.antomanc.tameki.core.model.repository.AccountRepository
 import dev.antomanc.tameki.core.model.repository.CategoryRepository
@@ -428,18 +430,35 @@ private fun TamekiRoot(
                         } else {
                             accs.firstOrNull()?.id
                         }
-                        if (accountId != null) {
-                            val categoryId = CategoryMatcher.match(
-                                result.draft.categoryHint,
-                                cats,
-                                memory,
-                                result.draft.merchant,
-                            )
+                        // A transfer saves silently only when it can credit its destination: a
+                        // missing, unknown or cross-currency target opens the sheet, which names
+                        // the problem, instead of booking one side.
+                        val transfer = result.draft.kind == TransactionKind.TRANSFER
+                        val allAccounts = accounts.observeAll(includeArchived = true).first()
+                        val toAccountId = if (transfer) {
+                            TransferRules.accountByHint(result.draft.toAccountHint, accs)?.id
+                        } else {
+                            null
+                        }
+                        val transferValid = !transfer ||
+                            TransferRules.check(accountId, toAccountId, amount.currency, allAccounts) == null
+                        if (accountId != null && transferValid) {
+                            val categoryId = if (transfer) {
+                                null
+                            } else {
+                                CategoryMatcher.match(
+                                    result.draft.categoryHint,
+                                    cats,
+                                    memory,
+                                    result.draft.merchant,
+                                )
+                            }
                             val id = transactions.upsert(
                                 Transaction(
                                     kind = result.draft.kind,
                                     amount = amount,
                                     accountId = accountId,
+                                    toAccountId = toAccountId,
                                     categoryId = categoryId,
                                     merchant = result.draft.merchant,
                                     note = result.draft.note,

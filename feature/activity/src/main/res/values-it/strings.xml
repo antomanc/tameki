@@ -49,6 +49,16 @@
     <string name="activity_date_cancel">Annulla</string>
     <string name="activity_chip_account">Conto</string>
     <string name="activity_chip_to_account">Verso</string>
+    <string name="activity_transfer_no_destination">Manca il conto di destinazione</string>
+    <string name="activity_transfer_same_account">Origine e destinazione sono lo stesso conto</string>
+    <string name="activity_transfer_currencies_differ">I conti usano valute diverse: %1$s e %2$s</string>
+    <string name="activity_transfer_amount_currency">L’importo è in %1$s, i conti usano %2$s</string>
+    <string name="activity_transfers_review">Rivedi</string>
+    <string name="activity_filter_transfers_to_fix">Trasferimenti da correggere</string>
+    <plurals name="activity_transfers_to_fix">
+        <item quantity="one">%1$d trasferimento da correggere</item>
+        <item quantity="other">%1$d trasferimenti da correggere</item>
+    </plurals>
     <string name="activity_chip_note">Nota</string>
     <string name="activity_chip_receipt">Scontrino</string>
     <string name="activity_close">Chiudi</string>

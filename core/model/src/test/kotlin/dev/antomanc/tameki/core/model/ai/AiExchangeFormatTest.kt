@@ -105,6 +105,18 @@ class AiExchangeFormatTest {
     }
 
     @Test
+    fun transferReadsItsDestinationAccount() {
+        val result = AiExchangeFormat.parse(
+            """{"tameki":1,"transactions":[{"amount":"50","kind":"transfer","account":"Card","to_account":"Bank"}]}""",
+            clock = clock,
+        )
+        val draft = result.transactions.single()
+        assertThat(draft.kind).isEqualTo(dev.antomanc.tameki.core.model.entity.TransactionKind.TRANSFER)
+        assertThat(draft.accountHint).isEqualTo("Card")
+        assertThat(draft.toAccountHint).isEqualTo("Bank")
+    }
+
+    @Test
     fun malformedReturnsProblemsNeverThrows() {
         val result = AiExchangeFormat.parse("not json at all", clock = clock)
         assertThat(result.transactions).isEmpty()

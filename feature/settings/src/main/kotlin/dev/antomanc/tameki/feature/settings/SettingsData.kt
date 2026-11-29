@@ -151,6 +151,7 @@ internal fun CsvImportSection(
         CsvField(CsvColumns.ACCOUNT, R.string.settings_csv_field_account),
         CsvField(CsvColumns.KIND, R.string.settings_csv_field_kind),
         CsvField(CsvColumns.TAGS, R.string.settings_csv_field_tags),
+        CsvField(CsvColumns.TO_ACCOUNT, R.string.settings_csv_field_to_account),
     )
     val requiredMapped = fields.filter { it.required }.all { state.csvMapping[it.column] != null }
     LazyColumn(
@@ -268,6 +269,15 @@ internal fun csvProblemText(problem: CsvProblem): String = when (problem.kind) {
         R.string.settings_csv_problem_unknown_kind,
         problem.detail.orEmpty(),
     )
+    CsvProblemKind.TRANSFER_NO_DESTINATION -> when (val named = problem.detail?.takeIf { it.isNotBlank() }) {
+        null -> stringResource(R.string.settings_csv_problem_transfer_no_destination)
+        else -> stringResource(R.string.settings_csv_problem_transfer_unknown_destination, named)
+    }
+    CsvProblemKind.TRANSFER_SAME_ACCOUNT -> stringResource(R.string.settings_csv_problem_transfer_same_account)
+    CsvProblemKind.TRANSFER_CURRENCY_MISMATCH -> stringResource(
+        R.string.settings_csv_problem_transfer_currency,
+        problem.detail.orEmpty(),
+    )
 }
 
 @Composable
@@ -282,6 +292,7 @@ internal fun csvFieldLabel(column: String?): String = stringResource(
         CsvColumns.ACCOUNT -> R.string.settings_csv_field_account
         CsvColumns.KIND -> R.string.settings_csv_field_kind
         CsvColumns.TAGS -> R.string.settings_csv_field_tags
+        CsvColumns.TO_ACCOUNT -> R.string.settings_csv_field_to_account
         else -> R.string.settings_csv_not_mapped
     },
 )

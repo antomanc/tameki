@@ -17,13 +17,16 @@ tameki://add?amount=12.50&currency=EUR&kind=expense&merchant=Esselunga&category=
 | `kind` | `expense` \| `income` \| `transfer`. |
 | `merchant` | Free text. |
 | `category` | Category hint. |
-| `account` | Account hint. |
+| `account` | Account hint. For a transfer, the source account. |
+| `to_account` | Transfer only: destination account name. |
 | `date` | `YYYY-MM-DD`. |
 | `note` | Free text. |
 | `tags` | Comma-separated. |
 | `save` | `0`/`false` opens the quick-add sheet (default). `1`/`true` silent-saves only if Settings → Automations → “Allow silent saves” is on. |
 
 Silent saves show a notification: **Added by automation · Undo**.
+
+A transfer is saved only between two different accounts that share the amount's currency. A missing, unknown or invalid `to_account` opens the sheet with the problem shown instead of saving, even with `save=1`.
 
 ### Paste AI import
 
@@ -37,7 +40,7 @@ Opens the AI paste-result screen.
 
 Action: `dev.antomanc.tameki.action.ADD_TRANSACTION`
 
-Extras match the deep-link query names (`amount`, `currency`, `kind`, `merchant`, `category`, `account`, `date`, `note`, `tags`, `save`).
+Extras match the deep-link query names (`amount`, `currency`, `kind`, `merchant`, `category`, `account`, `to_account`, `date`, `note`, `tags`, `save`).
 
 ## Tasker examples
 

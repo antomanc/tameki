@@ -122,6 +122,78 @@ class ActivityScreenshotTest {
     @Test
     fun quickAddTransferFont200() = captureQuickAdd("quickadd_transfer_font200", sampleQuickAddTransfer(), false, 2f)
 
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun activityTransfersToFixLight() = captureActivity(
+        name = "activity_transfers_to_fix_light",
+        dark = false,
+        fontScale = 1f,
+        state = sampleActivityTransfersToFixState(),
+    )
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun activityTransfersToFixDark() = captureActivity(
+        name = "activity_transfers_to_fix_dark",
+        dark = true,
+        fontScale = 1f,
+        state = sampleActivityTransfersToFixState(),
+    )
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun activityTransfersToFixFont200() = captureActivity(
+        name = "activity_transfers_to_fix_font200",
+        dark = false,
+        fontScale = 2f,
+        state = sampleActivityTransfersToFixState(),
+    )
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun activityFixListLight() = captureActivity(
+        name = "activity_fix_list_light",
+        dark = false,
+        fontScale = 1f,
+        state = sampleActivityTransfersToFixState(ActivityFilters(transfersToFix = true)),
+        items = sampleActivityTransfersToFixItems(),
+    )
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun activityFixListDark() = captureActivity(
+        name = "activity_fix_list_dark",
+        dark = true,
+        fontScale = 1f,
+        state = sampleActivityTransfersToFixState(ActivityFilters(transfersToFix = true)),
+        items = sampleActivityTransfersToFixItems(),
+    )
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun activityFixListFont200() = captureActivity(
+        name = "activity_fix_list_font200",
+        dark = false,
+        fontScale = 2f,
+        state = sampleActivityTransfersToFixState(ActivityFilters(transfersToFix = true)),
+        items = sampleActivityTransfersToFixItems(),
+    )
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun quickAddTransferInvalidLight() =
+        captureQuickAdd("quickadd_transfer_invalid_light", sampleQuickAddTransferInvalid(), false, 1f)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun quickAddTransferInvalidDark() =
+        captureQuickAdd("quickadd_transfer_invalid_dark", sampleQuickAddTransferInvalid(), true, 1f)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun quickAddTransferInvalidFont200() =
+        captureQuickAdd("quickadd_transfer_invalid_font200", sampleQuickAddTransferInvalid(), false, 2f)
+
     private fun captureActivity(
         name: String,
         dark: Boolean,

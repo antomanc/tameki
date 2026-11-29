@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Savings
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -74,6 +75,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.antomanc.tameki.core.model.CurrencyCode
+import dev.antomanc.tameki.core.model.entity.TransferProblem
 import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.entity.Account
 import dev.antomanc.tameki.core.model.entity.AccountType
@@ -91,6 +93,7 @@ import dev.antomanc.tameki.core.ui.components.imeAwareBottomPadding
 import dev.antomanc.tameki.core.ui.theme.TamekiTheme
 import dev.antomanc.tameki.core.ui.theme.TamekiType
 import dev.antomanc.tameki.core.ui.theme.spacing
+import dev.antomanc.tameki.core.ui.theme.tamekiColors
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -432,6 +435,11 @@ fun QuickAddContent(
                     onClear = onClearReceipt,
                 )
             }
+            // Save stays disabled while a transfer cannot credit its destination; this line is
+            // the reason, right under the accounts it is about.
+            state.visibleTransferProblem?.let { problem ->
+                TransferProblemLine(problem = problem)
+            }
             AnimatedVisibility(
                 visible = state.readingReceipt,
                 enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) +
@@ -623,6 +631,50 @@ private fun ReceiptChip(
             }
         }
     }
+}
+
+/** One fact about why a transfer cannot be saved, in amber: attention, never error red. */
+@Composable
+private fun TransferProblemLine(problem: TransferProblem) {
+    val text = transferProblemText(problem)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = MaterialTheme.spacing.tight)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.ErrorOutline,
+            contentDescription = null,
+            tint = MaterialTheme.tamekiColors.amber,
+            modifier = Modifier.size(18.dp),
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+/** Localized copy for a [TransferProblem]; shared by the sheet and the journal's fix list. */
+@Composable
+internal fun transferProblemText(problem: TransferProblem): String = when (problem) {
+    TransferProblem.NoDestination -> stringResource(R.string.activity_transfer_no_destination)
+    TransferProblem.SameAccount -> stringResource(R.string.activity_transfer_same_account)
+    is TransferProblem.AccountCurrenciesDiffer -> stringResource(
+        R.string.activity_transfer_currencies_differ,
+        problem.from.value,
+        problem.to.value,
+    )
+    is TransferProblem.AmountCurrencyDiffers -> stringResource(
+        R.string.activity_transfer_amount_currency,
+        problem.amount.value,
+        problem.accounts.value,
+    )
 }
 
 /**
@@ -885,4 +937,12 @@ internal fun sampleQuickAddTransfer(): QuickAddUiState = sampleQuickAddEmpty().c
     amount = AmountDraft.fromMoney(Money(50000, CurrencyCode("EUR"))),
     accountId = 1,
     toAccountId = 3,
+)
+
+/** Editing a stored transfer whose destination holds another currency: Save waits for a fix. */
+internal fun sampleQuickAddTransferInvalid(): QuickAddUiState = sampleQuickAddTransfer().copy(
+    mode = QuickAddMode.Edit(7),
+    accounts = sampleAccounts() + Account(4, "Dollari", CurrencyCode("USD"), AccountType.BANK),
+    toAccountId = 4,
+    flagMissingDestination = true,
 )

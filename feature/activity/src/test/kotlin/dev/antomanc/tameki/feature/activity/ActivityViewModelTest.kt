@@ -53,11 +53,12 @@ class ActivityViewModelTest {
         transactions: FakeTransactionRepository,
         clock: Clock = this.clock,
         rates: FakeExchangeRates = FakeExchangeRates(),
+        accounts: List<Account> = emptyList(),
     ): ActivityViewModel =
         ActivityViewModel(
             transactions = transactions,
             categories = FakeCategoryRepository(emptyList()),
-            accounts = FakeAccountRepository(emptyList()),
+            accounts = FakeAccountRepository(accounts),
             inbox = FakeInboxRepository(),
             settings = FakeSettingsRepository(eur),
             exchangeRates = rates,
@@ -463,5 +464,90 @@ class ActivityViewModelTest {
         advanceUntilIdle()
         assertThat(inbox.statuses[5]).isEqualTo(InboxStatus.PENDING)
         assertThat(transactions.contains(1)).isFalse()
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun brokenTransfersAreCountedFlaggedAndListedForAFix() = runTest {
+        val ledger = listOf(
+            Account(1, "Card", eur, AccountType.CARD),
+            Account(2, "Bank", eur, AccountType.BANK),
+            Account(3, "Dollars", usd, AccountType.BANK),
+        )
+        fun transfer(id: Long, to: Long?) = Transaction(
+            id = id,
+            kind = TransactionKind.TRANSFER,
+            amount = Money(5_000, eur),
+            accountId = 1L,
+            toAccountId = to,
+            occurredAt = today.atTime(9, id.toInt()),
+        )
+        val expense = Transaction(
+            id = 9L,
+            kind = TransactionKind.EXPENSE,
+            amount = Money(1_000, eur),
+            accountId = 1L,
+            occurredAt = today.atTime(10, 0),
+        )
+        val transactions = FakeTransactionRepository(
+            mutableMapOf(
+                1L to transfer(1, 2),
+                2L to transfer(2, null),
+                3L to transfer(3, 1),
+                4L to transfer(4, 3),
+                9L to expense,
+            ),
+        )
+        val vm = viewModel(transactions, accounts = ledger)
+        val keys = mutableListOf<ActivityViewModel.PagingKey>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.pagingKeys.collect { keys += it } }
+        advanceUntilIdle()
+
+        assertThat(vm.uiState.value.transfersToFix).isEqualTo(3)
+        assertThat(keys.last().transactions).hasSize(5)
+
+        vm.applyFilters(vm.uiState.value.filters.copy(categoryId = 4L).showingTransfersToFix())
+        advanceUntilIdle()
+        assertThat(vm.uiState.value.filters.transfersToFix).isTrue()
+        assertThat(vm.uiState.value.filters.categoryId).isNull()
+        assertThat(keys.last().transactions.map { it.id }).containsExactly(2L, 3L, 4L)
+
+        // Fixing one (a valid destination) drops it from the count and from the list.
+        transactions.upsert(transfer(2, 2))
+        advanceUntilIdle()
+        assertThat(vm.uiState.value.transfersToFix).isEqualTo(2)
+        assertThat(keys.last().transactions.map { it.id }).containsExactly(3L, 4L)
+
+        // Clearing the facets leaves the fix list.
+        vm.applyFilters(vm.uiState.value.filters.clearedSheetFacets())
+        advanceUntilIdle()
+        assertThat(keys.last().transactions).hasSize(5)
+    }
+
+    @Test
+    fun rowsCarryTheirTransferProblem() = runTest {
+        val ledger = listOf(Account(1, "Card", eur, AccountType.CARD), Account(2, "Bank", eur, AccountType.BANK))
+        val ok = Transaction(
+            id = 1L,
+            kind = TransactionKind.TRANSFER,
+            amount = Money(5_000, eur),
+            accountId = 1L,
+            toAccountId = 2L,
+            occurredAt = today.atTime(9, 0),
+        )
+        val rows = ActivityViewModel.buildItems(
+            transactions = listOf(ok, ok.copy(id = 2L, toAccountId = null)),
+            categories = emptyList(),
+            accounts = ledger,
+            totals = emptyList(),
+            today = today,
+            base = eur,
+            rates = FakeExchangeRates(),
+            locale = Locale.ENGLISH,
+        ).filterIsInstance<ActivityListItem.Row>().associateBy { it.transaction.id }
+        assertThat(rows.getValue(1L).transferProblem).isNull()
+        assertThat(rows.getValue(2L).transferProblem)
+            .isEqualTo(dev.antomanc.tameki.core.model.entity.TransferProblem.NoDestination)
     }
 }

@@ -150,6 +150,76 @@ class CsvServiceTest : DbTestRule() {
     }
 
     @Test
+    fun transfersImportBothSidesAndInvalidOnesAreSkippedWithAProblem() = runTest {
+        val usd = CurrencyCode("USD")
+        val cardId = accounts.upsert(Account(name = "Card", currency = eur, type = AccountType.CARD))
+        val bankId = accounts.upsert(Account(name = "Bank", currency = eur, type = AccountType.BANK, sortOrder = 1))
+        accounts.upsert(Account(name = "Dollars", currency = usd, type = AccountType.BANK, sortOrder = 2))
+        val file = File(context.cacheDir, "transfers.csv")
+        file.writeText(
+            """
+            Date,Amount,Currency,Merchant,Account,Kind,To
+            2026-11-18,50.00,EUR,Savings,Card,transfer,bank
+            2026-11-18,10.00,EUR,Nowhere,Card,transfer,
+            2026-11-18,11.00,EUR,Ghost,Card,giroconto,Wallet
+            2026-11-18,12.00,EUR,Loop,Card,transfer,Card
+            2026-11-18,13.00,EUR,Fx,Card,transfer,Dollars
+            2026-11-18,14.00,USD,Foreign,Card,transfer,Bank
+            2026-11-18,5.00,EUR,Coffee,Card,expense,
+            """.trimIndent(),
+        )
+        val mapping = mapOf(
+            CsvColumns.DATE to "Date",
+            CsvColumns.AMOUNT to "Amount",
+            CsvColumns.CURRENCY to "Currency",
+            CsvColumns.MERCHANT to "Merchant",
+            CsvColumns.ACCOUNT to "Account",
+            CsvColumns.KIND to "Kind",
+            CsvColumns.TO_ACCOUNT to "To",
+        )
+        val preview = csv.previewImport(file, mapping)
+        assertThat(preview.problems.map { it.lineNumber to it.kind }).containsExactly(
+            3 to CsvProblemKind.TRANSFER_NO_DESTINATION,
+            4 to CsvProblemKind.TRANSFER_NO_DESTINATION,
+            5 to CsvProblemKind.TRANSFER_SAME_ACCOUNT,
+            6 to CsvProblemKind.TRANSFER_CURRENCY_MISMATCH,
+            7 to CsvProblemKind.TRANSFER_CURRENCY_MISMATCH,
+        ).inOrder()
+        assertThat(preview.problems[1].detail).isEqualTo("Wallet")
+        assertThat(preview.problems[3].detail).isEqualTo("EUR → USD")
+
+        val result = csv.importTransactions(file, mapping)
+        assertThat(result.imported).isEqualTo(2)
+        val stored = transactions.observe().first().associateBy { it.merchant }
+        assertThat(stored.keys).containsExactly("Savings", "Coffee")
+        val transfer = stored.getValue("Savings")
+        assertThat(transfer.kind).isEqualTo(TransactionKind.TRANSFER)
+        assertThat(transfer.accountId).isEqualTo(cardId)
+        assertThat(transfer.toAccountId).isEqualTo(bankId)
+        assertThat(stored.getValue("Coffee").toAccountId).isNull()
+    }
+
+    @Test
+    fun exportKeepsTheTransferDestination() = runTest {
+        val cardId = accounts.upsert(Account(name = "Card", currency = eur, type = AccountType.CARD))
+        val bankId = accounts.upsert(Account(name = "Bank", currency = eur, type = AccountType.BANK, sortOrder = 1))
+        transactions.upsert(
+            Transaction(
+                kind = TransactionKind.TRANSFER,
+                amount = Money(5_000L, eur),
+                accountId = cardId,
+                toAccountId = bankId,
+                occurredAt = LocalDateTime.of(2026, 11, 18, 12, 0),
+            ),
+        )
+        val file = File(context.cacheDir, "export.csv")
+        csv.exportTransactions(file)
+        val lines = file.readLines()
+        assertThat(lines.first()).endsWith(",to_account")
+        assertThat(lines[1]).isEqualTo("2026-11-18,50.00,EUR,,,,Card,transfer,,Bank")
+    }
+
+    @Test
     fun quoteAwareReaderSpansNewlinesAndEscapes() {
         val parsed = CsvReader.parse(
             "date,note\n2026-01-01,\"line1\nline2 \"\"quoted\"\"\"\n",

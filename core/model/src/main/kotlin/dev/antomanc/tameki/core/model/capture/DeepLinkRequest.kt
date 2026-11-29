@@ -82,6 +82,7 @@ object DeepLinkRequest {
             occurredAt = occurredAt,
             note = params["note"],
             accountHint = params["account"],
+            toAccountHint = params["to_account"],
         )
         return Result.success(DeepLinkParseResult(draft = draft, save = save, tags = tags))
     }

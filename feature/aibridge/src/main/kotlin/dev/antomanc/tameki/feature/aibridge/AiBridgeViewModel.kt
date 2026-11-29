@@ -168,13 +168,22 @@ class AiBridgeViewModel(
         val idx = rowId.removePrefix("tx-").toIntOrNull() ?: return
         if (idx !in resolvedTx.indices) return
         val old = resolvedTx[idx]
+        // A new source account can make a transfer valid or invalid (same account, another
+        // currency), so the transfer rule runs again instead of keeping the old verdict.
+        val kept = old.problems.filterNot {
+            it.code == ProblemCode.NO_ACCOUNT ||
+                it.code == ProblemCode.UNKNOWN_ACCOUNT ||
+                it.code in AiDraftMapper.transferCodes
+        }
+        val transfer = AiDraftMapper.transferProblems(
+            draft = old.draft,
+            accountId = accountId,
+            toAccountId = old.toAccountId,
+            accounts = _state.value.accounts,
+            path = "transactions[$idx]",
+        )
         resolvedTx = resolvedTx.toMutableList().also {
-            it[idx] = old.copy(
-                accountId = accountId,
-                problems = old.problems.filterNot {
-                    it.code == ProblemCode.NO_ACCOUNT || it.code == ProblemCode.UNKNOWN_ACCOUNT
-                },
-            )
+            it[idx] = old.copy(accountId = accountId, problems = kept + transfer)
         }
         rebuildRows()
     }

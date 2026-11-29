@@ -8,6 +8,7 @@ import dev.antomanc.tameki.core.model.entity.Category
 import dev.antomanc.tameki.core.model.entity.InboxItem
 import dev.antomanc.tameki.core.model.entity.Transaction
 import dev.antomanc.tameki.core.model.entity.TransactionSource
+import dev.antomanc.tameki.core.model.entity.TransferProblem
 import dev.antomanc.tameki.core.model.repository.DayTotal
 import java.time.LocalDate
 
@@ -42,6 +43,12 @@ data class ActivityFilters(
     val source: TransactionSource? = null,
     val tag: String? = null,
     val query: String = "",
+    /**
+     * Only stored transfers that break the transfer rule, for a guided fix. Set from the journal's
+     * notice, shown as its own removable chip, cleared with the sheet's facets; it is not a sheet
+     * control, so the badge does not count it.
+     */
+    val transfersToFix: Boolean = false,
 )
 
 /**
@@ -49,7 +56,7 @@ data class ActivityFilters(
  * sheet cannot show, so it stays out of this set and its chips remain the period's only UI.
  */
 internal val ActivityFilters.hasSheetFacets: Boolean
-    get() = categoryId != null || accountId != null || source != null || tag != null
+    get() = categoryId != null || accountId != null || source != null || tag != null || transfersToFix
 
 /** The period preset narrows the list even though the sheet does not own it. */
 internal val ActivityFilters.hasPeriod: Boolean
@@ -73,7 +80,14 @@ internal val ActivityFilters.facetCount: Int
  * search field has its own trailing clear button.
  */
 internal fun ActivityFilters.clearedSheetFacets(): ActivityFilters =
-    copy(categoryId = null, accountId = null, source = null, tag = null)
+    copy(categoryId = null, accountId = null, source = null, tag = null, transfersToFix = false)
+
+/**
+ * The notice's way into the fix list: every broken transfer whatever the period or facets, so
+ * none hides behind an old filter. The search text is the user's and stays.
+ */
+internal fun ActivityFilters.showingTransfersToFix(): ActivityFilters =
+    clearedSheetFacets().clearedPeriod().copy(transfersToFix = true)
 
 /** The empty state's way out when only a period preset hides every row. */
 internal fun ActivityFilters.clearedPeriod(): ActivityFilters = copy(period = ActivityPeriod.ANY)
@@ -125,6 +139,8 @@ sealed interface ActivityListItem {
         val income: Boolean,
         /** The amount in the base currency when [transaction] is foreign and a rate exists. */
         val converted: Money? = null,
+        /** Why this stored transfer needs a fix; null for every valid row. */
+        val transferProblem: TransferProblem? = null,
     ) : ActivityListItem
 }
 
@@ -160,4 +176,6 @@ data class ActivityUiState(
     /** The search field's text. It updates on every key; the query behind the list is debounced. */
     val queryText: String = "",
     val baseCurrency: CurrencyCode = CurrencyCode("EUR"),
+    /** Stored transfers that break the transfer rule and wait for a guided fix. */
+    val transfersToFix: Int = 0,
 )

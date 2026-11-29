@@ -43,4 +43,8 @@
     <string name="ai_problem_unknown_category">Unknown category: %1$s · pick one</string>
     <string name="ai_problem_unknown_account">Unknown account: %1$s</string>
     <string name="ai_problem_no_account">No account</string>
+    <string name="ai_problem_transfer_no_destination">Transfer without a destination account</string>
+    <string name="ai_problem_transfer_unknown_destination">Unknown destination account: %1$s</string>
+    <string name="ai_problem_transfer_same_account">Transfer to the same account</string>
+    <string name="ai_problem_transfer_currency">Transfer across currencies: %1$s</string>
 </resources>

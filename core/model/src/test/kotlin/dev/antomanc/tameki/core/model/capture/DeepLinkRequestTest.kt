@@ -19,6 +19,16 @@ class DeepLinkRequestTest {
     }
 
     @Test
+    fun transferCarriesItsDestinationHint() {
+        val result = DeepLinkRequest.parse(
+            "tameki://add?amount=50&kind=transfer&account=Card&to_account=Savings%20box",
+        ).getOrThrow()
+        assertThat(result.draft.kind).isEqualTo(TransactionKind.TRANSFER)
+        assertThat(result.draft.accountHint).isEqualTo("Card")
+        assertThat(result.draft.toAccountHint).isEqualTo("Savings box")
+    }
+
+    @Test
     fun silentSaveFlag() {
         val result = DeepLinkRequest.parse("tameki://add?amount=1&save=1").getOrThrow()
         assertThat(result.save).isTrue()

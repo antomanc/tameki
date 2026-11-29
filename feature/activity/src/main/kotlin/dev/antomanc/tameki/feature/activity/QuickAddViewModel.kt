@@ -11,6 +11,7 @@ import dev.antomanc.tameki.core.model.entity.Transaction
 import dev.antomanc.tameki.core.model.entity.TransactionDraft
 import dev.antomanc.tameki.core.model.entity.TransactionKind as ModelKind
 import dev.antomanc.tameki.core.model.entity.TransactionSource
+import dev.antomanc.tameki.core.model.entity.TransferRules
 import dev.antomanc.tameki.core.model.repository.AccountRepository
 import dev.antomanc.tameki.core.model.repository.CategoryRepository
 import dev.antomanc.tameki.core.model.repository.InboxRepository
@@ -87,13 +88,15 @@ class QuickAddViewModel(
     init {
         viewModelScope.launch {
             combine(
-                accounts.observeAll(),
+                combine(accounts.observeAll(), accounts.observeAll(includeArchived = true)) { active, all ->
+                    active to all
+                },
                 categories.observeAll(),
                 categories.observeMerchantCategoryMemory(),
                 transactions.observe(TransactionFilter()),
                 settings.observeBaseCurrency(),
-            ) { accountList, categoryList, memory, recent, base ->
-                CatalogSnapshot(accountList, categoryList, memory, recent.take(80), base)
+            ) { (accountList, allAccounts), categoryList, memory, recent, base ->
+                CatalogSnapshot(accountList, categoryList, memory, recent.take(80), base, allAccounts)
             }.collect { snap ->
                 val s = _state.value
                 val ranked = CategoryRanker.rank(
@@ -112,6 +115,7 @@ class QuickAddViewModel(
                     val pickedAccount = if (current.accountId == null) snap.accounts.firstOrNull() else null
                     current.copy(
                         accounts = snap.accounts,
+                        allAccounts = snap.allAccounts,
                         accountId = current.accountId ?: pickedAccount?.id,
                         categories = ranked,
                         currency = if (pickedAccount != null && current.money().minor == 0L) {
@@ -133,11 +137,12 @@ class QuickAddViewModel(
         val memory: Map<String, Long>,
         val recent: List<Transaction>,
         val base: CurrencyCode,
+        val allAccounts: List<dev.antomanc.tameki.core.model.entity.Account>,
     )
 
     /** Opens a fresh sheet, keeping only the pending notice (its snackbar may still be up). */
     private fun fresh(block: QuickAddUiState.() -> QuickAddUiState): QuickAddUiState =
-        QuickAddUiState(notice = _state.value.notice).block()
+        QuickAddUiState(notice = _state.value.notice, allAccounts = _state.value.allAccounts).block()
 
     fun openNew() {
         editingOriginal = null
@@ -162,6 +167,7 @@ class QuickAddViewModel(
     fun openEdit(transactionId: Long) {
         viewModelScope.launch {
             val tx = transactions.get(transactionId) ?: return@launch
+            val ledger = accounts.observeAll(includeArchived = true).first()
             editingOriginal = tx
             _state.value = fresh {
                 copy(
@@ -173,6 +179,8 @@ class QuickAddViewModel(
                     selectedCategoryId = tx.categoryId,
                     accountId = tx.accountId,
                     toAccountId = tx.toAccountId,
+                    flagMissingDestination = tx.kind == ModelKind.TRANSFER,
+                    allAccounts = ledger,
                     date = tx.occurredAt.toLocalDate(),
                     today = LocalDate.now(clock),
                     note = tx.note,
@@ -197,6 +205,13 @@ class QuickAddViewModel(
             val account = draft.accountHint?.let { hint ->
                 accountList.firstOrNull { it.resolvedName().equals(hint.trim(), ignoreCase = true) }
             } ?: accountList.firstOrNull()
+            // The destination is matched by name too, never guessed: no match leaves it empty and
+            // the sheet says the transfer has no destination.
+            val toAccount = if (draft.kind == ModelKind.TRANSFER) {
+                TransferRules.accountByHint(draft.toAccountHint, accountList)
+            } else {
+                null
+            }
             _state.value = fresh {
                 copy(
                     phase = SheetPhase.Editing,
@@ -205,6 +220,8 @@ class QuickAddViewModel(
                     amount = money?.let { AmountDraft.fromMoney(it) } ?: AmountDraft(),
                     currency = money?.currency ?: account?.currency ?: base,
                     accountId = account?.id,
+                    toAccountId = toAccount?.id,
+                    flagMissingDestination = draft.kind == ModelKind.TRANSFER,
                     accounts = accountList,
                     date = draft.occurredAt?.toLocalDate() ?: LocalDate.now(clock),
                     today = LocalDate.now(clock),
@@ -276,8 +293,20 @@ class QuickAddViewModel(
     }
 
     fun selectKind(kind: TransactionKind) {
-        _state.update { it.copy(kind = kind, selectedCategoryId = null) }
+        _state.update { it.copy(kind = kind, selectedCategoryId = null).withTransferCurrency() }
         refreshCategories()
+    }
+
+    /**
+     * A transfer moves money in its accounts' currency. While no amount is typed the form takes
+     * the source account's currency, so a foreign currency left by a receipt or a draft can be
+     * replaced by clearing the amount. A typed amount is never relabelled: that would invent a
+     * conversion, so the sheet names the mismatch instead.
+     */
+    private fun QuickAddUiState.withTransferCurrency(): QuickAddUiState {
+        if (kind != TransactionKind.TRANSFER || money().minor != 0L) return this
+        val from = accounts.firstOrNull { it.id == accountId } ?: return this
+        return copy(currency = from.currency)
     }
 
     fun digit(d: Char) = updateAmount { it.appendDigit(d) }
@@ -307,6 +336,7 @@ class QuickAddViewModel(
             val next = s.accounts.firstOrNull { it.id == id }
             val followAccount = next != null && (previous == null || s.currency == previous.currency)
             s.copy(accountId = id, currency = if (followAccount) next.currency else s.currency)
+                .withTransferCurrency()
         }
     }
 
@@ -486,7 +516,11 @@ class QuickAddViewModel(
 
     private fun updateAmount(block: (AmountDraft) -> AmountDraft) {
         _state.update { current ->
-            if (current.phase == SheetPhase.Saving) current else current.copy(amount = block(current.amount))
+            if (current.phase == SheetPhase.Saving) {
+                current
+            } else {
+                current.copy(amount = block(current.amount)).withTransferCurrency()
+            }
         }
     }
 

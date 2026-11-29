@@ -7,6 +7,8 @@ import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.entity.Transaction
 import dev.antomanc.tameki.core.model.entity.TransactionKind
 import dev.antomanc.tameki.core.model.entity.TransactionSource
+import dev.antomanc.tameki.core.model.entity.TransferProblem
+import dev.antomanc.tameki.core.model.entity.TransferRules
 import dev.antomanc.tameki.core.model.money.MoneyParser
 import dev.antomanc.tameki.core.model.repository.AccountRepository
 import dev.antomanc.tameki.core.model.repository.CategoryRepository
@@ -46,7 +48,7 @@ class CsvServiceImpl(
         val accountNames = accounts.observeAll(includeArchived = true).first().associate { it.id to it.name }
         val categoryNames = categories.observeAll(includeArchived = true).first().associate { it.id to it.name }
         destination.bufferedWriter(Charsets.UTF_8).use { writer ->
-            writer.appendLine("date,amount,currency,merchant,category,note,account,kind,tags")
+            writer.appendLine("date,amount,currency,merchant,category,note,account,kind,tags,to_account")
             for (tx in rows) {
                 val date = tx.occurredAt.toLocalDate().toString()
                 val amount = formatAmount(tx.amount)
@@ -55,6 +57,8 @@ class CsvServiceImpl(
                 val note = escape(tx.note.orEmpty())
                 val account = escape(accountNames[tx.accountId].orEmpty())
                 val tags = escape(tx.tags.joinToString("|"))
+                // The destination keeps a transfer two-sided when the file comes back in.
+                val toAccount = escape(tx.toAccountId?.let { accountNames[it] }.orEmpty())
                 writer.appendLine(
                     listOf(
                         date,
@@ -66,6 +70,7 @@ class CsvServiceImpl(
                         account,
                         tx.kind.name.lowercase(),
                         tags,
+                        toAccount,
                     ).joinToString(","),
                 )
             }
@@ -78,8 +83,9 @@ class CsvServiceImpl(
         options: CsvImportOptions,
     ): CsvImportPreview = withContext(Dispatchers.IO) {
         val baseCurrency = settings.observeBaseCurrency().first()
-        val accountNames = accounts.observeAll(includeArchived = true).first().map { it.name }.toSet()
-        parseFile(source, columnMapping, baseCurrency, options, accountNames)
+        val accountList = accounts.observeAll(includeArchived = true).first()
+        val accountNames = accountList.map { it.name }.toSet()
+        parseFile(source, columnMapping, baseCurrency, options, accountNames, accountList)
     }
 
     override suspend fun importTransactions(
@@ -128,6 +134,15 @@ class CsvServiceImpl(
             val currency = row.currency ?: amount.currency
             val money = if (amount.currency == currency) amount else Money(amount.minor, currency)
             val kind = resolveKind(row.kind, money, options.signConvention) ?: continue
+            val transfer = kind == TransactionKind.TRANSFER
+            // The preview already rejected invalid transfers; never book one on a single side.
+            val toAccountId = if (transfer) {
+                TransferRules.accountByHint(row.toAccount, accountList)?.id
+                    ?.takeIf { it != accountId }
+                    ?: continue
+            } else {
+                null
+            }
             val absolute = if (money.minor < 0) Money(-money.minor, money.currency) else money
             val occurredAt = LocalDateTime.of(date, LocalTime.NOON)
             val merchant = row.merchant
@@ -157,7 +172,8 @@ class CsvServiceImpl(
                     kind = kind,
                     amount = absolute,
                     accountId = accountId,
-                    categoryId = categoryId,
+                    toAccountId = toAccountId,
+                    categoryId = if (transfer) null else categoryId,
                     merchant = merchant,
                     note = row.note,
                     tags = tags,
@@ -176,6 +192,7 @@ class CsvServiceImpl(
         baseCurrency: CurrencyCode,
         options: CsvImportOptions = CsvImportOptions(),
         knownAccounts: Set<String> = emptySet(),
+        accountList: List<dev.antomanc.tameki.core.model.entity.Account> = emptyList(),
     ): CsvImportPreview {
         val text = source.readText(Charsets.UTF_8)
         val parsed = CsvReader.parse(text)
@@ -245,6 +262,26 @@ class CsvServiceImpl(
                 rowProblems += CsvProblem(lineNumber, CsvProblemKind.UNKNOWN_KIND, kindRaw)
             }
 
+            val toAccount = cell(CsvColumns.TO_ACCOUNT)
+            // Only an explicit kind can make a transfer: a signed amount alone never does.
+            if (kindRaw != null && parseKindToken(kindRaw) == TransactionKind.TRANSFER && accountList.isNotEmpty()) {
+                // The same lookup the import uses: an unknown source is already UNKNOWN_ACCOUNT.
+                val from = if (account != null) {
+                    accountList.firstOrNull { it.name.equals(account, ignoreCase = true) }
+                } else {
+                    accountList.firstOrNull()
+                }
+                if (from != null) {
+                    transferProblem(
+                        lineNumber = lineNumber,
+                        fromId = from.id,
+                        toHint = toAccount,
+                        amountCurrency = amount?.currency,
+                        accountList = accountList,
+                    )?.let { rowProblems += it }
+                }
+            }
+
             val row = CsvParsedRow(
                 lineNumber = lineNumber,
                 date = date,
@@ -256,12 +293,40 @@ class CsvServiceImpl(
                 account = account,
                 kind = kindRaw,
                 tags = cell(CsvColumns.TAGS),
+                toAccount = toAccount,
                 problems = rowProblems,
             )
             rows += row
             problems += rowProblems
         }
         return CsvImportPreview(rows, problems, resolvedFormat)
+    }
+
+    private fun transferProblem(
+        lineNumber: Int,
+        fromId: Long,
+        toHint: String?,
+        amountCurrency: CurrencyCode?,
+        accountList: List<dev.antomanc.tameki.core.model.entity.Account>,
+    ): CsvProblem? {
+        val to = TransferRules.accountByHint(toHint, accountList)
+        return when (val problem = TransferRules.check(fromId, to?.id, amountCurrency, accountList)) {
+            null -> null
+            TransferProblem.NoDestination ->
+                CsvProblem(lineNumber, CsvProblemKind.TRANSFER_NO_DESTINATION, toHint)
+            TransferProblem.SameAccount ->
+                CsvProblem(lineNumber, CsvProblemKind.TRANSFER_SAME_ACCOUNT, toHint)
+            is TransferProblem.AccountCurrenciesDiffer -> CsvProblem(
+                lineNumber,
+                CsvProblemKind.TRANSFER_CURRENCY_MISMATCH,
+                "${problem.from.value} → ${problem.to.value}",
+            )
+            is TransferProblem.AmountCurrencyDiffers -> CsvProblem(
+                lineNumber,
+                CsvProblemKind.TRANSFER_CURRENCY_MISMATCH,
+                "${problem.amount.value} → ${problem.accounts.value}",
+            )
+        }
     }
 
     companion object {

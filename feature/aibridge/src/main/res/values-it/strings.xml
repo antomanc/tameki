@@ -43,4 +43,8 @@
     <string name="ai_problem_unknown_category">Categoria sconosciuta: %1$s · scegline una</string>
     <string name="ai_problem_unknown_account">Conto sconosciuto: %1$s</string>
     <string name="ai_problem_no_account">Nessun conto</string>
+    <string name="ai_problem_transfer_no_destination">Trasferimento senza conto di destinazione</string>
+    <string name="ai_problem_transfer_unknown_destination">Conto di destinazione sconosciuto: %1$s</string>
+    <string name="ai_problem_transfer_same_account">Trasferimento verso lo stesso conto</string>
+    <string name="ai_problem_transfer_currency">Trasferimento tra valute diverse: %1$s</string>
 </resources>

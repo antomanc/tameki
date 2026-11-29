@@ -96,6 +96,54 @@ class InboxAcceptTest {
         assertThat(txs.stored.single().occurredAt).isEqualTo(LocalDateTime.of(2026, 11, 18, 11, 0))
     }
 
+    private fun transferItem(to: String?) = InboxItem(
+        draft = TransactionDraft(
+            kind = TransactionKind.TRANSFER,
+            amount = Money(5_000, eur),
+            accountHint = "Card",
+            toAccountHint = to,
+        ),
+        origin = TransactionSource.NOTIFICATION,
+        rawText = "Giroconto 50,00 EUR",
+        receivedAt = Instant.parse("2026-11-18T11:00:00Z"),
+    )
+
+    @Test
+    fun transferWithoutValidDestinationStaysPendingAndBooksNothing() = runTest {
+        val inbox = FakeInbox()
+        val txs = FakeTransactions()
+        val accounts = FakeAccounts(
+            listOf(
+                Account(10L, "Card", eur, AccountType.CARD, false, 0),
+                Account(11L, "Dollars", CurrencyCode("USD"), AccountType.BANK, false, 1),
+            ),
+        )
+        val accept = InboxAccept(inbox, txs, FakeCategories(emptyList()), accounts, clock)
+        for (to in listOf(null, "Ghost", "Card", "Dollars")) {
+            val itemId = inbox.upsert(transferItem(to))
+            assertThat(accept.accept(itemId)).isFalse()
+            assertThat(inbox.get(itemId)?.status).isEqualTo(InboxStatus.PENDING)
+        }
+        assertThat(txs.stored).isEmpty()
+    }
+
+    @Test
+    fun validTransferBooksBothSides() = runTest {
+        val inbox = FakeInbox()
+        val txs = FakeTransactions()
+        val accounts = FakeAccounts(
+            listOf(
+                Account(10L, "Card", eur, AccountType.CARD, false, 0),
+                Account(12L, "Bank", eur, AccountType.BANK, false, 1),
+            ),
+        )
+        val accept = InboxAccept(inbox, txs, FakeCategories(emptyList()), accounts, clock)
+        val itemId = inbox.upsert(transferItem("bank"))
+        assertThat(accept.accept(itemId)).isTrue()
+        assertThat(txs.stored.single().accountId).isEqualTo(10L)
+        assertThat(txs.stored.single().toAccountId).isEqualTo(12L)
+    }
+
     @Test
     fun preferredAccountPrefersCard() {
         val cash = Account(1L, "Cash", eur, AccountType.CASH, false, 0)

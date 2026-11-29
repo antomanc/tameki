@@ -603,4 +603,155 @@ class QuickAddViewModelTest {
         advanceUntilIdle()
         assertThat(vm.uiState.value.currency).isEqualTo(usd)
     }
+
+    private val usdAccounts = listOf(
+        Account(1, "Cash", eur, AccountType.CASH),
+        Account(2, "Card", eur, AccountType.CARD),
+        Account(3, "Dollars", CurrencyCode("USD"), AccountType.BANK),
+    )
+
+    private fun storedTransfer(toAccountId: Long?) = storedTransaction().copy(
+        kind = TransactionKind.TRANSFER,
+        toAccountId = toAccountId,
+    )
+
+    @Test
+    fun newTransferBetweenTwoAccountsSavesBothSides() = runTest {
+        val stored = mutableMapOf<Long, Transaction>()
+        val vm = viewModel(transactions = FakeTransactionRepository(stored))
+        advanceUntilIdle()
+        vm.openNew()
+        advanceUntilIdle()
+        vm.selectKind(dev.antomanc.tameki.core.ui.components.TransactionKind.TRANSFER)
+        vm.digit('5')
+        assertThat(vm.uiState.value.canSave).isFalse()
+        // A transfer the user is still building is unfinished, not wrong: nothing is flagged yet.
+        assertThat(vm.uiState.value.visibleTransferProblem).isNull()
+        vm.setToAccount(2)
+        assertThat(vm.uiState.value.canSave).isTrue()
+        vm.save()
+        advanceUntilIdle()
+        val saved = stored.values.single()
+        assertThat(saved.kind).isEqualTo(TransactionKind.TRANSFER)
+        assertThat(saved.accountId).isEqualTo(1L)
+        assertThat(saved.toAccountId).isEqualTo(2L)
+        assertThat(saved.categoryId).isNull()
+    }
+
+    @Test
+    fun transferToAnAccountInAnotherCurrencyCannotBeSaved() = runTest {
+        val stored = mutableMapOf<Long, Transaction>()
+        val vm = viewModel(accounts = usdAccounts, transactions = FakeTransactionRepository(stored))
+        advanceUntilIdle()
+        vm.openNew()
+        advanceUntilIdle()
+        vm.selectKind(dev.antomanc.tameki.core.ui.components.TransactionKind.TRANSFER)
+        vm.digit('5')
+        vm.setToAccount(3)
+        val state = vm.uiState.value
+        assertThat(state.canSave).isFalse()
+        assertThat(state.visibleTransferProblem).isEqualTo(
+            dev.antomanc.tameki.core.model.entity.TransferProblem.AccountCurrenciesDiffer(eur, CurrencyCode("USD")),
+        )
+        vm.save()
+        advanceUntilIdle()
+        assertThat(stored).isEmpty()
+    }
+
+    @Test
+    fun transferFromAndToTheSameAccountIsFlaggedAndNotSaved() = runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.openNew()
+        advanceUntilIdle()
+        vm.selectKind(dev.antomanc.tameki.core.ui.components.TransactionKind.TRANSFER)
+        vm.digit('5')
+        vm.setToAccount(2)
+        vm.setAccount(2)
+        assertThat(vm.uiState.value.visibleTransferProblem)
+            .isEqualTo(dev.antomanc.tameki.core.model.entity.TransferProblem.SameAccount)
+        assertThat(vm.uiState.value.canSave).isFalse()
+    }
+
+    @Test
+    fun editingAOneSidedTransferNamesTheMissingDestinationAndFixesWithOne() = runTest {
+        val stored = mutableMapOf(7L to storedTransfer(toAccountId = null))
+        val vm = viewModel(transactions = FakeTransactionRepository(stored))
+        advanceUntilIdle()
+        vm.openEdit(7)
+        advanceUntilIdle()
+        assertThat(vm.uiState.value.visibleTransferProblem)
+            .isEqualTo(dev.antomanc.tameki.core.model.entity.TransferProblem.NoDestination)
+        assertThat(vm.uiState.value.canSave).isFalse()
+        vm.setToAccount(2)
+        vm.save()
+        advanceUntilIdle()
+        assertThat(stored.getValue(7L).toAccountId).isEqualTo(2L)
+        assertThat(stored.getValue(7L).kind).isEqualTo(TransactionKind.TRANSFER)
+    }
+
+    @Test
+    fun aBrokenTransferCanBeFixedByTurningItIntoAnExpense() = runTest {
+        val stored = mutableMapOf(7L to storedTransfer(toAccountId = 1L))
+        val vm = viewModel(transactions = FakeTransactionRepository(stored))
+        advanceUntilIdle()
+        vm.openEdit(7)
+        advanceUntilIdle()
+        assertThat(vm.uiState.value.canSave).isFalse()
+        vm.selectKind(dev.antomanc.tameki.core.ui.components.TransactionKind.EXPENSE)
+        assertThat(vm.uiState.value.canSave).isTrue()
+        vm.save()
+        advanceUntilIdle()
+        val saved = stored.getValue(7L)
+        assertThat(saved.kind).isEqualTo(TransactionKind.EXPENSE)
+        assertThat(saved.toAccountId).isNull()
+    }
+
+    @Test
+    fun aDraftTransferResolvesItsDestinationByName() = runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.openFromDraft(
+            TransactionDraft(
+                kind = TransactionKind.TRANSFER,
+                amount = Money(5_000, eur),
+                accountHint = "cash",
+                toAccountHint = "CARD",
+            ),
+        )
+        advanceUntilIdle()
+        assertThat(vm.uiState.value.toAccountId).isEqualTo(2L)
+        assertThat(vm.uiState.value.canSave).isTrue()
+    }
+
+    @Test
+    fun aDraftTransferWithAnUnknownDestinationSaysSo() = runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.openFromDraft(
+            TransactionDraft(kind = TransactionKind.TRANSFER, amount = Money(5_000, eur), toAccountHint = "Ghost"),
+        )
+        advanceUntilIdle()
+        assertThat(vm.uiState.value.toAccountId).isNull()
+        assertThat(vm.uiState.value.visibleTransferProblem)
+            .isEqualTo(dev.antomanc.tameki.core.model.entity.TransferProblem.NoDestination)
+    }
+
+    @Test
+    fun aForeignAmountOnATransferIsFlaggedUntilClearedThenFollowsTheAccount() = runTest {
+        val usd = CurrencyCode("USD")
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.openFromDraft(
+            TransactionDraft(kind = TransactionKind.TRANSFER, amount = Money(1_000, usd), toAccountHint = "Card"),
+        )
+        advanceUntilIdle()
+        assertThat(vm.uiState.value.visibleTransferProblem).isEqualTo(
+            dev.antomanc.tameki.core.model.entity.TransferProblem.AmountCurrencyDiffers(usd, eur),
+        )
+        vm.clearAmount()
+        assertThat(vm.uiState.value.currency).isEqualTo(eur)
+        vm.digit('7')
+        assertThat(vm.uiState.value.canSave).isTrue()
+    }
 }

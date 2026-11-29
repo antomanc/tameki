@@ -30,7 +30,8 @@ Machine-readable schema: [`ai-format.schema.json`](ai-format.schema.json).
 | `currency` | string | ISO 4217. Default: base currency. |
 | `merchant` | string | Optional. |
 | `category` | string | Hint matched to a local category name/synonym. |
-| `account` | string | Hint matched to an account name. |
+| `account` | string | Hint matched to an account name. For a transfer, the account the money leaves. |
+| `to_account` | string | Transfer only: the account that receives the money. Must be a different account in the same currency as `account` and `amount`, or the row is skipped with a problem. |
 | `note` | string | Optional. |
 | `tags` | string[] | Optional. |
 | `items` | array | Line items `{ "name", "amount", "quantity"? }`. |
@@ -102,10 +103,12 @@ tameki://add?amount=12.50&currency=EUR&kind=expense&merchant=Esselunga&category=
 | `kind` | `expense` \| `income` \| `transfer`. |
 | `merchant` | Free text. |
 | `category` | Category hint. |
-| `account` | Account hint. |
+| `account` | Account hint. For a transfer, the source account. |
+| `to_account` | Transfer only: destination account name. |
 | `date` | `YYYY-MM-DD`. |
 | `note` | Free text. |
 | `tags` | Comma-separated. |
 | `save` | `0`/`false` = open sheet (default); `1`/`true` = silent save if allowed. |
 
 Malformed URIs are rejected with a reason string; the app must not invent amounts.
+A transfer is saved only between two different accounts in the same currency as the amount; otherwise the sheet opens with the problem shown, even when `save=1`.

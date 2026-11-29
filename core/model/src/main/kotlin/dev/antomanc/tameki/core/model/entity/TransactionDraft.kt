@@ -16,4 +16,6 @@ data class TransactionDraft(
     val note: String? = null,
     val items: List<ReceiptItem> = emptyList(),
     val accountHint: String? = null,
+    /** TRANSFER only: the destination account's name, matched without guessing. */
+    val toAccountHint: String? = null,
 )

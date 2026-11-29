@@ -27,5 +27,12 @@ internal fun localizedProblem(problem: Problem): String {
         ProblemCode.UNKNOWN_CATEGORY -> stringResource(R.string.ai_problem_unknown_category, arg)
         ProblemCode.UNKNOWN_ACCOUNT -> stringResource(R.string.ai_problem_unknown_account, arg)
         ProblemCode.NO_ACCOUNT -> stringResource(R.string.ai_problem_no_account)
+        ProblemCode.TRANSFER_NO_DESTINATION -> if (problem.arg == null) {
+            stringResource(R.string.ai_problem_transfer_no_destination)
+        } else {
+            stringResource(R.string.ai_problem_transfer_unknown_destination, arg)
+        }
+        ProblemCode.TRANSFER_SAME_ACCOUNT -> stringResource(R.string.ai_problem_transfer_same_account)
+        ProblemCode.TRANSFER_CURRENCY_MISMATCH -> stringResource(R.string.ai_problem_transfer_currency, arg)
     }
 }

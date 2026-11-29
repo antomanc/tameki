@@ -49,6 +49,7 @@ object AiPrompts {
             Converti il testo dell'utente in JSON tameki v1 (campo "tameki": 1) con un array "transactions".
             Categorie: $cats
             Conti: $accounts
+            Un trasferimento tra conti usa "kind": "transfer", "account" (da) e "to_account" (verso), due conti nella stessa valuta.
             Non aggiungere spiegazioni fuori dal JSON.
             """.trimIndent()
         } else {
@@ -56,6 +57,7 @@ object AiPrompts {
             Convert the user's text into tameki v1 JSON ("tameki": 1) with a "transactions" array.
             Categories: $cats
             Accounts: $accounts
+            A transfer between accounts uses "kind": "transfer", "account" (from) and "to_account" (to), two accounts in the same currency.
             Do not add any explanation outside the JSON.
             """.trimIndent()
         }

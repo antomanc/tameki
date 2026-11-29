@@ -25,6 +25,7 @@ internal data class DraftDto(
     val occurredAt: String? = null,
     val note: String? = null,
     val accountHint: String? = null,
+    val toAccountHint: String? = null,
     val items: List<ReceiptItemDto> = emptyList(),
 )
 
@@ -51,6 +52,7 @@ private fun TransactionDraft.toDto(): DraftDto = DraftDto(
     occurredAt = occurredAt?.toString(),
     note = note,
     accountHint = accountHint,
+    toAccountHint = toAccountHint,
     items = items.map {
         ReceiptItemDto(
             name = it.name,
@@ -73,6 +75,7 @@ private fun DraftDto.toDomain(): TransactionDraft = TransactionDraft(
     occurredAt = occurredAt?.let(LocalDateTime::parse),
     note = note,
     accountHint = accountHint,
+    toAccountHint = toAccountHint,
     items = items.map {
         ReceiptItem(
             name = it.name,

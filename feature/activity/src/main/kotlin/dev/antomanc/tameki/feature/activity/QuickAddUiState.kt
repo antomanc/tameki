@@ -4,6 +4,8 @@ import dev.antomanc.tameki.core.model.CurrencyCode
 import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.entity.Account
 import dev.antomanc.tameki.core.model.entity.Category
+import dev.antomanc.tameki.core.model.entity.TransferProblem
+import dev.antomanc.tameki.core.model.entity.TransferRules
 import dev.antomanc.tameki.core.ui.components.TransactionKind
 import java.time.LocalDate
 
@@ -63,6 +65,16 @@ data class QuickAddUiState(
     val accounts: List<Account> = emptyList(),
     val accountId: Long? = null,
     val toAccountId: Long? = null,
+    /**
+     * Every account including archived ones. The pickers offer [accounts]; the transfer rule reads
+     * this, so an edit of a transfer to an archived account is not mistaken for a broken one.
+     */
+    val allAccounts: List<Account> = emptyList(),
+    /**
+     * The sheet opened on a stored or prefilled transfer (edit, deep link, inbox), so a missing
+     * destination is a fact to name. A transfer the user just started is merely unfinished.
+     */
+    val flagMissingDestination: Boolean = false,
     val date: LocalDate? = null,
     /** The injected clock's today; the date chips compare against it, never against the device. */
     val today: LocalDate? = null,
@@ -88,11 +100,26 @@ data class QuickAddUiState(
 
     val editingId: Long? get() = (mode as? QuickAddMode.Edit)?.id
 
-    /** The form is complete: an account, a positive amount, and for a transfer a different target. */
+    /**
+     * Why the transfer cannot be saved as it stands (core:model's [TransferRules]); null for a
+     * valid transfer and for every other kind.
+     */
+    val transferProblem: TransferProblem?
+        get() = if (kind != TransactionKind.TRANSFER) {
+            null
+        } else {
+            TransferRules.check(accountId, toAccountId, currency, allAccounts.ifEmpty { accounts })
+        }
+
+    /** The problem the sheet names under the accounts, if any. */
+    val visibleTransferProblem: TransferProblem?
+        get() = transferProblem?.takeIf { it != TransferProblem.NoDestination || flagMissingDestination }
+
+    /** The form is complete: an account, a positive amount, and for a transfer a valid target. */
     val formValid: Boolean
         get() = accountId != null &&
             money().minor > 0L &&
-            (kind != TransactionKind.TRANSFER || (toAccountId != null && toAccountId != accountId))
+            transferProblem == null
 
     /** Save is offered: a valid form while the user is editing (not reading, not already saving). */
     val canSave: Boolean get() = formValid && phase == SheetPhase.Editing
