@@ -24,6 +24,7 @@ import dev.antomanc.tameki.core.data.db.entity.TransactionTagEntity
 import dev.antomanc.tameki.core.data.settings.SettingsRepositoryImpl
 import dev.antomanc.tameki.core.model.coroutines.runCatchingCancellable
 import dev.antomanc.tameki.core.model.entity.Category
+import dev.antomanc.tameki.core.model.recurring.RecurrenceCalculator
 import dev.antomanc.tameki.core.model.repository.BackupPasswordStore
 import dev.antomanc.tameki.core.model.repository.BackupService
 import java.io.ByteArrayInputStream
@@ -265,6 +266,7 @@ class BackupServiceImpl(
                 annualAlternativeCurrency = r.annualAlternativeCurrency,
                 brandKey = r.brandKey,
                 sharedWith = r.sharedWith,
+                anchorDay = r.anchorDay,
                 priceHistory = prices.map {
                     PricePointDto(it.amountMinor, it.currency, it.since.toString())
                 },
@@ -493,6 +495,11 @@ class BackupServiceImpl(
                     annualAlternativeCurrency = r.annualAlternativeCurrency,
                     brandKey = r.brandKey,
                     sharedWith = r.sharedWith,
+                    // Older backups have no anchor: derive it from the dates, as the migration does.
+                    anchorDay = r.anchorDay?.takeIf { it in 1..31 } ?: RecurrenceCalculator.derivedAnchorDay(
+                        LocalDate.parse(r.startDate),
+                        LocalDate.parse(r.nextDate),
+                    ),
                 ),
             )
             db.recurringDao().upsertPricePoints(

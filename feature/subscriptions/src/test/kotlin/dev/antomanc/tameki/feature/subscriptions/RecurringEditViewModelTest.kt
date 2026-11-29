@@ -9,6 +9,8 @@ import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.entity.Cycle
 import dev.antomanc.tameki.core.model.entity.CycleUnit
 import dev.antomanc.tameki.core.model.entity.PricePoint
+import dev.antomanc.tameki.core.model.recurring.RecurrenceCalculator
+import dev.antomanc.tameki.core.model.recurring.nextRenewals
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -153,6 +155,91 @@ class RecurringEditViewModelTest {
         // The fake's get is also part of the contract used by the detail screen.
         assertThat(repository.get(1)?.name).isEqualTo("Palestra")
         assertThat(repository.observeAll().first().size).isEqualTo(1)
+    }
+
+    @Test
+    fun `moving the next renewal re-anchors the calendar and reschedules the reminder`() = runTest {
+        // Today is 18 Nov 2026; the plan renews on the 10th.
+        val existing = recurring(
+            id = 7,
+            name = "Netflix",
+            minor = 1399,
+            startDate = LocalDate.of(2025, 1, 10),
+            nextDate = LocalDate.of(2026, 12, 10),
+        )
+        val repository = FakeRecurringRepository(listOf(existing))
+        val reminders = FakeReminderScheduler()
+        val vm = viewModel(repository, reminders)
+
+        vm.prepare(7)
+        vm.uiState.test {
+            awaitUntil { !it.loading && !it.isNew }
+            vm.setNextDate(LocalDate.of(2026, 12, 25))
+            awaitUntil { it.nextDate == LocalDate.of(2026, 12, 25) }
+            vm.save()
+            awaitUntil { it.saved }
+            cancelAndIgnoreRemainingEvents()
+        }
+        val stored = repository.items.value.single()
+        assertThat(stored.nextDate).isEqualTo(LocalDate.of(2026, 12, 25))
+        assertThat(stored.anchorDay).isEqualTo(25)
+        assertThat(stored.startDate).isEqualTo(LocalDate.of(2025, 1, 10))
+        assertThat(RecurrenceCalculator.nextRenewals(stored, today, 3)).containsExactly(
+            LocalDate.of(2026, 12, 25),
+            LocalDate.of(2027, 1, 25),
+            LocalDate.of(2027, 2, 25),
+        ).inOrder()
+        assertThat(reminders.scheduled).containsExactly(7L to LocalDate.of(2026, 12, 25))
+    }
+
+    @Test
+    fun `the first charge and the next renewal never contradict each other`() = runTest {
+        val existing = recurring(
+            id = 7,
+            name = "Netflix",
+            minor = 1399,
+            startDate = LocalDate.of(2025, 1, 10),
+            nextDate = LocalDate.of(2026, 12, 10),
+        )
+        val vm = viewModel(FakeRecurringRepository(listOf(existing)))
+
+        vm.prepare(7)
+        vm.uiState.test {
+            awaitUntil { !it.loading && !it.isNew }
+            // A first charge after the next renewal pulls the renewal along.
+            vm.setStartDate(LocalDate.of(2026, 12, 20))
+            val later = awaitUntil { it.startDate == LocalDate.of(2026, 12, 20) }
+            assertThat(later.nextDate).isEqualTo(LocalDate.of(2026, 12, 20))
+            // A next renewal before the first charge moves the first charge back to it.
+            vm.setNextDate(LocalDate.of(2026, 12, 5))
+            val earlier = awaitUntil { it.nextDate == LocalDate.of(2026, 12, 5) }
+            assertThat(earlier.startDate).isEqualTo(LocalDate.of(2026, 12, 5))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a renewal the worker has not advanced yet opens on the current one`() = runTest {
+        val existing = recurring(
+            id = 7,
+            name = "Netflix",
+            minor = 1399,
+            startDate = LocalDate.of(2025, 1, 31),
+            nextDate = LocalDate.of(2026, 10, 31),
+        )
+        val repository = FakeRecurringRepository(listOf(existing))
+        val vm = viewModel(repository)
+
+        vm.prepare(7)
+        vm.uiState.test {
+            val loaded = awaitUntil { !it.loading && !it.isNew }
+            assertThat(loaded.nextDate).isEqualTo(LocalDate.of(2026, 11, 30))
+            vm.save()
+            awaitUntil { it.saved }
+            cancelAndIgnoreRemainingEvents()
+        }
+        // Saving the clamped November date leaves the plan on the 31st.
+        assertThat(repository.items.value.single().anchorDay).isEqualTo(31)
     }
 
     private suspend fun app.cash.turbine.ReceiveTurbine<RecurringEditUiState>.awaitUntil(

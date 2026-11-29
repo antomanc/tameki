@@ -12,6 +12,8 @@ import dev.antomanc.tameki.core.model.entity.Recurring
 import dev.antomanc.tameki.core.model.entity.RecurringStatus
 import dev.antomanc.tameki.core.model.entity.RecurringType
 import dev.antomanc.tameki.core.model.entity.Worth
+import dev.antomanc.tameki.core.model.recurring.RecurrenceCalculator
+import dev.antomanc.tameki.core.model.recurring.anchorDay
 import java.time.LocalDate
 
 @Entity(
@@ -42,6 +44,8 @@ data class RecurringEntity(
     val annualAlternativeCurrency: String? = null,
     val brandKey: String? = null,
     val sharedWith: Int = 1,
+    /** Day of month the schedule is anchored on; null only in rows restored before it existed. */
+    val anchorDay: Int? = null,
 )
 
 @Entity(
@@ -87,6 +91,7 @@ fun RecurringEntity.toDomain(priceHistory: List<PricePointEntity>): Recurring = 
     },
     brandKey = brandKey,
     sharedWith = sharedWith,
+    anchorDay = anchorDay,
 )
 
 fun Recurring.toEntity(): RecurringEntity = RecurringEntity(
@@ -113,4 +118,6 @@ fun Recurring.toEntity(): RecurringEntity = RecurringEntity(
     annualAlternativeCurrency = annualAlternative?.currency?.value,
     brandKey = brandKey,
     sharedWith = sharedWith,
+    // Every write stores the anchor, so the day cannot drift once the next date is clamped.
+    anchorDay = RecurrenceCalculator.anchorDay(this),
 )

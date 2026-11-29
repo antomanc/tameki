@@ -2,6 +2,7 @@ package dev.antomanc.tameki.core.data.reminder
 
 import dev.antomanc.tameki.core.model.entity.Recurring
 import dev.antomanc.tameki.core.model.entity.RecurringStatus
+import dev.antomanc.tameki.core.model.recurring.RecurringLifecycle
 import java.time.LocalDate
 
 data class ReminderNotification(
@@ -29,10 +30,13 @@ object RenewalReminderLogic {
         val out = mutableListOf<ReminderNotification>()
         for (item in recurring) {
             if (item.status == RecurringStatus.CANCELLED || item.status == RecurringStatus.PAUSED) continue
-            if (item.remindDaysBefore >= 0) {
-                val remindOn = item.nextDate.minusDays(item.remindDaysBefore.toLong())
-                if (!remindOn.isAfter(today) && !item.nextDate.isBefore(today)) {
-                    out += ReminderNotification(item.id, item.name, ReminderKind.RENEWAL, item.nextDate)
+            // The renewal date comes from the shared schedule, so a stored next date the worker has
+            // not advanced yet still reminds about the real next renewal.
+            val renewal = RecurringLifecycle.reminders(item, today).renewal
+            if (renewal != null) {
+                val (on, daysBefore) = renewal
+                if (!on.minusDays(daysBefore.toLong()).isAfter(today)) {
+                    out += ReminderNotification(item.id, item.name, ReminderKind.RENEWAL, on)
                 }
             }
             val trial = item.trialEndsOn

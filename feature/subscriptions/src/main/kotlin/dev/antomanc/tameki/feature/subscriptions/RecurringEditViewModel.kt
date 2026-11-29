@@ -1,5 +1,6 @@
 package dev.antomanc.tameki.feature.subscriptions
 
+import dev.antomanc.tameki.core.model.recurring.PlanDates
 import dev.antomanc.tameki.core.model.recurring.RecurringLifecycle
 import dev.antomanc.tameki.core.ui.brand.BrandCatalog
 import androidx.compose.ui.graphics.Color
@@ -146,7 +147,9 @@ class RecurringEditViewModel(
                     cycleEvery = recurring.cycle.every,
                     cycleUnit = recurring.cycle.unit,
                     startDate = recurring.startDate,
-                    nextDate = recurring.nextDate,
+                    // The renewal the rest of the app shows: a date the daily worker has not
+                    // advanced yet would otherwise open the form in the past.
+                    nextDate = RecurringLifecycle.settle(recurring, today).nextDate,
                     trialEndsOn = recurring.trialEndsOn,
                     accountId = recurring.accountId,
                     categoryId = recurring.categoryId,
@@ -198,12 +201,17 @@ class RecurringEditViewModel(
 
     fun setCycleUnit(unit: CycleUnit) = _uiState.update { it.copy(cycleUnit = unit) }
 
+    /** The first charge; the next date follows when it would otherwise come first. */
     fun setStartDate(date: LocalDate) = _uiState.update {
-        val next = if (it.isNew) date else it.nextDate
-        it.copy(startDate = date, nextDate = next)
+        val dates = PlanDates(it.startDate, it.nextDate).withStart(date, it.isNew)
+        it.copy(startDate = dates.start, nextDate = dates.next)
     }
 
-    fun setNextDate(date: LocalDate) = _uiState.update { it.copy(nextDate = date) }
+    /** The next renewal; later renewals follow its day. The first charge follows when it would come after it. */
+    fun setNextDate(date: LocalDate) = _uiState.update {
+        val dates = PlanDates(it.startDate, it.nextDate).withNext(date)
+        it.copy(startDate = dates.start, nextDate = dates.next)
+    }
 
     fun setTrialEnd(date: LocalDate?) = _uiState.update { it.copy(trialEndsOn = date) }
 
@@ -255,9 +263,9 @@ class RecurringEditViewModel(
                 brandKey = state.brandKey,
                 sharedWith = state.sharedWith,
             )
-            // A running plan's status follows its trial (TRIAL while it runs, ACTIVE after);
-            // paused and cancelled plans keep theirs.
-            val saved = RecurringLifecycle.settle(draft, today)
+            // The schedule re-anchors on the next date (10th → 25th moves every later renewal),
+            // and a running plan's status follows its trial; paused and cancelled plans keep theirs.
+            val saved = RecurringLifecycle.edit(previous, draft, today)
             val id = try {
                 recurrings.upsert(saved)
             } catch (e: kotlinx.coroutines.CancellationException) {

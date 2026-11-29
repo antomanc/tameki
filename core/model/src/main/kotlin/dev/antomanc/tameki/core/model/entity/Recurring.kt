@@ -53,6 +53,10 @@ data class PricePoint(
  * [annualAlternative] is the known yearly plan price — insights never invent one.
  * [worthRatedOn] is the day the current [worth] was given; see `SubscriptionReview` for the age
  * after which the rating is considered stale. Null when the rating predates the date column.
+ * [anchorDay] is the day of month the monthly and yearly schedule is anchored on: a plan anchored
+ * on the 31st renews on 30 April and 28/29 February, then on the 31st again. Null means "not set
+ * yet" (imports, old backups); `RecurrenceCalculator.anchorDay` then derives it from the dates,
+ * and every write to the database stores the derived value.
  */
 data class Recurring(
     val id: Long = 0L,
@@ -76,8 +80,10 @@ data class Recurring(
     val annualAlternative: Money? = null,
     val brandKey: String? = null,
     val sharedWith: Int = 1,
+    val anchorDay: Int? = null,
 ) {
     init {
         require(sharedWith >= 1) { "sharedWith must be >= 1" }
+        require(anchorDay == null || anchorDay in 1..31) { "anchorDay must be in 1..31" }
     }
 }

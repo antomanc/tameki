@@ -54,4 +54,61 @@ class AutoLogProcessorTest : DbTestRule() {
         assertThat(processor.processDue(today)).isEqualTo(0)
         assertThat(transactions.observe().first()).hasSize(3)
     }
+
+    @Test
+    fun followsAMovedNextDateInsteadOfTheStartDay() = runTest {
+        val accountId = accounts.upsert(Account(name = "Card", currency = eur, type = AccountType.CARD))
+        // Started on the 10th, then moved to the 25th in the edit form.
+        val id = recurring.upsert(
+            plan(accountId, start = LocalDate.of(2026, 1, 10), next = LocalDate.of(2026, 9, 25), anchorDay = 25),
+        )
+        AutoLogProcessor(db).processDue(LocalDate.of(2026, 11, 18))
+
+        assertThat(transactions.observe().first().map { it.occurredAt.toLocalDate() })
+            .containsExactly(LocalDate.of(2026, 9, 25), LocalDate.of(2026, 10, 25))
+        assertThat(checkNotNull(recurring.get(id)).nextDate).isEqualTo(LocalDate.of(2026, 11, 25))
+    }
+
+    @Test
+    fun aPlanOnThe31stClampsAndComesBackAcrossPasses() = runTest {
+        val accountId = accounts.upsert(Account(name = "Card", currency = eur, type = AccountType.CARD))
+        val id = recurring.upsert(
+            plan(accountId, start = LocalDate.of(2026, 1, 10), next = LocalDate.of(2026, 1, 31), anchorDay = 31),
+        )
+        val processor = AutoLogProcessor(db)
+        processor.processDue(LocalDate.of(2026, 3, 31))
+        assertThat(checkNotNull(recurring.get(id)).nextDate).isEqualTo(LocalDate.of(2026, 4, 30))
+
+        // A later pass reads the row back: the stored anchor keeps May on the 31st.
+        processor.processDue(LocalDate.of(2026, 5, 31))
+        assertThat(transactions.observe().first().map { it.occurredAt.toLocalDate() }).containsExactly(
+            LocalDate.of(2026, 1, 31),
+            LocalDate.of(2026, 2, 28),
+            LocalDate.of(2026, 3, 31),
+            LocalDate.of(2026, 4, 30),
+            LocalDate.of(2026, 5, 31),
+        )
+        assertThat(checkNotNull(recurring.get(id)).nextDate).isEqualTo(LocalDate.of(2026, 6, 30))
+    }
+
+    @Test
+    fun aPlanSavedWithoutAnAnchorStoresTheDerivedOne() = runTest {
+        val id = recurring.upsert(
+            plan(accountId = null, start = LocalDate.of(2026, 1, 31), next = LocalDate.of(2026, 2, 28), anchorDay = null),
+        )
+        assertThat(checkNotNull(recurring.get(id)).anchorDay).isEqualTo(31)
+    }
+
+    private fun plan(accountId: Long?, start: LocalDate, next: LocalDate, anchorDay: Int?) = Recurring(
+        type = RecurringType.SUBSCRIPTION,
+        name = "Rent",
+        amount = Money(80_000L, eur),
+        cycle = Cycle(1, CycleUnit.MONTH),
+        startDate = start,
+        nextDate = next,
+        status = RecurringStatus.ACTIVE,
+        accountId = accountId,
+        autoLog = accountId != null,
+        anchorDay = anchorDay,
+    )
 }

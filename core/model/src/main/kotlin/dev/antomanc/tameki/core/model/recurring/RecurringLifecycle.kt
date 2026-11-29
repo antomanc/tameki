@@ -9,16 +9,13 @@ import java.time.LocalDate
 val Recurring.isRunning: Boolean
     get() = status == RecurringStatus.ACTIVE || status == RecurringStatus.TRIAL
 
-/**
- * The day of month the schedule is anchored on. The stored next date is the source of truth (the
- * user can move it independently of the start date); the start day only wins when the next date
- * is that day clamped into a short month, so a plan due on the 31st snaps back after February.
- */
-fun RecurrenceCalculator.anchorDay(recurring: Recurring): Int {
-    val startDay = recurring.startDate.dayOfMonth
-    val clamped = minOf(startDay, recurring.nextDate.lengthOfMonth())
-    return if (recurring.nextDate.dayOfMonth == clamped) startDay else recurring.nextDate.dayOfMonth
-}
+/** The day of month the schedule is anchored on: the stored one, or one derived from the dates. */
+fun RecurrenceCalculator.anchorDay(recurring: Recurring): Int =
+    recurring.anchorDay ?: derivedAnchorDay(recurring.startDate, recurring.nextDate)
+
+/** The renewal after [renewal] on [recurring]'s schedule (the one auto-log moves to). */
+fun RecurrenceCalculator.following(recurring: Recurring, renewal: LocalDate): LocalDate =
+    next(renewal, recurring.cycle, anchorDay(recurring))
 
 /**
  * The next renewal as of [today]. A stored [Recurring.nextDate] only moves forward when the daily
@@ -60,6 +57,19 @@ fun RecurrenceCalculator.nextRenewals(recurring: Recurring, today: LocalDate, co
     return out
 }
 
+/**
+ * The edit form's first charge ("Primo addebito") and next renewal. The date picked last wins and
+ * the other follows, so the next renewal can never fall before the first charge.
+ */
+data class PlanDates(val start: LocalDate, val next: LocalDate) {
+    /** A new plan's first charge is also its next one; an existing plan keeps its next date unless it would precede [date]. */
+    fun withStart(date: LocalDate, isNew: Boolean): PlanDates =
+        if (isNew) PlanDates(date, date) else PlanDates(date, maxOf(next, date))
+
+    /** A next renewal before the first charge moves the first charge back to it. */
+    fun withNext(date: LocalDate): PlanDates = PlanDates(minOf(start, date), date)
+}
+
 /** The reminders a plan should have right now; null fields mean "none". */
 data class ReminderPlan(
     /** Renewal day and how many days before it to remind, or null for no renewal reminder. */
@@ -99,6 +109,25 @@ object RecurringLifecycle {
         val trialRunning = r.type != RecurringType.INCOME && r.trialEndsOn?.let { !it.isBefore(today) } == true
         val status = if (trialRunning) RecurringStatus.TRIAL else RecurringStatus.ACTIVE
         return r.copy(nextDate = next, status = status)
+    }
+
+    /**
+     * The plan the edit form saves: [draft] over [previous] (null for a new plan), re-anchored and
+     * settled as of [today]. The next date is the source of truth for the calendar: moving it from
+     * the 10th to the 25th makes every later renewal fall on the 25th, for every cycle unit.
+     *
+     * The previous anchor survives only while the next date is still on it (the same day, or that
+     * day clamped into a short month): a plan on the 31st moved to 30 April stays on the 31st,
+     * one moved to the 25th is anchored on the 25th. A new plan derives its anchor from its dates.
+     * A next date before the first charge is pulled up to it, so the two never contradict.
+     */
+    fun edit(previous: Recurring?, draft: Recurring, today: LocalDate): Recurring {
+        val next = maxOf(draft.nextDate, draft.startDate)
+        val candidate = previous?.let { RecurrenceCalculator.anchorDay(it) }
+            ?: RecurrenceCalculator.derivedAnchorDay(draft.startDate, next)
+        val onCandidate = next.dayOfMonth == minOf(candidate, next.lengthOfMonth())
+        val anchor = if (onCandidate) candidate else next.dayOfMonth
+        return settle(draft.copy(nextDate = next, anchorDay = anchor), today)
     }
 
     /** What reminders [r] should have as of [today]. Only a running plan reminds. */

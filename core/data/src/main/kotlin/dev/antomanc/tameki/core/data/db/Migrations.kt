@@ -4,6 +4,8 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import dev.antomanc.tameki.core.model.entity.DefaultAccounts
 import dev.antomanc.tameki.core.model.entity.DefaultCategories
+import dev.antomanc.tameki.core.model.recurring.RecurrenceCalculator
+import java.time.LocalDate
 
 /**
  * v1 → v2: seedKey + customName on categories and accounts so locale changes do not freeze names.
@@ -56,6 +58,31 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
                         arrayOf<Any?>(name, id),
                     )
                 }
+            }
+        }
+    }
+}
+
+/**
+ * v2 → v3: recurring.anchorDay, the day of month the schedule is anchored on. Existing rows get
+ * the day the app derived from their dates until now, so no schedule changes on upgrade.
+ */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE recurring ADD COLUMN anchorDay INTEGER")
+        db.query("SELECT id, startDate, nextDate FROM recurring").use { cursor ->
+            val idIdx = cursor.getColumnIndex("id")
+            val startIdx = cursor.getColumnIndex("startDate")
+            val nextIdx = cursor.getColumnIndex("nextDate")
+            while (cursor.moveToNext()) {
+                val anchor = RecurrenceCalculator.derivedAnchorDay(
+                    LocalDate.parse(cursor.getString(startIdx)),
+                    LocalDate.parse(cursor.getString(nextIdx)),
+                )
+                db.execSQL(
+                    "UPDATE recurring SET anchorDay = ? WHERE id = ?",
+                    arrayOf<Any?>(anchor, cursor.getLong(idIdx)),
+                )
             }
         }
     }

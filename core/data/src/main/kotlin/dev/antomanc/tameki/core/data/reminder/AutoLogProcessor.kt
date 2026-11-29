@@ -10,6 +10,7 @@ import dev.antomanc.tameki.core.model.entity.TransactionKind
 import dev.antomanc.tameki.core.model.entity.TransactionSource
 import dev.antomanc.tameki.core.model.recurring.RecurrenceCalculator
 import dev.antomanc.tameki.core.model.recurring.currentNext
+import dev.antomanc.tameki.core.model.recurring.following
 import dev.antomanc.tameki.core.model.recurring.isRunning
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -45,7 +46,7 @@ class AutoLogProcessor(
             var steps = 0
             while (!recurring.nextDate.isAfter(today) && steps < maxCatchUp) {
                 val chargeDate = recurring.nextDate
-                val nextDate = RecurrenceCalculator.nextAfter(recurring, chargeDate)
+                val nextDate = RecurrenceCalculator.following(recurring, chargeDate)
                 val kind = when (recurring.type) {
                     RecurringType.INCOME -> TransactionKind.INCOME
                     else -> TransactionKind.EXPENSE

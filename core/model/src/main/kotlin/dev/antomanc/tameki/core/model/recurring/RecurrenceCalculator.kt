@@ -15,36 +15,25 @@ object RecurrenceCalculator {
     fun next(date: LocalDate, cycle: Cycle, anchorDayOfMonth: Int = date.dayOfMonth): LocalDate =
         advance(date, cycle, anchorDayOfMonth)
 
-    /** First occurrence of [recurring] strictly after [date], anchored on its start day (the 31st stays the 31st). */
-    fun nextAfter(recurring: Recurring, date: LocalDate): LocalDate {
-        var cursor = recurring.startDate
-        var guard = 0
-        while (!cursor.isAfter(date) && guard < 100_000) {
-            cursor = advance(cursor, recurring.cycle, recurring.startDate.dayOfMonth)
-            guard++
-        }
-        return cursor
-    }
-
+    /**
+     * Every renewal of [recurring] in [from]..[to]. Walks forward from the stored next date with
+     * the plan's anchor day, like every other schedule read ([upcoming], [currentNext], auto-log),
+     * so a next date the user moved is followed everywhere, not the start date's old calendar.
+     */
     fun occurrencesBetween(recurring: Recurring, from: LocalDate, to: LocalDate): List<LocalDate> {
         require(!to.isBefore(from)) { "to must be on or after from" }
-        val anchor = recurring.startDate.dayOfMonth
-        val out = mutableListOf<LocalDate>()
-        var cursor = recurring.startDate
-        // Walk forward from start until we pass [to], collecting dates in [from, to].
-        var guard = 0
-        while (cursor.isBefore(from) && guard < 100_000) {
-            cursor = advance(cursor, recurring.cycle, anchor)
-            guard++
-        }
-        while (!cursor.isAfter(to) && guard < 100_000) {
-            if (!cursor.isBefore(from)) {
-                out += cursor
-            }
-            cursor = advance(cursor, recurring.cycle, anchor)
-            guard++
-        }
-        return out
+        return upcoming(recurring, from, to)
+    }
+
+    /**
+     * The anchor day for a plan that has none stored yet. The next date wins (the user can move
+     * it independently of the start date); the start day only wins when the next date is that
+     * day clamped into a short month, so a plan due on the 31st snaps back after February.
+     */
+    fun derivedAnchorDay(startDate: LocalDate, nextDate: LocalDate): Int {
+        val startDay = startDate.dayOfMonth
+        val clamped = min(startDay, nextDate.lengthOfMonth())
+        return if (nextDate.dayOfMonth == clamped) startDay else nextDate.dayOfMonth
     }
 
     private fun advance(date: LocalDate, cycle: Cycle, anchorDayOfMonth: Int): LocalDate =

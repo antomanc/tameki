@@ -50,6 +50,13 @@ class RenewalReminderLogicTest {
     }
 
     @Test
+    fun aStaleNextDateRemindsAboutTheRenewalTheScheduleSays() {
+        // Stored 20 Oct and not advanced yet; the real next renewal is 20 Nov, two days away.
+        val due = RenewalReminderLogic.remindersDue(listOf(sample(next = LocalDate.of(2026, 10, 20))), today)
+        assertThat(due.single().on).isEqualTo(LocalDate.of(2026, 11, 20))
+    }
+
+    @Test
     fun reminderOffWhenNegativeDays() {
         val due = RenewalReminderLogic.remindersDue(listOf(sample(remind = -1)), today)
         assertThat(due).isEmpty()

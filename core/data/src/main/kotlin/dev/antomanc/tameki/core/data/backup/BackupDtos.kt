@@ -119,6 +119,8 @@ data class RecurringDto(
     val brandKey: String? = null,
     val sharedWith: Int = 1,
     val priceHistory: List<PricePointDto> = emptyList(),
+    /** Day of month the schedule is anchored on; older backups do not have it. */
+    val anchorDay: Int? = null,
 )
 
 @Serializable

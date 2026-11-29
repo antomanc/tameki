@@ -44,6 +44,7 @@ data class Recurring(
   worth: Worth?, remindDaysBefore: Int /* default 2, -1 = off */, autoLog: Boolean,
   priceHistory: List<PricePoint>, annualAlternative: Money? /* price of the yearly plan, if known */,
   brandKey: String? /* key into bundled brand catalog for logo/colour/cancel link */, sharedWith: Int /* people splitting, 1 = alone */,
+  anchorDay: Int? /* day of month the schedule is anchored on (1..31); null until first saved, then derived from the dates */,
 )
 
 enum class BudgetPeriod { WEEK, MONTH }
@@ -57,7 +58,7 @@ data class TransactionDraft(kind, amount: Money?, merchant: String?, categoryHin
 A transfer stores one amount, so it is valid only between two distinct accounts that share the amount's currency. `TransferRules.check(from, to, amountCurrency, accounts): TransferProblem?` (pure) is the one rule every writer applies (Quick add, edit, CSV, AI, automation, capture); none may save a transfer it rejects. Stored transfers that break it (`TransferRules.needingFix`) are flagged in Activity for a guided fix and never repaired by guessing.
 
 ## Pure logic (each its own file + test)
-- `RecurrenceCalculator` (pure): `next(date, cycle)`, `occurrencesBetween(r, from, to): List<LocalDate>`; month-end clamping (Jan 31 + 1 month = Feb 28/29, then stays anchored to 31 when possible via `startDate`).
+- `RecurrenceCalculator` (pure): `next(date, cycle, anchorDay)`, `occurrencesBetween(r, from, to)`, `currentNext`, `upcoming`, `nextRenewals`, `following`. One schedule for every reader (Ricorrenti, Home, budgets, reminders, auto-log): walk forward from `nextDate` on `Recurring.anchorDay`, clamping month-end (anchor 31 → 30 Apr, 28/29 Feb, then 31 again). `startDate` is history only. `RecurringLifecycle.edit` re-anchors on the edited `nextDate` (10th → 25th moves every later renewal; picking 30 Apr on a 31st plan keeps the 31st) and keeps `nextDate >= startDate`.
 - `CostNormalizer` (pure): `monthly(r): Money`, `yearly(r): Money` (divided by `sharedWith`, rounded half-even); totals per type/status.
 - `BudgetPace` (pure): `evaluate(budget, spentSoFar, periodStart, periodEnd, today): Pace(spent, limit, projected, status: ON_TRACK|AT_RISK|OVER)`; linear projection, rollover adds the unspent part of the previous period.
 - `SavingsInsights` (pure): `compute(input: InsightInput, today): List<Insight>` sorted by `yearlySaving` desc then severity.
