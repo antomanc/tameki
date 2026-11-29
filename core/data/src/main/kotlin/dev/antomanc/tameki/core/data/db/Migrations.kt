@@ -87,3 +87,13 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
         }
     }
 }
+
+/**
+ * v3 → v4: recurring.endsOn, the final charge of a plan cancelled with one charge still due.
+ * No plan had one before, so every row starts with none.
+ */
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE recurring ADD COLUMN endsOn TEXT")
+    }
+}

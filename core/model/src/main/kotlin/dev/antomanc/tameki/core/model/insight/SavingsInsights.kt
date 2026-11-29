@@ -23,9 +23,11 @@ object SavingsInsights {
         val currency = rules.thresholdCurrency
         val insights = mutableListOf<Insight>()
 
+        // A plan the user already cancelled (one final charge left) is no longer an opportunity.
         val activeSubs = input.recurrings.filter {
             it.type == RecurringType.SUBSCRIPTION &&
-                (it.status == RecurringStatus.ACTIVE || it.status == RecurringStatus.TRIAL)
+                (it.status == RecurringStatus.ACTIVE || it.status == RecurringStatus.TRIAL) &&
+                it.endsOn == null
         }
 
         for (r in activeSubs) {
@@ -72,7 +74,7 @@ object SavingsInsights {
         }
 
         for (r in input.recurrings) {
-            if (r.status != RecurringStatus.TRIAL) continue
+            if (r.status != RecurringStatus.TRIAL || r.endsOn != null) continue
             val ends = r.trialEndsOn ?: continue
             val days = java.time.temporal.ChronoUnit.DAYS.between(today, ends)
             if (days in 0..rules.trialEndingDays.toLong()) {

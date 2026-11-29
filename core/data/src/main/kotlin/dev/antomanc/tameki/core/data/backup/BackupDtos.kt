@@ -121,6 +121,8 @@ data class RecurringDto(
     val priceHistory: List<PricePointDto> = emptyList(),
     /** Day of month the schedule is anchored on; older backups do not have it. */
     val anchorDay: Int? = null,
+    /** ISO date of the final charge of a plan cancelled with one charge left; older backups do not have it. */
+    val endsOn: String? = null,
 )
 
 @Serializable

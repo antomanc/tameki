@@ -335,7 +335,7 @@ class HomeViewModel(
     private fun flagsFor(r: Recurring, today: LocalDate): Set<RecurringFlag> {
         val out = mutableSetOf<RecurringFlag>()
         val trial = r.trialEndsOn
-        if (r.status == RecurringStatus.TRIAL && trial != null) {
+        if (r.status == RecurringStatus.TRIAL && r.endsOn == null && trial != null) {
             val left = ChronoUnit.DAYS.between(today, trial)
             if (left in 0..7) out += RecurringFlag.TRIAL_ENDING
         }

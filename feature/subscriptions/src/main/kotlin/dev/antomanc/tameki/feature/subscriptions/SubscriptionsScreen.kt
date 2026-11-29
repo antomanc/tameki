@@ -542,7 +542,11 @@ private fun RecurringListRow(
         relativeDate = when (row.status) {
             RecurringStatus.PAUSED -> stringResource(R.string.subs_state_paused)
             RecurringStatus.CANCELLED -> stringResource(R.string.subs_state_cancelled)
-            else -> relativeDateLabel(row.nextDate, today)
+            else -> if (row.endsOn != null) {
+                stringResource(R.string.subs_state_final_charge, relativeDateLabel(row.nextDate, today))
+            } else {
+                relativeDateLabel(row.nextDate, today)
+            }
         },
         flags = row.flags,
         detail = detail,

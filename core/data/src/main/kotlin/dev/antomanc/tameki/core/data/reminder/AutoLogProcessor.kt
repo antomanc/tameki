@@ -8,7 +8,9 @@ import dev.antomanc.tameki.core.model.entity.RecurringStatus
 import dev.antomanc.tameki.core.model.entity.RecurringType
 import dev.antomanc.tameki.core.model.entity.TransactionKind
 import dev.antomanc.tameki.core.model.entity.TransactionSource
+import dev.antomanc.tameki.core.model.entity.Recurring
 import dev.antomanc.tameki.core.model.recurring.RecurrenceCalculator
+import dev.antomanc.tameki.core.model.recurring.RecurringLifecycle
 import dev.antomanc.tameki.core.model.recurring.currentNext
 import dev.antomanc.tameki.core.model.recurring.following
 import dev.antomanc.tameki.core.model.recurring.isRunning
@@ -19,7 +21,9 @@ import java.time.LocalTime
 
 /**
  * Persists auto-logged recurring charges and advances nextDate atomically with compare-and-set.
- * Catches up every missed occurrence up to [maxCatchUp] while nextDate <= today.
+ * Catches up every missed occurrence up to [maxCatchUp] while nextDate <= today, never past an
+ * ending plan's final charge, and closes an ending plan once that charge is behind it
+ * ([RecurringLifecycle.hasEnded]).
  */
 class AutoLogProcessor(
     private val db: TamekiDatabase,
@@ -36,18 +40,22 @@ class AutoLogProcessor(
                 // Nothing to log, but the renewal date still has to follow the calendar: a plan
                 // nobody logs must not show "12 days late" forever, nor stop reminding.
                 if (recurring.isRunning && recurring.nextDate.isBefore(today)) {
+                    val newDate = RecurrenceCalculator.currentNext(recurring, today)
                     db.recurringDao().updateNextDateCas(
                         id = recurring.id,
                         expectedDate = recurring.nextDate,
-                        newDate = RecurrenceCalculator.currentNext(recurring, today),
+                        newDate = newDate,
                     )
+                    recurring = recurring.copy(nextDate = newDate)
                 }
+                closeIfEnded(recurring, today)
                 continue
             }
             if (recurring.status == RecurringStatus.CANCELLED || recurring.status == RecurringStatus.PAUSED) continue
             val accountId = recurring.accountId ?: continue
             var steps = 0
-            while (!recurring.nextDate.isAfter(today) && steps < maxCatchUp) {
+            val last = recurring.endsOn?.let { minOf(it, today) } ?: today
+            while (!recurring.nextDate.isAfter(last) && steps < maxCatchUp) {
                 val chargeDate = recurring.nextDate
                 val nextDate = RecurrenceCalculator.following(recurring, chargeDate)
                 val kind = when (recurring.type) {
@@ -85,8 +93,14 @@ class AutoLogProcessor(
                 recurring = recurring.copy(nextDate = nextDate)
                 steps++
             }
+            closeIfEnded(recurring, today)
         }
         return logged
+    }
+
+    private suspend fun closeIfEnded(recurring: Recurring, today: LocalDate) {
+        val ends = recurring.endsOn ?: return
+        if (RecurringLifecycle.hasEnded(recurring, today)) db.recurringDao().closeEnded(recurring.id, ends)
     }
 
     companion object {

@@ -53,6 +53,31 @@ class SubscriptionsViewModelTest {
     }
 
     @Test
+    fun `a plan cancelled with one charge left stays on the calendar but leaves the monthly cost`() = runTest {
+        val finalDay = today.plusDays(10)
+        val repository = FakeRecurringRepository(
+            listOf(
+                recurring(1, "Netflix", 1399, today.plusDays(1)),
+                recurring(2, "DAZN", 3499, finalDay, worth = Worth.UNUSED).copy(endsOn = finalDay),
+            ),
+        )
+        val viewModel = SubscriptionsViewModel(repository, FakeSettingsRepository(), FakeExchangeRates(), clock)
+
+        viewModel.uiState.test {
+            val state = loaded()
+            assertThat(state.totalMonthly.minor).isEqualTo(1399L)
+            assertThat(state.subscriptionCount).isEqualTo(1)
+            val dazn = state.rows.single { it.name == "DAZN" }
+            assertThat(dazn.endsOn).isEqualTo(finalDay)
+            assertThat(dazn.flags).isEmpty()
+            assertThat(state.days.single { it.date == finalDay }.hasRenewal).isTrue()
+            // Its final charge is the last one: a month later there is no dot for it.
+            assertThat(state.days.count { it.hasRenewal }).isEqualTo(2)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `rows are sorted by next charge and the strip marks renewal days`() = runTest {
         val repository = FakeRecurringRepository(
             listOf(

@@ -40,7 +40,7 @@ object RenewalReminderLogic {
                 }
             }
             val trial = item.trialEndsOn
-            if (trial != null && item.status == RecurringStatus.TRIAL) {
+            if (trial != null && item.status == RecurringStatus.TRIAL && item.endsOn == null) {
                 // Notify from 3 days before through the end date.
                 val windowStart = trial.minusDays(3)
                 if (!today.isBefore(windowStart) && !today.isAfter(trial)) {
@@ -56,6 +56,7 @@ object RenewalReminderLogic {
             item.autoLog &&
                 item.status != RecurringStatus.CANCELLED &&
                 item.status != RecurringStatus.PAUSED &&
-                !item.nextDate.isAfter(today)
+                !item.nextDate.isAfter(today) &&
+                item.endsOn?.let { item.nextDate.isAfter(it) } != true
         }.map { AutoLogAction(it, it.nextDate) }
 }

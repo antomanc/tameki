@@ -36,6 +36,18 @@ interface RecurringDao {
     )
     suspend fun updateNextDateCas(id: Long, expectedDate: java.time.LocalDate, newDate: java.time.LocalDate): Int
 
+    /**
+     * Closes an ending plan (CANCELLED, final charge cleared) if it still ends on [endsOn] and is
+     * still running: a user who reactivated or edited it meanwhile wins. Returns rows updated.
+     */
+    @Query(
+        """
+        UPDATE recurring SET status = 'CANCELLED', endsOn = NULL
+        WHERE id = :id AND endsOn = :endsOn AND status IN ('ACTIVE', 'TRIAL')
+        """,
+    )
+    suspend fun closeEnded(id: Long, endsOn: java.time.LocalDate): Int
+
     @Query("SELECT * FROM recurring_price_points WHERE recurringId = :recurringId ORDER BY since")
     suspend fun pricePointsFor(recurringId: Long): List<PricePointEntity>
 

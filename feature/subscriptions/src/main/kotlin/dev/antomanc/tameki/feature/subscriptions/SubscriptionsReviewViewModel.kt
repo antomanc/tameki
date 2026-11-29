@@ -71,6 +71,8 @@ data class SubscriptionsReviewUiState(
     val decidedIds: Set<Long> = emptySet(),
     /** The cancel the snackbar can still undo, or null. A new token is a new snackbar. */
     val undoToken: Long? = null,
+    /** The «Did you cancel?» sheet for the item on screen, or null when it is closed. */
+    val cancelSheet: CancelSheetUi? = null,
 ) {
     val items: List<ReviewItem> get() = queue.orEmpty()
 
@@ -94,7 +96,8 @@ data class SubscriptionsReviewUiState(
 
 /**
  * Keeps the answer, applies it to the subscription immediately (so a closed flow never loses an
- * answer) and moves on. Cancelling also removes the renewal reminders.
+ * answer) and moves on. Cancel only opens the «Did you cancel?» sheet: the plan and its reminders
+ * change when the user confirms there ([confirmCancel]), and Not yet leaves the item on screen.
  */
 class SubscriptionsReviewViewModel(
     private val recurrings: RecurringRepository,
@@ -107,6 +110,7 @@ class SubscriptionsReviewViewModel(
     private val items = MutableStateFlow<List<ReviewItem>?>(null)
     private val decisions = MutableStateFlow<Map<Long, ReviewDecision>>(emptyMap())
     private val pendingCancel = MutableStateFlow<PendingCancel?>(null)
+    private val cancelDraft = CancelDraftHolder()
     private var nextToken = 0L
     private var started = false
 
@@ -120,9 +124,9 @@ class SubscriptionsReviewViewModel(
     val uiState: StateFlow<SubscriptionsReviewUiState> = combine(
         items,
         decisions,
-        pendingCancel,
+        combine(pendingCancel, cancelDraft.draft) { pending, draft -> pending to draft },
         exchangeRates.baseWithRateUpdates(settings.observeBaseCurrency()),
-    ) { loaded, decided, pending, currency ->
+    ) { loaded, decided, (pending, draft), currency ->
         // Converted here, not once in start(): a rate that lands mid-review joins the saving.
         val today = LocalDate.now(clock)
         val list = loaded?.map { it.copy(yearlyInBase = exchangeRates.toBaseOrNull(it.yearly, currency, today)) }
@@ -142,6 +146,7 @@ class SubscriptionsReviewViewModel(
             today = today,
             decidedIds = decided.keys,
             undoToken = pending?.token,
+            cancelSheet = draft?.toUi(today),
         )
     }.stateIn(
         scope = viewModelScope,
@@ -185,31 +190,67 @@ class SubscriptionsReviewViewModel(
         val current = uiState.value.current ?: return
         if (itemId != null && itemId != current.id) return
         if (current.id in decisions.value) return
+        // While the sheet asks about this item, the buttons under it answer nothing.
+        if (cancelDraft.draft.value != null) return
+        if (decision == ReviewDecision.CANCEL) {
+            viewModelScope.launch {
+                val stored = recurrings.get(current.id) ?: return@launch
+                val today = LocalDate.now(clock)
+                cancelDraft.open(RecurringLifecycle.settle(stored, today), today)
+            }
+            return
+        }
         decisions.update { it + (current.id to decision) }
         viewModelScope.launch {
             val today = LocalDate.now(clock)
-            val stored = recurrings.get(current.id) ?: return@launch
-            // A cancelled plan comes back renewing from that day: log an owed auto-log charge first.
-            val recurring = if (decision == ReviewDecision.CANCEL && RecurringLifecycle.needsCatchUpBefore(stored, today)) {
+            val recurring = recurrings.get(current.id) ?: return@launch
+            val updated = when (decision) {
+                ReviewDecision.RARELY -> recurring.copy(worth = Worth.RARELY, worthRatedOn = today)
+                else -> recurring.copy(worth = Worth.LOVE, worthRatedOn = today)
+            }
+            recurrings.upsert(updated)
+        }
+    }
+
+    fun setFinalChargeDue(due: Boolean) = cancelDraft.setFinalChargeDue(due)
+
+    fun setFinalChargeOn(date: LocalDate) = cancelDraft.setFinalChargeOn(date)
+
+    fun setFinalChargeAmount(amount: Money?) = cancelDraft.setFinalChargeAmount(amount)
+
+    /** Not yet: the sheet closes, the plan is untouched and the same item waits for an answer. */
+    fun dismissCancel() = cancelDraft.dismiss()
+
+    /**
+     * The user confirmed they cancelled the item on screen: the answer is recorded, the plan closes
+     * now or keeps only its final charge ([RecurringLifecycle.confirmCancel]) and its reminders
+     * follow. An owed auto-log charge is logged first, since a cancelled plan comes back renewing
+     * from the day it returns.
+     */
+    fun confirmCancel() {
+        val draft = cancelDraft.draft.value ?: return
+        val today = LocalDate.now(clock)
+        if (!draft.confirmation.isValid(draft.plan, today)) return
+        val id = draft.plan.id
+        if (id in decisions.value) return
+        cancelDraft.take()
+        decisions.update { it + (id to ReviewDecision.CANCEL) }
+        viewModelScope.launch {
+            val stored = recurrings.get(id) ?: return@launch
+            val recurring = if (RecurringLifecycle.needsCatchUpBefore(stored, today)) {
                 runCatchingCancellable { autoLogger.logDueCharges(today) }
-                recurrings.get(current.id) ?: return@launch
+                recurrings.get(id) ?: return@launch
             } else {
                 stored
             }
-            val updated = when (decision) {
-                ReviewDecision.KEEP -> recurring.copy(worth = Worth.LOVE, worthRatedOn = today)
-                ReviewDecision.RARELY -> recurring.copy(worth = Worth.RARELY, worthRatedOn = today)
-                ReviewDecision.CANCEL -> RecurringLifecycle.cancel(recurring).copy(
-                    worth = recurring.worth ?: Worth.UNUSED,
-                    worthRatedOn = if (recurring.worth == null) today else recurring.worthRatedOn,
-                )
-            }
+            val cancelled = RecurringLifecycle.confirmCancel(recurring, draft.confirmation, today) ?: return@launch
+            val updated = cancelled.copy(
+                worth = recurring.worth ?: Worth.UNUSED,
+                worthRatedOn = if (recurring.worth == null) today else recurring.worthRatedOn,
+            )
             recurrings.upsert(updated)
-            if (decision == ReviewDecision.CANCEL) {
-                reminders.cancelRecurringReminder(current.id)
-                reminders.cancelTrialEnding(current.id)
-                pendingCancel.value = PendingCancel(current.id, recurring, ++nextToken)
-            }
+            reminders.syncWith(updated, today)
+            pendingCancel.value = PendingCancel(id, recurring, ++nextToken)
         }
     }
 
@@ -223,9 +264,7 @@ class SubscriptionsReviewViewModel(
         pendingCancel.value = null
         viewModelScope.launch {
             recurrings.upsert(pending.original)
-            val plan = RecurringLifecycle.reminders(pending.original, LocalDate.now(clock))
-            plan.renewal?.let { (on, days) -> reminders.scheduleRecurringReminder(pending.id, on, days) }
-            plan.trialEnding?.let { reminders.scheduleTrialEnding(pending.id, it) }
+            reminders.syncWith(pending.original, LocalDate.now(clock))
             decisions.update { it - pending.id }
         }
     }

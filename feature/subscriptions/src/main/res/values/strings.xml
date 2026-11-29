@@ -177,4 +177,13 @@
     <string name="subs_review_empty_title">Nothing to review</string>
     <string name="subs_review_empty_body">Every subscription is rated already.</string>
     <string name="subs_reactivate">Reactivate</string>
+    <string name="subs_cancel_confirm_title">Did you cancel %1$s?</string>
+    <string name="subs_cancel_final_charge">One more charge due</string>
+    <string name="subs_cancel_final_charge_on">Final charge on</string>
+    <string name="subs_cancel_confirm">Mark cancelled</string>
+    <string name="subs_cancel_not_yet">Not yet</string>
+    <string name="subs_cancel_closes_after">Ends after %1$s</string>
+    <string name="subs_cancel_closes_now">Ends today</string>
+    <string name="subs_state_final_charge">Final charge %1$s</string>
+    <string name="subs_final_charge_on">Final charge on %1$s</string>
 </resources>

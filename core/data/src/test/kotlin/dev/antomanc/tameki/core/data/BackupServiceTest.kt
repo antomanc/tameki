@@ -164,6 +164,20 @@ class BackupServiceTest : DbTestRule() {
     }
 
     @Test
+    fun roundTripKeepsTheFinalChargeOfAnEndingPlan() = runTest {
+        val finalDay = LocalDate.of(2027, 4, 30)
+        recurring.upsert(anchoredOn31st(start = LocalDate.of(2026, 1, 10)).copy(endsOn = finalDay))
+        val file = File(context.cacheDir, "ending.tameki")
+        backup.export(file, password)
+        db.recurringDao().deleteAllPricePoints()
+        db.recurringDao().deleteAll()
+
+        backup.import(file, password)
+
+        assertThat(recurring.observeAll().first().single().endsOn).isEqualTo(finalDay)
+    }
+
+    @Test
     fun anOldBackupWithoutAnAnchorGetsTheDerivedOne() = runTest {
         recurring.upsert(anchoredOn31st(start = LocalDate.of(2026, 1, 31)))
         val file = File(context.cacheDir, "old-anchor.tameki")

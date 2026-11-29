@@ -191,4 +191,13 @@
     <string name="subs_review_empty_title">Нема претплата за преглед</string>
     <string name="subs_review_empty_body">Све претплате су већ оцењене.</string>
     <string name="subs_reactivate">Поново активирај</string>
+    <string name="subs_cancel_confirm_title">Да ли сте отказали %1$s?</string>
+    <string name="subs_cancel_final_charge">Предстоји још једно плаћање</string>
+    <string name="subs_cancel_final_charge_on">Последње плаћање</string>
+    <string name="subs_cancel_confirm">Означи као отказано</string>
+    <string name="subs_cancel_not_yet">Још не</string>
+    <string name="subs_cancel_closes_after">Завршава се после %1$s</string>
+    <string name="subs_cancel_closes_now">Завршава се данас</string>
+    <string name="subs_state_final_charge">Последње плаћање %1$s</string>
+    <string name="subs_final_charge_on">Последње плаћање %1$s</string>
 </resources>

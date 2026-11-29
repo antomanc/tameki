@@ -99,6 +99,40 @@ class AutoLogProcessorTest : DbTestRule() {
         assertThat(checkNotNull(recurring.get(id)).anchorDay).isEqualTo(31)
     }
 
+    @Test
+    fun anEndingPlanLogsOnlyItsFinalChargeThenCloses() = runTest {
+        val accountId = accounts.upsert(Account(name = "Card", currency = eur, type = AccountType.CARD))
+        val finalDay = LocalDate.of(2026, 12, 15)
+        val id = recurring.upsert(
+            plan(accountId, start = LocalDate.of(2026, 1, 15), next = finalDay, anchorDay = 15).copy(endsOn = finalDay),
+        )
+        val processor = AutoLogProcessor(db)
+        // On the day: the final charge is logged, the plan still runs until the day is over.
+        processor.processDue(finalDay)
+        assertThat(checkNotNull(recurring.get(id)).status).isEqualTo(RecurringStatus.ACTIVE)
+        // Weeks later: nothing after the final charge is logged, and the plan is closed.
+        processor.processDue(LocalDate.of(2027, 2, 20))
+
+        assertThat(transactions.observe().first().map { it.occurredAt.toLocalDate() }).containsExactly(finalDay)
+        val closed = checkNotNull(recurring.get(id))
+        assertThat(closed.status).isEqualTo(RecurringStatus.CANCELLED)
+        assertThat(closed.endsOn).isNull()
+    }
+
+    @Test
+    fun anEndingPlanWithoutAutoLogClosesAfterItsFinalDay() = runTest {
+        val finalDay = LocalDate.of(2026, 12, 15)
+        val id = recurring.upsert(
+            plan(accountId = null, start = LocalDate.of(2026, 1, 15), next = finalDay, anchorDay = 15).copy(endsOn = finalDay),
+        )
+        val processor = AutoLogProcessor(db)
+        processor.processDue(finalDay)
+        assertThat(checkNotNull(recurring.get(id)).status).isEqualTo(RecurringStatus.ACTIVE)
+        processor.processDue(finalDay.plusDays(1))
+        assertThat(checkNotNull(recurring.get(id)).status).isEqualTo(RecurringStatus.CANCELLED)
+        assertThat(transactions.observe().first()).isEmpty()
+    }
+
     private fun plan(accountId: Long?, start: LocalDate, next: LocalDate, anchorDay: Int?) = Recurring(
         type = RecurringType.SUBSCRIPTION,
         name = "Rent",

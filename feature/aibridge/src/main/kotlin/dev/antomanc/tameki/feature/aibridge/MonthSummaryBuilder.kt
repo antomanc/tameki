@@ -48,6 +48,8 @@ object MonthSummaryBuilder {
 
         val subscriptions = recurrings
             .filter { it.status == RecurringStatus.ACTIVE || it.status == RecurringStatus.TRIAL }
+            // A cancelled plan with one charge left is not a subscription to advise on.
+            .filter { it.endsOn == null }
             .filter { it.amount.currency == base }
             .map { it.name to CostNormalizer.monthly(it) }
             .sortedByDescending { it.second.minor }

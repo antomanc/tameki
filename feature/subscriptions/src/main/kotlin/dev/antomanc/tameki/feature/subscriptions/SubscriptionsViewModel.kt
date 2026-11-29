@@ -3,6 +3,7 @@ package dev.antomanc.tameki.feature.subscriptions
 import dev.antomanc.tameki.core.model.coroutines.runCatchingCancellable
 import dev.antomanc.tameki.core.model.recurring.RecurrenceCalculator
 import dev.antomanc.tameki.core.model.recurring.RecurringLifecycle
+import dev.antomanc.tameki.core.model.recurring.isEnding
 import dev.antomanc.tameki.core.model.recurring.isRunning
 import dev.antomanc.tameki.core.model.recurring.upcoming
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -67,6 +68,8 @@ data class RecurringRowUi(
     val flags: Set<RecurringFlag>,
     /** The same amount in the base currency, when [amount] is foreign and a rate exists. */
     val converted: Money? = null,
+    /** The final charge of a plan cancelled with one charge left; null for every other plan. */
+    val endsOn: LocalDate? = null,
 )
 
 /**
@@ -169,7 +172,10 @@ class SubscriptionsViewModel(
             r.id to (exchangeRates.toBaseOrNull(r.amount, currency, today)?.let { r.copy(amount = it) })
         }
         val running = mine.filter { it.isRunning }
-        val costs = running.filter { it.type != RecurringType.INCOME }
+        // A plan cancelled with one charge left still has that charge on the calendar, but it is
+        // no longer a monthly cost: the total drops the moment the user confirms the cancellation.
+        val ongoing = running.filter { !it.isEnding }
+        val costs = ongoing.filter { it.type != RecurringType.INCOME }
         val unconverted = sumConverting(costs.map { it.amount }, currency, today, exchangeRates).unconverted
         val convertedCosts = costs.mapNotNull { converted[it.id] }
         val totalMonthly = convertedCosts.fold(Money.zero(currency)) { acc, r -> acc + CostNormalizer.monthly(r) }
@@ -206,9 +212,9 @@ class SubscriptionsViewModel(
             period = filter.period,
             totalMonthly = totalMonthly,
             totalYearly = totalYearly,
-            subscriptionCount = running.count { it.type == RecurringType.SUBSCRIPTION },
-            billCount = running.count { it.type == RecurringType.BILL },
-            incomeCount = running.count { it.type == RecurringType.INCOME },
+            subscriptionCount = ongoing.count { it.type == RecurringType.SUBSCRIPTION },
+            billCount = ongoing.count { it.type == RecurringType.BILL },
+            incomeCount = ongoing.count { it.type == RecurringType.INCOME },
             days = days,
             typeFilter = filter.type,
             statusFilter = filter.status,
@@ -245,7 +251,9 @@ class SubscriptionsViewModel(
         type = original.type,
         status = original.status,
         categoryKey = null,
-        flags = flagsOf(original, today),
+        // A cancelled plan's worth or trial flags would nag about a decision already taken.
+        flags = if (original.isEnding) emptySet() else flagsOf(original, today),
+        endsOn = original.endsOn.takeIf { original.isEnding },
     )
 
     private fun flagsOf(recurring: Recurring, today: LocalDate): Set<RecurringFlag> {

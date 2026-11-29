@@ -42,10 +42,11 @@ object MonthSummaryModel {
             today = today,
             baseCurrency = base,
         )
+        // Settled first: an ending plan whose final charge has passed is closed, not "next".
         val next = recurrings
+            .map { RecurringLifecycle.settle(it, today) }
             .filter { it.status == RecurringStatus.ACTIVE || it.status == RecurringStatus.TRIAL }
             .filter { it.type != RecurringType.INCOME }
-            .map { RecurringLifecycle.settle(it, today) }
             .minByOrNull { it.nextDate }
         return MonthSummaryWidgetData(
             available = hero.amount,

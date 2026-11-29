@@ -58,6 +58,23 @@ class MigrationTest {
         }
     }
 
+    @Test fun v3To4AddsAnEmptyFinalChargeAndKeepsEveryPlan() = runTest {
+        createFromSchema(version = 3) { db ->
+            db.execSQL(recurringInsert(id = 1, start = "2026-01-31", next = "2026-02-28"))
+            db.execSQL("UPDATE recurring SET anchorDay = 31 WHERE id = 1")
+        }
+
+        val db = TamekiDatabase.build(context, name = name)
+        try {
+            val row = db.recurringDao().getAll().single()
+            assertThat(row.endsOn).isNull()
+            assertThat(row.anchorDay).isEqualTo(31)
+            assertThat(row.status).isEqualTo("ACTIVE")
+        } finally {
+            db.close()
+        }
+    }
+
     private fun recurringInsert(id: Long, start: String, next: String) =
         "INSERT INTO recurring (id, type, name, amountMinor, currency, cycleEvery, cycleUnit, startDate, " +
             "nextDate, status, remindDaysBefore, autoLog, sharedWith) VALUES ($id, 'BILL', 'Rent', 80000, " +

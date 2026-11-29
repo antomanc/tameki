@@ -57,6 +57,8 @@ data class PricePoint(
  * on the 31st renews on 30 April and 28/29 February, then on the 31st again. Null means "not set
  * yet" (imports, old backups); `RecurrenceCalculator.anchorDay` then derives it from the dates,
  * and every write to the database stores the derived value.
+ * [endsOn] is the last charge of a plan the user cancelled while one more charge was still due:
+ * the schedule stops after it and the plan closes once it has passed. Null for every other plan.
  */
 data class Recurring(
     val id: Long = 0L,
@@ -81,6 +83,7 @@ data class Recurring(
     val brandKey: String? = null,
     val sharedWith: Int = 1,
     val anchorDay: Int? = null,
+    val endsOn: LocalDate? = null,
 ) {
     init {
         require(sharedWith >= 1) { "sharedWith must be >= 1" }

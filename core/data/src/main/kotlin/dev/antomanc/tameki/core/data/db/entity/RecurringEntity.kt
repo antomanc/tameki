@@ -46,6 +46,8 @@ data class RecurringEntity(
     val sharedWith: Int = 1,
     /** Day of month the schedule is anchored on; null only in rows restored before it existed. */
     val anchorDay: Int? = null,
+    /** Final charge of a plan cancelled with one charge left; null for every other plan. */
+    val endsOn: LocalDate? = null,
 )
 
 @Entity(
@@ -92,6 +94,7 @@ fun RecurringEntity.toDomain(priceHistory: List<PricePointEntity>): Recurring = 
     brandKey = brandKey,
     sharedWith = sharedWith,
     anchorDay = anchorDay,
+    endsOn = endsOn,
 )
 
 fun Recurring.toEntity(): RecurringEntity = RecurringEntity(
@@ -120,4 +123,5 @@ fun Recurring.toEntity(): RecurringEntity = RecurringEntity(
     sharedWith = sharedWith,
     // Every write stores the anchor, so the day cannot drift once the next date is clamped.
     anchorDay = RecurrenceCalculator.anchorDay(this),
+    endsOn = endsOn,
 )

@@ -88,15 +88,20 @@ fun SubscriptionsReviewRoute(
         catalog = catalog,
         onBack = onBack,
         onChoose = { decision, item ->
-            // Cancelling with a known page opens the provider's own flow first. The status is
-            // still marked cancelled, and the summary calls the amount a possible saving.
+            // Cancel opens the provider's page, if known, over the «Did you cancel?» sheet: the
+            // plan changes only once the user confirms there.
+            viewModel.choose(decision, item.id)
             if (decision == ReviewDecision.CANCEL) {
                 item.cancelUrl?.let(onOpenUrl)
             }
-            viewModel.choose(decision, item.id)
         },
         onUndoCancel = viewModel::undoCancel,
         onAcknowledgeCancel = viewModel::acknowledgeCancelUndo,
+        onFinalChargeDue = viewModel::setFinalChargeDue,
+        onFinalChargeOn = viewModel::setFinalChargeOn,
+        onFinalChargeAmount = viewModel::setFinalChargeAmount,
+        onConfirmCancel = viewModel::confirmCancel,
+        onDismissCancel = viewModel::dismissCancel,
         onDone = onDone,
         modifier = modifier,
     )
@@ -113,8 +118,23 @@ fun SubscriptionsReviewScreen(
     modifier: Modifier = Modifier,
     onUndoCancel: (Long) -> Unit = {},
     onAcknowledgeCancel: (Long) -> Unit = {},
+    onFinalChargeDue: (Boolean) -> Unit = {},
+    onFinalChargeOn: (LocalDate) -> Unit = {},
+    onFinalChargeAmount: (Money?) -> Unit = {},
+    onConfirmCancel: () -> Unit = {},
+    onDismissCancel: () -> Unit = {},
 ) {
     val snackbar = remember { SnackbarHostState() }
+    state.cancelSheet?.let { sheet ->
+        CancelConfirmSheet(
+            state = sheet,
+            onFinalChargeDue = onFinalChargeDue,
+            onFinalChargeOn = onFinalChargeOn,
+            onFinalChargeAmount = onFinalChargeAmount,
+            onConfirm = onConfirmCancel,
+            onDismiss = onDismissCancel,
+        )
+    }
     OneShotSnackbar(
         token = state.undoToken,
         host = snackbar,

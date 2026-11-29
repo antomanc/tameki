@@ -68,6 +68,8 @@ class SubscriptionsReviewViewModelTest {
         vm.uiState.test {
             awaitUntil { !it.loading && it.current != null }
             vm.choose(ReviewDecision.CANCEL)
+            awaitUntil { it.cancelSheet != null }
+            vm.confirmCancel()
             awaitUntil { it.cancelled == 1 }
             cancelAndIgnoreRemainingEvents()
         }
@@ -125,6 +127,8 @@ class SubscriptionsReviewViewModelTest {
         vm.uiState.test {
             awaitUntil { !it.loading && it.current != null }
             vm.choose(ReviewDecision.CANCEL)
+            awaitUntil { it.cancelSheet != null }
+            vm.confirmCancel()
             advanceUntilIdle()
             val afterCancel = awaitUntil { it.cancelled == 1 }
             assertThat(afterCancel.current?.name).isEqualTo("Netflix")
@@ -157,6 +161,8 @@ class SubscriptionsReviewViewModelTest {
         vm.uiState.test {
             awaitUntil { !it.loading && it.current != null }
             vm.choose(ReviewDecision.CANCEL)
+            awaitUntil { it.cancelSheet != null }
+            vm.confirmCancel()
             advanceUntilIdle()
             val cancelled = awaitUntil { it.cancelled == 1 && it.undoToken != null }
             assertThat(cancelled.current).isNull()
@@ -232,6 +238,62 @@ class SubscriptionsReviewViewModelTest {
             assertThat(state.yearlySaving.isZero).isTrue()
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `cancel asks first, and not yet leaves the plan and the item where they were`() = runTest {
+        val repository = FakeRecurringRepository(listOf(recurring(1, "Netflix", 1399, today.plusDays(1))))
+        val reminders = FakeReminderScheduler()
+        val vm = viewModel(repository, reminders)
+        vm.start()
+
+        vm.uiState.test {
+            awaitUntil { !it.loading && it.current != null }
+            vm.choose(ReviewDecision.CANCEL)
+            val asking = awaitUntil { it.cancelSheet != null }
+            assertThat(asking.cancelled).isEqualTo(0)
+            // The buttons under the sheet answer nothing while it asks.
+            vm.choose(ReviewDecision.KEEP)
+            vm.dismissCancel()
+            val back = awaitUntil { it.cancelSheet == null }
+            assertThat(back.current?.name).isEqualTo("Netflix")
+            assertThat(back.answered).isEqualTo(0)
+            cancelAndIgnoreRemainingEvents()
+        }
+        val stored = repository.items.value.single()
+        assertThat(stored.status).isEqualTo(RecurringStatus.ACTIVE)
+        assertThat(stored.worth).isNull()
+        assertThat(reminders.cancelled).isEmpty()
+    }
+
+    @Test
+    fun `confirming with a final charge keeps that charge on the calendar`() = runTest {
+        val repository = FakeRecurringRepository(listOf(recurring(1, "Netflix", 1399, today.plusDays(1))))
+        val reminders = FakeReminderScheduler()
+        val vm = viewModel(repository, reminders)
+        vm.start()
+        val finalDay = LocalDate.of(2026, 12, 15)
+
+        vm.uiState.test {
+            awaitUntil { !it.loading && it.current != null }
+            vm.choose(ReviewDecision.CANCEL)
+            awaitUntil { it.cancelSheet != null }
+            vm.setFinalChargeDue(true)
+            vm.setFinalChargeOn(finalDay)
+            vm.confirmCancel()
+            advanceUntilIdle()
+            val finished = awaitUntil { it.finished && it.undoToken != null }
+            assertThat(finished.cancelled).isEqualTo(1)
+            assertThat(finished.yearlySaving.minor).isEqualTo(16788)
+            cancelAndIgnoreRemainingEvents()
+        }
+        val stored = repository.items.value.single()
+        assertThat(stored.status).isEqualTo(RecurringStatus.ACTIVE)
+        assertThat(stored.endsOn).isEqualTo(finalDay)
+        assertThat(stored.nextDate).isEqualTo(finalDay)
+        assertThat(stored.amount.minor).isEqualTo(1399)
+        assertThat(stored.worth).isEqualTo(Worth.UNUSED)
+        assertThat(reminders.scheduled.last()).isEqualTo(1L to finalDay)
     }
 
     private suspend fun app.cash.turbine.ReceiveTurbine<SubscriptionsReviewUiState>.awaitUntil(

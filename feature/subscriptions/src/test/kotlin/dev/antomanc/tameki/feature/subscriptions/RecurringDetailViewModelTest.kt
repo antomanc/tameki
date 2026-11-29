@@ -75,7 +75,7 @@ class RecurringDetailViewModelTest {
     }
 
     @Test
-    fun `cancelling marks the subscription and drops its reminders`() = runTest {
+    fun `confirming the cancellation marks the subscription and drops its reminders`() = runTest {
         val repository = FakeRecurringRepository(
             listOf(recurring(1, "Netflix", 1399, today.plusDays(1))),
         )
@@ -85,7 +85,9 @@ class RecurringDetailViewModelTest {
 
         vm.uiState.test {
             skipUntilFound()
-            vm.cancel()
+            vm.startCancel()
+            skipUntil { it.cancelSheet != null }
+            vm.confirmCancel()
             val cancelled = skipUntil { it.status == RecurringStatus.CANCELLED }
             assertThat(cancelled.isCancelled).isTrue()
             cancelAndIgnoreRemainingEvents()
@@ -106,7 +108,9 @@ class RecurringDetailViewModelTest {
 
         vm.uiState.test {
             skipUntilFound()
-            vm.cancel()
+            vm.startCancel()
+            skipUntil { it.cancelSheet != null }
+            vm.confirmCancel()
             val cancelled = skipUntil { it.status == RecurringStatus.CANCELLED && it.undoToken != null }
             val token = checkNotNull(cancelled.undoToken)
 
@@ -232,7 +236,9 @@ class RecurringDetailViewModelTest {
 
         vm.uiState.test {
             skipUntilFound()
-            vm.cancel()
+            vm.startCancel()
+            skipUntil { it.cancelSheet != null }
+            vm.confirmCancel()
             skipUntil { it.status == RecurringStatus.CANCELLED }
             cancelAndIgnoreRemainingEvents()
         }
@@ -304,6 +310,94 @@ class RecurringDetailViewModelTest {
         assertThat(repository.items.value.single().worthRatedOn).isEqualTo(today)
     }
 
+    @Test
+    fun `opening the cancel step changes nothing until the user confirms`() = runTest {
+        val repository = FakeRecurringRepository(
+            listOf(recurring(1, "Netflix", 1399, today.plusDays(1), cancelUrl = "https://netflix.example/cancel")),
+        )
+        val reminders = FakeReminderScheduler()
+        val vm = viewModel(repository, reminders)
+        vm.prepare(1)
+
+        vm.uiState.test {
+            skipUntilFound()
+            // The route opens the provider's page here; the plan must not notice.
+            vm.startCancel()
+            val asking = skipUntil { it.cancelSheet != null }
+            val sheet = checkNotNull(asking.cancelSheet)
+            assertThat(sheet.finalChargeDue).isFalse()
+            assertThat(sheet.finalChargeOn).isEqualTo(today.plusDays(1))
+            assertThat(sheet.finalChargeAmount?.minor).isEqualTo(1399)
+            assertThat(asking.status).isEqualTo(RecurringStatus.ACTIVE)
+            assertThat(asking.nextDates).isNotEmpty()
+
+            vm.dismissCancel()
+            val closed = skipUntil { it.cancelSheet == null }
+            assertThat(closed.status).isEqualTo(RecurringStatus.ACTIVE)
+            assertThat(closed.undoToken).isNull()
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertThat(repository.items.value.single().status).isEqualTo(RecurringStatus.ACTIVE)
+        assertThat(reminders.cancelled).isEmpty()
+        assertThat(reminders.cancelledTrials).isEmpty()
+    }
+
+    @Test
+    fun `confirming with a final charge keeps only that charge, with its reminder`() = runTest {
+        val repository = FakeRecurringRepository(
+            listOf(recurring(1, "Netflix", 1399, today.plusDays(1), anchorDay = 19)),
+        )
+        val reminders = FakeReminderScheduler()
+        val vm = viewModel(repository, reminders)
+        vm.prepare(1)
+        val finalDay = LocalDate.of(2026, 12, 15)
+
+        vm.uiState.test {
+            skipUntilFound()
+            vm.startCancel()
+            skipUntil { it.cancelSheet != null }
+            vm.setFinalChargeDue(true)
+            vm.setFinalChargeOn(finalDay)
+            vm.setFinalChargeAmount(dev.antomanc.tameki.core.model.Money(1599, dev.antomanc.tameki.core.model.CurrencyCode("EUR")))
+            vm.confirmCancel()
+            val ending = skipUntil { it.isEnding && it.undoToken != null }
+            assertThat(ending.cancelSheet).isNull()
+            assertThat(ending.nextDates).containsExactly(finalDay)
+            assertThat(ending.endsOn).isEqualTo(finalDay)
+            assertThat(ending.canCancel).isFalse()
+            assertThat(ending.undoToken).isNotNull()
+            cancelAndIgnoreRemainingEvents()
+        }
+        val stored = repository.items.value.single()
+        assertThat(stored.status).isEqualTo(RecurringStatus.ACTIVE)
+        assertThat(stored.nextDate).isEqualTo(finalDay)
+        assertThat(stored.endsOn).isEqualTo(finalDay)
+        assertThat(stored.amount.minor).isEqualTo(1599)
+        assertThat(stored.anchorDay).isEqualTo(19)
+        assertThat(reminders.scheduled.last()).isEqualTo(1L to finalDay)
+    }
+
+    @Test
+    fun `a final charge in the past cannot be confirmed`() = runTest {
+        val repository = FakeRecurringRepository(listOf(recurring(1, "Netflix", 1399, today.plusDays(1))))
+        val vm = viewModel(repository)
+        vm.prepare(1)
+
+        vm.uiState.test {
+            skipUntilFound()
+            vm.startCancel()
+            skipUntil { it.cancelSheet != null }
+            vm.setFinalChargeDue(true)
+            vm.setFinalChargeOn(today.minusDays(1))
+            val invalid = skipUntil { it.cancelSheet?.finalChargeOn == today.minusDays(1) }
+            assertThat(invalid.cancelSheet?.canConfirm).isFalse()
+            vm.confirmCancel()
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertThat(repository.items.value.single().status).isEqualTo(RecurringStatus.ACTIVE)
+        assertThat(repository.items.value.single().endsOn).isNull()
+    }
+
     private suspend fun app.cash.turbine.ReceiveTurbine<RecurringDetailUiState>.skipUntilFound(): RecurringDetailUiState =
         skipUntil { it.found }
 
@@ -326,7 +420,9 @@ class RecurringDetailViewModelTest {
 
         vm.uiState.test {
             skipUntilFound()
-            vm.cancel()
+            vm.startCancel()
+            skipUntil { it.cancelSheet != null }
+            vm.confirmCancel()
             val cancelled = skipUntil { it.undoToken != null }
             // A rotation or a return from Edit calls prepare again with the same id.
             vm.prepare(1)

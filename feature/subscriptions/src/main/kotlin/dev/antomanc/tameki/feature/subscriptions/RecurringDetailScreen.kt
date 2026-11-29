@@ -103,13 +103,19 @@ fun SubscriptionDetailRoute(
         onPause = viewModel::pause,
         onResume = viewModel::resume,
         onReactivate = viewModel::reactivate,
+        // Opening the provider's page changes nothing: the sheet asks when the user comes back.
         onCancel = {
+            viewModel.startCancel()
             state.cancelUrl?.let(onOpenUrl)
-            viewModel.cancel()
         },
         onDelete = { viewModel.delete(onDeleted) },
         onUndoCancel = viewModel::undoCancel,
         onAcknowledgeCancel = viewModel::acknowledgeCancelUndo,
+        onFinalChargeDue = viewModel::setFinalChargeDue,
+        onFinalChargeOn = viewModel::setFinalChargeOn,
+        onFinalChargeAmount = viewModel::setFinalChargeAmount,
+        onConfirmCancel = viewModel::confirmCancel,
+        onDismissCancel = viewModel::dismissCancel,
         modifier = modifier,
     )
 }
@@ -130,6 +136,11 @@ fun RecurringDetailScreen(
     onReactivate: () -> Unit = {},
     onUndoCancel: (Long) -> Unit = {},
     onAcknowledgeCancel: (Long) -> Unit = {},
+    onFinalChargeDue: (Boolean) -> Unit = {},
+    onFinalChargeOn: (java.time.LocalDate) -> Unit = {},
+    onFinalChargeAmount: (Money?) -> Unit = {},
+    onConfirmCancel: () -> Unit = {},
+    onDismissCancel: () -> Unit = {},
 ) {
     val spacing = MaterialTheme.spacing
     val formatter = rememberMoneyFormatter()
@@ -145,6 +156,16 @@ fun RecurringDetailScreen(
         onAction = onUndoCancel,
         onResolved = onAcknowledgeCancel,
     )
+    state.cancelSheet?.let { sheet ->
+        CancelConfirmSheet(
+            state = sheet,
+            onFinalChargeDue = onFinalChargeDue,
+            onFinalChargeOn = onFinalChargeOn,
+            onFinalChargeAmount = onFinalChargeAmount,
+            onConfirm = onConfirmCancel,
+            onDismiss = onDismissCancel,
+        )
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -185,7 +206,7 @@ fun RecurringDetailScreen(
                             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                                 // Pause/resume only mean something for a live plan: a cancelled
                                 // row showing "Pause" offered an action with no meaning.
-                                if (state.isCancelled) {
+                                if (state.isCancelled || state.isEnding) {
                                     // A cancelled plan was a dead end with Delete as the only exit.
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.subs_reactivate)) },
@@ -266,12 +287,20 @@ fun RecurringDetailScreen(
                             text = stringResource(
                                 R.string.subs_detail_cycle,
                                 typeLabel(state.type),
-                                statusLabel(state.status),
+                                // Confirmed cancelled, one charge left: say what the user decided.
+                                statusLabel(if (state.isEnding) RecurringStatus.CANCELLED else state.status),
                             ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        if (state.trialEndsOn != null && !state.isCancelled) {
+                        if (state.endsOn != null && state.isEnding) {
+                            Text(
+                                text = stringResource(R.string.subs_final_charge_on, dateFormatter.format(state.endsOn)),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (state.trialEndsOn != null && !state.isCancelled && !state.isEnding) {
                             Text(
                                 text = stringResource(
                                     R.string.subs_trial_ends_on,
@@ -528,4 +557,11 @@ internal fun sampleDetailState(today: java.time.LocalDate = java.time.LocalDate.
         accountName = "Carta",
         today = today,
     )
+}
+
+/** The same Netflix after the user confirmed the cancellation with one charge left on 15 December. */
+internal fun sampleEndingDetailState(): RecurringDetailUiState {
+    val base = sampleDetailState()
+    val ends = java.time.LocalDate.of(2026, 12, 15)
+    return base.copy(nextDates = listOf(ends), endsOn = ends, worth = Worth.UNUSED)
 }

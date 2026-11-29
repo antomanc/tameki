@@ -9,6 +9,13 @@ import java.time.LocalDate
 val Recurring.isRunning: Boolean
     get() = status == RecurringStatus.ACTIVE || status == RecurringStatus.TRIAL
 
+/**
+ * A running plan the user cancelled with one more charge still due ([Recurring.endsOn]): it keeps
+ * its calendar, reminder and auto-log for that charge only, then closes.
+ */
+val Recurring.isEnding: Boolean
+    get() = isRunning && endsOn != null
+
 /** The daily worker logs this plan's charges: auto-log is on and there is an account to log them to. */
 val Recurring.autoLogs: Boolean
     get() = autoLog && accountId != null
@@ -37,24 +44,29 @@ fun RecurrenceCalculator.currentNext(recurring: Recurring, today: LocalDate): Lo
     return cursor
 }
 
-/** Every renewal of [recurring] in [from]..[to], walking forward from its current next date. */
+/**
+ * Every renewal of [recurring] in [from]..[to], walking forward from its current next date. An
+ * ending plan stops at its final charge ([Recurring.endsOn]).
+ */
 fun RecurrenceCalculator.upcoming(recurring: Recurring, from: LocalDate, to: LocalDate): List<LocalDate> {
     val out = mutableListOf<LocalDate>()
     var cursor = currentNext(recurring, from)
     val anchor = anchorDay(recurring)
-    while (!cursor.isAfter(to) && out.size < 1_000) {
+    val last = recurring.endsOn?.let { minOf(it, to) } ?: to
+    while (!cursor.isAfter(last) && out.size < 1_000) {
         out += cursor
         cursor = next(cursor, recurring.cycle, anchor)
     }
     return out
 }
 
-/** The next [count] renewals of [recurring] from [today]. */
+/** The next [count] renewals of [recurring] from [today]; fewer when the plan ends before them. */
 fun RecurrenceCalculator.nextRenewals(recurring: Recurring, today: LocalDate, count: Int): List<LocalDate> {
     val out = mutableListOf<LocalDate>()
     var cursor = currentNext(recurring, today)
     val anchor = anchorDay(recurring)
     repeat(count) {
+        if (recurring.endsOn?.let { cursor.isAfter(it) } == true) return out
         out += cursor
         cursor = next(cursor, recurring.cycle, anchor)
     }
@@ -89,7 +101,11 @@ data class ReminderPlan(
  *
  * Transitions:
  * - ACTIVE/TRIAL → PAUSED ([pause]) → back to ACTIVE, or TRIAL while the trial runs ([resume]);
- * - ACTIVE/TRIAL/PAUSED → CANCELLED ([cancel]) → ACTIVE/TRIAL ([reactivate]);
+ * - ACTIVE/TRIAL/PAUSED → CANCELLED ([cancel], or [confirmCancel] with no charge left)
+ *   → ACTIVE/TRIAL ([reactivate]);
+ * - ACTIVE/TRIAL/PAUSED → ending ([confirmCancel] with a final charge: still running, with
+ *   [Recurring.endsOn]) → CANCELLED once that day has passed ([settle]), or back to a plain
+ *   running plan ([reactivate]);
  * - a new or active plan whose trial has not ended is TRIAL; a trial that ended is ACTIVE ([settle]).
  */
 object RecurringLifecycle {
@@ -104,11 +120,52 @@ object RecurringLifecycle {
     fun resume(r: Recurring, today: LocalDate): Recurring =
         if (r.status == RecurringStatus.PAUSED) settle(r.copy(status = RecurringStatus.ACTIVE), today) else r
 
-    fun cancel(r: Recurring): Recurring = r.copy(status = RecurringStatus.CANCELLED)
+    fun cancel(r: Recurring): Recurring = r.copy(status = RecurringStatus.CANCELLED, endsOn = null)
 
-    /** Like [resume]: renewals that fell while the plan was cancelled are skipped. */
-    fun reactivate(r: Recurring, today: LocalDate): Recurring =
-        if (r.status == RecurringStatus.CANCELLED) settle(r.copy(status = RecurringStatus.ACTIVE), today) else r
+    /**
+     * What the confirm step starts from: no charge left, and if the user says one is, the plan's
+     * own next renewal and amount.
+     */
+    fun cancelConfirmation(r: Recurring, today: LocalDate): CancelConfirmation =
+        CancelConfirmation(
+            finalChargeDue = false,
+            finalChargeOn = maxOf(RecurrenceCalculator.currentNext(r, today), today),
+            finalChargeAmount = r.amount,
+        )
+
+    /**
+     * The plan after the user confirmed in Tameki that they cancelled with the provider. Opening
+     * the provider's page changes nothing; only this does. With no charge left the plan closes
+     * now ([cancel]). With a final charge the plan keeps running for that charge alone: its next
+     * date and [Recurring.endsOn] are the charge's day, its amount the charge's amount, and its
+     * anchor stays where it was. It closes once that day has passed ([settle]); meanwhile it has
+     * no trial reminder ([reminders]). Returns null for an invalid confirmation.
+     *
+     * An auto-log charge already owed is the caller's to log first ([needsCatchUpBefore]).
+     */
+    fun confirmCancel(r: Recurring, confirmation: CancelConfirmation, today: LocalDate): Recurring? {
+        if (!confirmation.isValid(r, today)) return null
+        if (!confirmation.finalChargeDue) return cancel(r)
+        val amount = confirmation.finalChargeAmount ?: return null
+        return r.copy(
+            status = RecurringStatus.ACTIVE,
+            nextDate = confirmation.finalChargeOn,
+            endsOn = confirmation.finalChargeOn,
+            amount = amount,
+            anchorDay = RecurrenceCalculator.anchorDay(r),
+        )
+    }
+
+    /**
+     * Like [resume]: renewals that fell while the plan was cancelled are skipped. An ending plan
+     * goes back to renewing as before its cancellation was confirmed.
+     */
+    fun reactivate(r: Recurring, today: LocalDate): Recurring = when {
+        r.status == RecurringStatus.CANCELLED ->
+            settle(r.copy(status = RecurringStatus.ACTIVE, endsOn = null), today)
+        r.isEnding -> settle(r.copy(endsOn = null), today)
+        else -> r
+    }
 
     /**
      * Whether [r] has auto-log charges due by [today] that the daily worker has not logged yet.
@@ -120,11 +177,28 @@ object RecurringLifecycle {
 
     /**
      * Brings a running plan up to [today]: its next date never lies in the past, and its status
-     * says TRIAL exactly while a trial end date is still ahead (income has no trial).
+     * says TRIAL exactly while a trial end date is still ahead (income has no trial). An ending
+     * plan whose final charge day has passed is CANCELLED, unless that charge is an auto-log one
+     * the worker has not logged yet: it stays running until it is logged ([hasEnded]).
      */
     fun settle(r: Recurring, today: LocalDate): Recurring {
         if (!r.isRunning) return r
+        if (hasEnded(r, today)) return cancel(r)
+        if (r.endsOn != null && r.autoLogs && r.nextDate.isBefore(today)) {
+            // The final charge is owed and not logged yet: moving the date would skip it.
+            return withTrialStatus(r, today)
+        }
         return withTrialStatus(r.copy(nextDate = RecurrenceCalculator.currentNext(r, today)), today)
+    }
+
+    /**
+     * True when an ending plan is over as of [today]: its final charge day is behind, and, for an
+     * auto-log plan, that charge has been logged (the worker moved the next date past it).
+     */
+    fun hasEnded(r: Recurring, today: LocalDate): Boolean {
+        val ends = r.endsOn ?: return false
+        if (!r.isRunning || !today.isAfter(ends)) return false
+        return !r.autoLogs || r.nextDate.isAfter(ends)
     }
 
     private fun withTrialStatus(r: Recurring, today: LocalDate): Recurring {
@@ -150,6 +224,15 @@ object RecurringLifecycle {
      * charge still owed. Settling it here would skip them. See [keepsOwedCharges].
      */
     fun edit(previous: Recurring?, draft: Recurring, today: LocalDate): Recurring {
+        // An ending plan's next renewal is its final charge: moving one moves the other.
+        val ending = previous?.takeIf { it.isEnding && draft.isRunning }?.endsOn
+        if (ending != null) {
+            val next = maxOf(draft.nextDate, draft.startDate)
+            return settle(
+                draft.copy(nextDate = next, endsOn = next, anchorDay = RecurrenceCalculator.anchorDay(previous)),
+                today,
+            )
+        }
         if (previous != null && keepsOwedCharges(previous, draft, today)) {
             return withTrialStatus(
                 draft.copy(nextDate = previous.nextDate, anchorDay = RecurrenceCalculator.anchorDay(previous)),
@@ -182,12 +265,16 @@ object RecurringLifecycle {
     /** What reminders [r] should have as of [today]. Only a running plan reminds. */
     fun reminders(r: Recurring, today: LocalDate): ReminderPlan {
         if (!r.isRunning) return ReminderPlan(renewal = null, trialEnding = null)
-        val renewal = if (r.remindDaysBefore >= 0) {
-            RecurrenceCalculator.currentNext(r, today) to r.remindDaysBefore
+        val next = RecurrenceCalculator.currentNext(r, today)
+        // An ending plan reminds about its final charge and nothing after it.
+        val renewal = if (r.remindDaysBefore >= 0 && r.endsOn?.let { next.isAfter(it) } != true) {
+            next to r.remindDaysBefore
         } else {
             null
         }
-        val trial = r.trialEndsOn?.takeIf { r.status == RecurringStatus.TRIAL && !it.isBefore(today) }
+        val trial = r.trialEndsOn?.takeIf {
+            r.status == RecurringStatus.TRIAL && r.endsOn == null && !it.isBefore(today)
+        }
         return ReminderPlan(renewal = renewal, trialEnding = trial)
     }
 }

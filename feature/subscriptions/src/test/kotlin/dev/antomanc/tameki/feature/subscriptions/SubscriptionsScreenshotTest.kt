@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.antomanc.tameki.core.ui.theme.TamekiTheme
 import org.junit.Rule
@@ -54,7 +55,21 @@ class SubscriptionsScreenshotTest {
                     ),
                 )
             },
+            "list_ending" to {
+                val base = sampleSubscriptionsState()
+                val dazn = base.rows.first { it.name == "DAZN" }
+                SubscriptionsScreenSample(
+                    base.copy(
+                        rows = base.rows.map {
+                            if (it.id == dazn.id) it.copy(endsOn = it.nextDate, flags = emptySet()) else it
+                        },
+                    ),
+                )
+            },
             "detail" to { DetailSample() },
+            "detail_ending" to { DetailSample(sampleEndingDetailState()) },
+            "cancel_sheet" to { CancelSheetSample(sampleCancelSheet(finalChargeDue = false)) },
+            "cancel_sheet_final" to { CancelSheetSample(sampleCancelSheet(finalChargeDue = true)) },
             "edit" to { EditSample() },
             "review" to { ReviewSample() },
             "review_summary" to { ReviewSummarySample() },
@@ -99,10 +114,36 @@ class SubscriptionsScreenshotTest {
         )
     }
 
+    /** The sheet's content as it sits at the bottom of the screen, without a dialog window. */
+    @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
     @Composable
-    private fun DetailSample() {
+    private fun CancelSheetSample(state: CancelSheetUi) {
+        Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) {
+            androidx.compose.material3.Surface(
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+            ) {
+                androidx.compose.foundation.layout.Column {
+                    androidx.compose.material3.BottomSheetDefaults.DragHandle(
+                        modifier = Modifier.align(androidx.compose.ui.Alignment.CenterHorizontally),
+                    )
+                    CancelConfirmContent(
+                        state = state,
+                        onFinalChargeDue = {},
+                        onFinalChargeOn = {},
+                        onFinalChargeAmount = {},
+                        onConfirm = {},
+                        onDismiss = {},
+                    )
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun DetailSample(state: RecurringDetailUiState = sampleDetailState()) {
         RecurringDetailScreen(
-            state = sampleDetailState(),
+            state = state,
             catalog = sampleCatalog,
             onBack = {},
             onEdit = {},

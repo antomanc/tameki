@@ -70,16 +70,23 @@ data class RecurringDetailUiState(
     val categoryName: String? = null,
     val note: String? = null,
     val today: LocalDate = LocalDate.of(1970, 1, 1),
+    /** The final charge of a plan cancelled with one charge left; null for every other plan. */
+    val endsOn: LocalDate? = null,
+    /** The «Did you cancel?» sheet, or null when it is closed. */
+    val cancelSheet: CancelSheetUi? = null,
 ) {
     val isPaused: Boolean get() = status == RecurringStatus.PAUSED
     val isCancelled: Boolean get() = status == RecurringStatus.CANCELLED
+
+    /** Cancelled with one charge left: running for that charge only. */
+    val isEnding: Boolean get() = endsOn != null && !isCancelled
     val loading: Boolean get() = phase == DetailPhase.Loading
     val found: Boolean get() = phase == DetailPhase.Loaded
     /** The user confirmed Delete; the route leaves the screen once the row is gone. */
     val deleted: Boolean get() = phase == DetailPhase.Deleted
 
     /** Only a subscription can be cancelled with a provider; a bill or income is paused or deleted. */
-    val canCancel: Boolean get() = type == RecurringType.SUBSCRIPTION && !isCancelled
+    val canCancel: Boolean get() = type == RecurringType.SUBSCRIPTION && !isCancelled && !isEnding
 }
 
 /**
@@ -102,6 +109,7 @@ class RecurringDetailViewModel(
     private val id = MutableStateFlow<Long?>(null)
     private val removal = MutableStateFlow(Removal.None)
     private val pendingCancel = MutableStateFlow<PendingCancel?>(null)
+    private val cancelDraft = CancelDraftHolder()
     private var nextToken = 0L
 
     val uiState: StateFlow<RecurringDetailUiState> = combine(
@@ -109,8 +117,8 @@ class RecurringDetailViewModel(
         recurrings.observeAll(),
         accounts.observeAll(includeArchived = true),
         categories.observeAll(includeArchived = true),
-        combine(removal, pendingCancel) { r, p -> r to p },
-    ) { recurringId, all, accountList, categoryList, (removalState, pending) ->
+        combine(removal, pendingCancel, cancelDraft.draft) { r, p, d -> Triple(r, p, d) },
+    ) { recurringId, all, accountList, categoryList, (removalState, pending, draft) ->
         if (recurringId == null) return@combine RecurringDetailUiState()
         when (removalState) {
             Removal.Deleting -> return@combine RecurringDetailUiState(phase = DetailPhase.Deleting)
@@ -146,6 +154,8 @@ class RecurringDetailViewModel(
             categoryName = categoryList.firstOrNull { it.id == recurring.categoryId }?.resolvedName(),
             note = recurring.note,
             today = today,
+            endsOn = recurring.endsOn.takeIf { recurring.isRunning },
+            cancelSheet = draft?.takeIf { it.plan.id == recurring.id }?.toUi(today),
         )
     }.stateIn(
         scope = viewModelScope,
@@ -161,6 +171,7 @@ class RecurringDetailViewModel(
         if (this.id.value == id) return
         this.id.value = id
         pendingCancel.value = null
+        cancelDraft.dismiss()
         removal.value = Removal.None
     }
 
@@ -172,7 +183,7 @@ class RecurringDetailViewModel(
 
     fun resume() = transition { RecurringLifecycle.resume(it, LocalDate.now(clock)) }
 
-    /** Brings a cancelled plan back; its reminders return with it. */
+    /** Brings a cancelled or ending plan back; its reminders return with it. */
     fun reactivate() = transition { RecurringLifecycle.reactivate(it, LocalDate.now(clock)) }
 
     /**
@@ -187,7 +198,7 @@ class RecurringDetailViewModel(
             val next = change(current)
             if (next == current) return@launch
             recurrings.upsert(next)
-            syncReminders(next)
+            reminders.syncWith(next, LocalDate.now(clock))
         }
     }
 
@@ -204,30 +215,43 @@ class RecurringDetailViewModel(
         return recurrings.get(recurringId)
     }
 
-    private suspend fun syncReminders(r: Recurring) {
-        val plan = RecurringLifecycle.reminders(r, LocalDate.now(clock))
-        val renewal = plan.renewal
-        if (renewal != null) {
-            reminders.scheduleRecurringReminder(r.id, renewal.first, renewal.second)
-        } else {
-            reminders.cancelRecurringReminder(r.id)
-        }
-        val trial = plan.trialEnding
-        if (trial != null) reminders.scheduleTrialEnding(r.id, trial) else reminders.cancelTrialEnding(r.id)
-    }
-
     /**
-     * Marks the subscription cancelled and keeps the original row until its Undo snackbar goes
-     * away, exactly like the review flow: status and reminders come back together.
-     * The caller opens [RecurringDetailUiState.cancelUrl] first.
+     * Opens the «Did you cancel?» sheet. Nothing about the plan changes here: the caller may open
+     * [RecurringDetailUiState.cancelUrl] too, and the sheet is waiting when the user comes back.
      */
-    fun cancel() {
+    fun startCancel() {
         val recurringId = id.value ?: return
         viewModelScope.launch {
+            val stored = recurrings.get(recurringId) ?: return@launch
+            cancelDraft.open(RecurringLifecycle.settle(stored, LocalDate.now(clock)), LocalDate.now(clock))
+        }
+    }
+
+    fun setFinalChargeDue(due: Boolean) = cancelDraft.setFinalChargeDue(due)
+
+    fun setFinalChargeOn(date: LocalDate) = cancelDraft.setFinalChargeOn(date)
+
+    fun setFinalChargeAmount(amount: Money?) = cancelDraft.setFinalChargeAmount(amount)
+
+    /** Not yet: the sheet closes and the plan stays exactly as it was. */
+    fun dismissCancel() = cancelDraft.dismiss()
+
+    /**
+     * The user confirmed the cancellation. The plan closes now, or keeps only its final charge
+     * ([RecurringLifecycle.confirmCancel]); the reminders follow, and the original row is kept
+     * until its Undo snackbar goes away, exactly like the review flow.
+     */
+    fun confirmCancel() {
+        val recurringId = id.value ?: return
+        val draft = cancelDraft.draft.value ?: return
+        val today = LocalDate.now(clock)
+        if (!draft.confirmation.isValid(draft.plan, today)) return
+        cancelDraft.take()
+        viewModelScope.launch {
             val original = caughtUp(recurringId) ?: return@launch
-            val cancelled = RecurringLifecycle.cancel(original)
+            val cancelled = RecurringLifecycle.confirmCancel(original, draft.confirmation, today) ?: return@launch
             recurrings.upsert(cancelled)
-            syncReminders(cancelled)
+            reminders.syncWith(cancelled, today)
             pendingCancel.value = PendingCancel(original, ++nextToken)
         }
     }
@@ -238,7 +262,7 @@ class RecurringDetailViewModel(
         pendingCancel.value = null
         viewModelScope.launch {
             recurrings.upsert(pending.original)
-            syncReminders(pending.original)
+            reminders.syncWith(pending.original, LocalDate.now(clock))
         }
     }
 
