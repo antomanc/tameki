@@ -6,6 +6,7 @@ import dev.antomanc.tameki.core.model.CurrencyCode
 import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.account.AccountBalanceCalculator
 import dev.antomanc.tameki.core.model.budget.AvailableToSpendCalculator
+import dev.antomanc.tameki.core.model.coroutines.CombinedStateFlow
 import dev.antomanc.tameki.core.model.coroutines.runCatchingCancellable
 import dev.antomanc.tameki.core.model.entity.Account
 import dev.antomanc.tameki.core.model.entity.Budget
@@ -207,20 +208,30 @@ class HomeViewModel(
         )
     }
 
-    // Kept apart from [content] so revealing or masking never recomputes the summary.
-    private val privacy: Flow<Pair<Boolean, Boolean>> = combine(
+    /**
+     * (option on, balances hidden). Kept apart from [content] so revealing or masking never
+     * recomputes the summary, and shared eagerly (a DataStore key and an in-memory flag) so it is
+     * current the moment Today is drawn again, even after the summary stopped collecting. Masked
+     * until the setting has been read, so a cold start cannot paint figures first.
+     */
+    private val privacy: StateFlow<Pair<Boolean, Boolean>> = combine(
         settings.observeHideBalancesOnOpen(),
         balanceReveal.revealed,
     ) { hideOnOpen, revealed -> hideOnOpen to BalanceReveal.hidden(hideOnOpen, revealed) }
         .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, initialValue = false to true)
 
-    val uiState: StateFlow<HomeUiState> = combine(content, privacy) { state, (hideOnOpen, hidden) ->
-        state.copy(hideBalancesOnOpen = hideOnOpen, balancesHidden = hidden)
-    }.stateIn(
+    private val summary: StateFlow<HomeUiState> = content.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = HomeUiState(),
     )
+
+    // Combined on read, not cached: a summary replayed after Today was away still gets today's
+    // masking. A cached combine replayed the revealed figures for a frame after a re-mask.
+    val uiState: StateFlow<HomeUiState> = CombinedStateFlow(summary, privacy) { state, (hideOnOpen, hidden) ->
+        state.copy(hideBalancesOnOpen = hideOnOpen, balancesHidden = hidden)
+    }
 
     /** «Aggiorna cambio» beside a partial total: the hero follows through [ExchangeRates.updates]. */
     fun refreshRates() {

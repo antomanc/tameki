@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.IntentSender
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.WindowManager
@@ -182,13 +183,23 @@ class MainActivity : FragmentActivity() {
                 )
                 onDispose { }
             }
+            val hideBalances by settings.observeHideBalancesOnOpen().collectAsStateWithLifecycle(initialValue = false)
             // The journal is financial data: keep it out of the recents thumbnail and screenshots
             // for as long as the app lock is on, not only while the cover is showing.
-            DisposableEffect(lock.enabled) {
-                if (lock.enabled == true) {
+            // "Hide balances" only needs the thumbnail gone: Recents captures the window before
+            // the balances re-mask, so revealed figures would sit there. On Android 13+ that is
+            // the Recents snapshot alone; Android 12 has no such switch, so it falls back to
+            // FLAG_SECURE, which also blocks screenshots.
+            DisposableEffect(lock.enabled, hideBalances) {
+                val lockOn = lock.enabled == true
+                val recentsOnly = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                if (lockOn || (hideBalances && !recentsOnly)) {
                     window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 } else {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    setRecentsScreenshotEnabled(!hideBalances)
                 }
                 onDispose { }
             }

@@ -344,7 +344,8 @@ private fun LazyListScope.homeSummaryItems(
                         actionLabel = copy.actionLabel,
                         onAction = onInsightAction,
                         onDismiss = onDismissInsight,
-                        yearlySaving = shown.insight.yearlySaving,
+                        // The card's yearly figure is money in the summary too.
+                        yearlySaving = shown.insight.yearlySaving.takeUnless { state.balancesHidden },
                         categoryKey = shown.categoryKey,
                     )
                 }
@@ -626,25 +627,14 @@ private fun HeroBlock(
             }
         }
         val expected = state.expectedByToday
-        if (expected != null) {
+        // No bar while masked: its fill and over-budget colour tell how the month is going.
+        if (expected != null && !hidden) {
             Spacer(Modifier.height(spacing.group))
-            if (hidden) {
-                // The bar alone shows pace, not money; its labels and spoken amounts stay masked.
-                Box(Modifier.clearAndSetSemantics { }) {
-                    PaceBar(
-                        spent = hero.spentThisMonth,
-                        expected = expected,
-                        budget = hero.budgetLimit,
-                        showLabels = false,
-                    )
-                }
-            } else {
-                PaceBar(
-                    spent = hero.spentThisMonth,
-                    expected = expected,
-                    budget = hero.budgetLimit,
-                )
-            }
+            PaceBar(
+                spent = hero.spentThisMonth,
+                expected = expected,
+                budget = hero.budgetLimit,
+            )
         }
         Spacer(Modifier.height(spacing.group))
     }

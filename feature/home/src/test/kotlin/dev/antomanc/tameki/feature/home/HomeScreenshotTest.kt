@@ -38,6 +38,10 @@ class HomeScreenshotTest {
 
     @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
     @Test
+    fun revealedLight() = capture("home_revealed_light", dark = false, fontScale = 1f, state = revealedState())
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
     fun hiddenLight() = capture("home_hidden_light", dark = false, fontScale = 1f, state = hiddenState())
 
     @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
@@ -49,6 +53,9 @@ class HomeScreenshotTest {
     fun hiddenFontScale200() = capture("home_hidden_font200", dark = false, fontScale = 2f, state = hiddenState())
 
     private fun hiddenState() = sampleHomeState().copy(hideBalancesOnOpen = true, balancesHidden = true)
+
+    /** Option on, figures revealed: the eye offers to hide them again. */
+    private fun revealedState() = sampleHomeState().copy(hideBalancesOnOpen = true, balancesHidden = false)
 
     private fun capture(
         name: String,

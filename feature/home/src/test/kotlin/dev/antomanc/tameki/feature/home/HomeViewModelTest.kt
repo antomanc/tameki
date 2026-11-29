@@ -159,6 +159,30 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `a re-mask while Today was away applies before the summary replays`() = runTest {
+        val reveal = BalanceReveal()
+        val vm = privacyViewModel(hideOnOpen = true, reveal = reveal)
+        vm.uiState.test {
+            dispatcher.scheduler.advanceUntilIdle()
+            vm.toggleBalances()
+            dispatcher.scheduler.advanceUntilIdle()
+            assertThat(expectMostRecentItem().balancesHidden).isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
+        // Today is covered long enough for its summary sharing to stop, then the app leaves.
+        dispatcher.scheduler.advanceTimeBy(10_000)
+        reveal.hide()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        // The very first value Today draws on return is already masked: no frame of figures.
+        assertThat(vm.uiState.value.balancesHidden).isTrue()
+        vm.uiState.test {
+            assertThat(awaitItem().balancesHidden).isTrue()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun exposesAvailableHeroFromBudget() = runTest {
         val budgets = MutableStateFlow(
             listOf(Budget(1, "Mese", limit = Money(100_000, eur), period = BudgetPeriod.MONTH)),
