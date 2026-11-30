@@ -22,7 +22,7 @@ tameki://add?amount=12.50&currency=EUR&kind=expense&merchant=Esselunga&category=
 | `date` | `YYYY-MM-DD`. |
 | `note` | Free text. |
 | `tags` | Comma-separated. |
-| `save` | `0`/`false` opens the quick-add sheet (default). `1`/`true` silent-saves only if Settings → Automations → “Allow silent saves” is on. |
+| `save` | `0`/`false` opens the quick-add sheet (default). `1`/`true` silent-saves only if Settings → Automations → “Allow silent saves” is on (Italian: «Consenti salvataggi automatici»). |
 
 Silent saves show a notification: **Added by automation · Undo**.
 

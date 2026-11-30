@@ -1,7 +1,7 @@
 # Tameki AI exchange format (v1)
 
 Contract between the app and any external chatbot, agent or automation.
-The app never calls an LLM API; the user copies a prompt, pastes JSON back (or opens a `tameki://add` link).
+The app never calls an LLM API. The user copies a prompt and pastes JSON back. A `tameki://add` link is a separate entry point, specified in [automation.md](automation.md).
 
 Machine-readable schema: [`ai-format.schema.json`](ai-format.schema.json).
 
@@ -124,27 +124,6 @@ This example is asserted by unit tests — keep it in sync with the schema.
 }
 ```
 
-## Deep link: `tameki://add`
+## Deep link
 
-Automation entry for Tasker, shortcuts and assistants. Opens a prefilled add sheet unless the user enabled silent saves and `save=1`.
-
-```
-tameki://add?amount=12.50&currency=EUR&kind=expense&merchant=Esselunga&category=Groceries&account=Card&date=2026-11-18&note=Latte&tags=food,shop&save=0
-```
-
-| Query | Meaning |
-| --- | --- |
-| `amount` | Decimal amount (locale-tolerant). |
-| `currency` | ISO 4217. Default: base. |
-| `kind` | `expense` \| `income` \| `transfer`. |
-| `merchant` | Free text. |
-| `category` | Category hint. |
-| `account` | Account hint. For a transfer, the source account. |
-| `to_account` | Transfer only: destination account name. |
-| `date` | `YYYY-MM-DD`. |
-| `note` | Free text. |
-| `tags` | Comma-separated. |
-| `save` | `0`/`false` = open sheet (default); `1`/`true` = silent save if allowed. |
-
-Malformed URIs are rejected with a reason string; the app must not invent amounts.
-A transfer is saved only between two different accounts in the same currency as the amount; otherwise the sheet opens with the problem shown, even when `save=1`.
+`tameki://add` and the explicit intent are specified in [automation.md](automation.md). This file is only the JSON contract. The intro mentions the link because a chatbot can also answer with one; the query names and the silent-save rules live in that other document, so they are not copied here.

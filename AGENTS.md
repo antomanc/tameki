@@ -8,7 +8,7 @@ Android app, Kotlin + Jetpack Compose (Material 3), local-first. Product intent:
 - Machine has limited RAM: never run two Gradle builds at once in the same checkout; pass `--no-daemon` only if the daemon misbehaves.
 
 ## Stack
-Kotlin 2.x, Compose BOM, Material 3, Navigation Compose (type-safe routes), Room (KSP), DataStore, WorkManager, Koin (see `docs/adr/0003`), kotlinx-serialization, kotlinx-datetime-free (use `java.time`), Glance widgets, CameraX, ML Kit text recognition + ML Kit GenAI Prompt API, BiometricPrompt. Tests: JUnit4, Truth, Turbine, coroutines-test, Robolectric, Roborazzi screenshots.
+Kotlin 2.x, Compose BOM, Material 3, Navigation Compose (type-safe routes), Room (KSP), DataStore, WorkManager, Koin (see `docs/adr/0003`), kotlinx-serialization, kotlinx-datetime-free (use `java.time`), Glance widgets (quick add, month summary), ML Kit document scanner and text recognition, ML Kit GenAI Prompt API, BiometricPrompt. Tests: JUnit4, Truth, Turbine, coroutines-test, Robolectric, Roborazzi screenshots. Receipt capture goes through `DocumentScanLauncher` in `scan:mlkit`. The CameraX dependency on the `capture` module is unused.
 
 ## Modules and allowed dependencies
 | Module | Kind | May depend on |
@@ -32,9 +32,10 @@ Features never depend on each other; cross-feature navigation goes through route
 - **Catch with `runCatchingCancellable` from core:model, never plain `runCatching`.** A cancelled coroutine must stay cancelled.
 - **Every external capability sits behind an interface** (`ReceiptReader`, `ExchangeRates`, `BackupCrypto`, `ReminderScheduler`...). Implementations are swapped in Koin modules only.
 - ViewModels expose one `StateFlow<XxxUiState>` and take events as functions. No business logic in composables, no `!!`.
-- All user-visible strings in `strings.xml` with `values/` (English) and `values-it/` (Italian). String names are prefixed by module (`subs_`, `home_`...).
-- Every pure function in core:model has unit tests; every screen has at least one Roborazzi screenshot test in light and dark.
+- User-visible strings live in `strings.xml`. English is `values/`. The same names exist in `values-it`, `values-es`, `values-hr` and `values-sr`. A new translatable string is added in all five. A string marked `translatable="false"` stays in `values/` only. String names are prefixed by module (`subs_`, `home_`...).
+- `AiPrompts` and the `CategoryMatcher` synonym table are Italian and English. For Spanish, Croatian and Serbian the prompt is the English one, and a category hint matches by name or by merchant history.
+- Every pure function in core:model has unit tests. Every screen has a Roborazzi test for light and dark, and for 200% font where that screen has one. The test records a PNG under `build/outputs/roborazzi`. `scripts/verify.sh` does not compare those PNGs, and a visual change does not turn the build red. Look at the new PNG before calling the UI done. Do not commit `build/`.
 - A `@Suppress` or `@SuppressLint` carries its reason on the same line.
-- If a test contradicts the task, stop and report the conflict. Never change an expected value, skip a test or regenerate a screenshot just to get a green build.
+- If a test contradicts the task, stop and report the conflict. Never change an expected value or skip a test to get a green build.
 - Commit small, with clear messages. Never commit a red `scripts/verify.sh`.
 - Package root: `dev.antomanc.tameki`. Application id `dev.antomanc.tameki`, debug suffix `.debug`.

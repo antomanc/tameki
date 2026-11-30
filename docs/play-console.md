@@ -12,7 +12,7 @@ the current form.
 | App name (en-US) | Tameki: Budget & Subscriptions (30 characters) | `fastlane/metadata/android/en-US/title.txt` |
 | Short description | 73 characters in both languages | `short_description.txt` |
 | Full description | under 4000 characters in both languages | `full_description.txt` |
-| What's new (1) | release notes, under 500 characters | `changelogs/1.txt` |
+| What's new | release notes for the version code being uploaded, under 500 characters | `changelogs/<versionCode>.txt` (1, 4 and 5 exist; the current code is 5) |
 | Category | Finance |
 | Contact email | a real address, monitored | not stored in this repo |
 | Privacy policy URL | public page generated from `docs/privacy-policy.md` | see below |
@@ -48,7 +48,10 @@ What actually crosses the network:
   the week before it when a past movement needs older rates), and the request exposes the usual connection metadata (IP address) to that server. No identifier,
   transaction or amount is sent.
 - The optional Gemini Nano download is handled by Google Play services. Receipt text is processed
-  on the device by ML Kit and is not uploaded.
+  on the device and is not uploaded.
+- Text recognition and the document scanner are Play services components, not files inside the APK.
+  On first use Play services may download the matching model. The image and the recognised text
+  stay on the device.
 
 If Google's third-party SDK guidance changes for ML Kit, re-check this section before submitting;
 the app itself adds no collection of its own.
@@ -64,7 +67,8 @@ English:
 > payments without bank aggregation or a server: the user enables it explicitly, picks the banking
 > and wallet apps to read, and Tameki turns those payment notifications into expense drafts that
 > the user confirms with one tap. Every notification is parsed on the device. Text from apps that
-> are not on the user's allowlist is ignored immediately, nothing is logged, and no notification
+> are not on the user's allowlist is ignored immediately and is not written to logs. Text from an
+> allowlisted app stays on the phone only until the draft is confirmed or dismissed. No notification
 > content is uploaded, shared or sold. Access is optional: the app is fully usable without it, and
 > the user can revoke it at any time in Android settings.
 
@@ -75,8 +79,9 @@ Italian:
 > server: l'utente lo attiva esplicitamente, sceglie le app bancarie e i portafogli da leggere, e
 > Tameki trasforma quelle notifiche di pagamento in bozze di spesa da confermare con un tocco.
 > Ogni notifica viene analizzata sul dispositivo. Il testo delle app che non sono nell'elenco
-> scelto dall'utente viene ignorato subito, nulla viene registrato nei log e nessun contenuto delle
-> notifiche viene caricato, condiviso o venduto. L'accesso è facoltativo: l'app è utilizzabile
+> scelto dall'utente viene ignorato subito e non viene scritto nei log. Il testo di un'app
+> nell'elenco resta sul telefono solo finché la bozza non viene confermata o scartata. Nessun
+> contenuto delle notifiche viene caricato, condiviso o venduto. L'accesso è facoltativo: l'app è utilizzabile
 > anche senza, e l'utente può revocarlo in qualsiasi momento dalle impostazioni di Android.
 
 The declaration asks for a video showing the feature in use. Record: enable capture in Settings,
@@ -90,7 +95,9 @@ Run the IARC questionnaire and answer from the app's actual content:
 - No violence, sexuality, nudity, profanity, drugs, gambling, horror or simulated gambling.
 - No user-generated content, no chat, no social features, no user-to-user interaction.
 - No advertising, no in-app purchases, no loot boxes.
-- No web browsing and no links to external stores inside the app.
+- The app has no in-app browser. A subscription can store a cancel URL; opening it leaves Tameki
+  and opens that page in the system browser. Answer the questionnaire's questions about links and
+  web access with that in mind.
 - The app shows money amounts and personal finance information; that is not one of the content
   categories the questionnaire rates.
 
@@ -107,8 +114,9 @@ Expected outcome: suitable for all ages (PEGI 3 / Everyone), with the finance ca
 - News app: no.
 - Government app: no.
 - Financial features: the app does not offer loans, credit, insurance, payment accounts or
-  cryptocurrency services, so the financial products declaration does not apply. It only records
-  amounts the user types.
+  cryptocurrency services, so the financial products declaration does not apply. It records amounts
+  the user enters, and amounts read on the device from a receipt, a payment notification, a file
+  or an automation. It does not move money.
 - Health: no health features.
 - Data deletion: no account exists, so no deletion request flow is needed.
 
@@ -127,15 +135,13 @@ Release builds read the upload key from the environment, as implemented in `app/
 
 When `TAMEKI_KEYSTORE_PATH` is not set, the release build is signed with the debug key. That build
 is fine for local testing and must not be uploaded: always set the four variables for a bundle
-destined for Play. `*.jks` and `*.keystore` are already ignored by git.
+destined for Play. `*.jks`, `*.keystore` and `*.p12` that live outside the repo stay outside it.
 
-```bash
-export TAMEKI_KEYSTORE_PATH="$HOME/.keys/tameki-upload.jks"
-export TAMEKI_KEYSTORE_PASSWORD=...
-export TAMEKI_KEY_ALIAS=tameki
-export TAMEKI_KEY_PASSWORD=...
-./gradlew :app:bundleRelease
-```
+The copy used for uploads is `~/.config/tameki/` (`upload-keystore.p12` and `release.env`, both
+mode 600). `release.env` exports the four variables, including `TAMEKI_KEYSTORE_PATH` pointing at
+that keystore. `scripts/release.sh` sources that file and builds
+`app/build/outputs/bundle/release/app-release.aab`. Keep an offline copy of `~/.config/tameki/`.
+Play App Signing holds the app signing key, so a lost upload key can be reset through Play support.
 
 ## Graphics and screenshots
 
@@ -150,6 +156,9 @@ That runs `:app:recordStoreAssets` (gated; not part of `scripts/verify.sh` or a 
 writes into the fastlane folders below, checks pixel sizes, and strips alpha from the feature
 graphic. You can also run `./gradlew :app:recordStoreAssets` alone, then re-check sizes.
 
+The store listing is English and Italian. The app UI also ships Spanish, Croatian and Serbian;
+those locales have no Play listing of their own yet.
+
 | Asset | Requirement | fastlane path |
 | --- | --- | --- |
 | App icon | 512 x 512 px, 32-bit PNG | `fastlane/metadata/android/<locale>/images/icon.png` (same file both locales) |
@@ -163,22 +172,11 @@ Phone shots (plain screens, no captions/frames): Today, Activity, Recurring, Sav
 an amount typed, and Today in dark theme. Demo data is mid-November 2026 in EUR, Italian merchants
 for it-IT and neutral ones for en-US.
 
-## Before the first release
+## Before each upload
 
-1. Privacy policy URL for the Play Console: https://antomanc.github.io/tameki/privacy.html (deployed from `site/` by `.github/workflows/pages.yml`).
-2. Set the upload key variables and build an `.aab`, not the debug-signed APK.
+1. Privacy policy URL: https://antomanc.github.io/tameki/privacy.html (deployed from `site/` by `.github/workflows/pages.yml`). Regenerate `site/` with `scripts/render-privacy-site.sh` after editing `docs/privacy-policy.md`.
+2. Run `scripts/release.sh`. It builds `app/build/outputs/bundle/release/app-release.aab` with the upload key. A debug-signed APK must not be uploaded.
 3. Run `scripts/verify.sh` and fix anything it reports.
-4. Check the version code in `app/build.gradle.kts`; it is `1` for the first upload.
-5. Upload to internal testing first, walk through onboarding, notification capture and a backup
-   restore on a clean install.
-6. If the account is new to Play, check whether the current closed-testing requirement applies
-   before booking a production release date.
-
-## Building the release bundle
-
-The upload key and its passwords live outside the repo, in `~/.config/tameki/`
-(`upload-keystore.p12` and `release.env`, both mode 600). Run `scripts/release.sh` to build
-`app/build/outputs/bundle/release/app-release.aab`. Enroll in Play App Signing on the first
-upload: Google keeps the app signing key, so a lost upload key can be reset through Play support.
-Keep an offline copy of `~/.config/tameki/` anyway. Bump `versionCode` in `app/build.gradle.kts`
-before every upload.
+4. `versionCode` in `app/build.gradle.kts` is `5` and `versionName` is `0.2.0`. Bump the code before every upload, add `changelogs/<versionCode>.txt` for en-US and it-IT, and update the version named in `README.md`, `README.it.md` and `PRODUCT.md`.
+5. On a clean install, walk through onboarding, notification capture, a receipt scan and a backup restore.
+6. The app is in closed testing. Check whether Google's current closed-testing requirement still applies before booking a production release.

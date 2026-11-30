@@ -22,3 +22,4 @@ Each record describes:
 - Every major architectural shift is tracked in version control.
 - Agents reading this repository can inspect historical decisions to avoid
   re-proposing already evaluated or superseded designs.
+- Numbers are not a gapless sequence. 0002 was never written.

@@ -11,7 +11,7 @@ Hi! I need testers for Tameki, an Android app for expenses and subscriptions.
 
 - Shows what you can still spend this month, and where you could save (unused subscriptions, annual plans, price increases).
 - Everything stays on the phone: no account, no server, no ads, no tracking.
-- Open source (GPL-3.0), Italian and English.
+- Open source (GPL-3.0). English, Italian, Spanish, Croatian and Serbian. Needs Android 12 or later.
 
 To join:
 1. Join the group: https://groups.google.com/g/tameki-testers
@@ -31,7 +31,7 @@ Same body as above, without the "test your app back" line, plus one sentence on 
 ## X — English
 
 Building Tameki: a calm, open-source Android app for expenses and subscriptions.
-On-device only, no account, no ads.
+On-device only, no account, no ads. Android 12 or later.
 
 Google needs 12 testers for 14 days before launch. Got an Android phone? 🌱
 github.com/antomanc/tameki
@@ -39,7 +39,7 @@ github.com/antomanc/tameki
 ## X — Italiano
 
 Sto per lanciare Tameki: un'app Android open source per spese e abbonamenti.
-Tutto resta sul telefono: niente account, niente pubblicità.
+Tutto resta sul telefono: niente account, niente pubblicità. Serve Android 12 o successivo.
 
 Per pubblicarla Google chiede 12 tester per 14 giorni. Hai un Android? Mi dai una mano? 🌱
 github.com/antomanc/tameki
@@ -48,7 +48,7 @@ github.com/antomanc/tameki
 
 Ciao! Ho fatto un'app per tenere traccia di spese e abbonamenti, si chiama Tameki.
 Per pubblicarla sul Play Store Google vuole che almeno 12 persone la provino per 14 giorni.
-Ti va di aiutarmi? Ti bastano due minuti:
+Ti va di aiutarmi? Serve Android 12 o successivo. Ti bastano due minuti:
 1. entra in questo gruppo con il tuo account Google: https://groups.google.com/g/tameki-testers
 2. apri questo link e installa l'app: https://play.google.com/apps/testing/dev.antomanc.tameki
 3. tienila installata per 14 giorni e aprila ogni tanto.

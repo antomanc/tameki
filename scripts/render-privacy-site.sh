@@ -14,8 +14,12 @@ site = Path("site")
 site.mkdir(parents=True, exist_ok=True)
 raw = md_path.read_text(encoding="utf-8")
 
-# Drop the leading H1; the page title carries the brand.
+updated = re.search(r"^Last updated:\s*(.+)$", raw, re.M)
+header_updated = updated.group(1).strip() if updated else "unknown"
+
+# Drop the leading H1; the page title carries the brand. The date is the header line.
 body_md = re.sub(r"^#\s+.*\n+", "", raw, count=1)
+body_md = re.sub(r"^Last updated:.*\n+", "", body_md, count=1, flags=re.M)
 # Promote locale H2 sections and keep the rest.
 body_html = markdown.markdown(
     body_md,
@@ -133,7 +137,7 @@ privacy = f"""<!DOCTYPE html>
   <a class="skip" href="#content">Skip to content</a>
   <header>
     <a class="brand" href="index.html">Tameki</a>
-    <p>Privacy policy · Last updated 18 November 2026</p>
+    <p>Privacy policy · Last updated {header_updated}</p>
   </header>
   <main id="content">
 {body_html}

@@ -17,7 +17,8 @@ Un'app Android offline per spese e abbonamenti, che mostra dove puoi risparmiare
 
 Tameki tiene spese e abbonamenti in un unico posto, mostra quanto resta da spendere questo mese
 e indica gli abbonamenti e le abitudini che conviene tagliare. Tutto gira sul telefono: nessun account,
-nessun server, nessuna chiave API. Inglese e italiano, tema chiaro e scuro. Software libero sotto GPL-3.0.
+nessun server, nessuna chiave API. Inglese, italiano, spagnolo, croato e serbo, tema chiaro e scuro.
+Software libero sotto GPL-3.0.
 
 <p align="center">
   <img src="fastlane/metadata/android/it-IT/images/phoneScreenshots/1_today.png" width="200" alt="La schermata Oggi in tema chiaro, con il budget rimasto per il mese e le spese recenti">
@@ -31,13 +32,13 @@ nessun server, nessuna chiave API. Inglese e italiano, tema chiaro e scuro. Soft
 
 Tameki richiede Android 12 o successivo.
 
-**Da GitHub:** scarica `tameki-0.1.0.apk` dalla [release più recente](https://github.com/antomanc/tameki/releases/latest)
-e aprila. È una build di anteprima. Per ricevere gli aggiornamenti in automatico puoi aggiungere
-`https://github.com/antomanc/tameki` a [Obtainium](https://github.com/ImranR98/Obtainium) (attiva
-le pre-release finché l'unica release è un'anteprima).
+**Da GitHub:** scarica l'APK dalla [release più recente](https://github.com/antomanc/tameki/releases/latest)
+e aprila. La versione attuale è la 0.2.0. È una build di anteprima. Per ricevere gli aggiornamenti
+in automatico puoi aggiungere `https://github.com/antomanc/tameki` a [Obtainium](https://github.com/ImranR98/Obtainium)
+(attiva le pre-release finché una release è segnata come pre-release).
 
 - Play Protect può bloccare l'installazione in alcuni Paesi, perché Tameki può chiedere
-  in modo facoltativo l'accesso alle notifiche. `adb install tameki-0.1.0.apk` funziona.
+  in modo facoltativo l'accesso alle notifiche. `adb install` di quell'APK funziona.
 - L'APK è firmata con la chiave di upload dello sviluppatore. La build di Google Play è firmata
   in modo diverso, quindi per passare dall'una all'altra bisogna disinstallare prima. Esporta un
   backup da Impostazioni prima di farlo.
@@ -53,10 +54,16 @@ Le segnalazioni vanno nelle [Issues](https://github.com/antomanc/tameki/issues).
 - Aggiunta rapida con numpad e categorie suggerite: importo, un tocco sulla categoria, salva.
 - Conti, categorie, note e trasferimenti. Movimenti in più valute con una valuta di base; i cambi
   di riferimento BCE vengono scaricati solo quando servono, e un cambio inserito a mano ha sempre la
-  precedenza.
+  precedenza. Se conosci l'importo addebitato davvero sul conto, i totali usano quello; altrimenti
+  la stima di quel giorno.
+- Un rimborso si collega alla spesa. Conta nel mese in cui i soldi tornano, e non è trattato come
+  una nuova entrata. La riga si legge come rimborso, e la spesa mostra quanto resta.
 - Elenco dei movimenti raggruppato per giorno con i totali, ricerca e filtri per periodo, categoria,
-  conto, origine e tag.
-- Divisioni e tag sono conservati e filtrabili, ma la v1 non ha un editor: arrivano da import CSV,
+  conto, origine e tag. Prima di salvare un pagamento catturato, Tameki cerca un movimento che
+  probabilmente ripete e ti lascia confrontarli.
+- Confronta un conto con la data di un estratto: il saldo che risulta dai movimenti, quanti sono
+  stati contati con una stima, e i 30 giorni che finiscono in quella data.
+- Divisioni e tag sono conservati e filtrabili, ma non c'è un editor: arrivano da import CSV,
   automazione o backup. Le sottocategorie non sono ancora esposte nell'interfaccia.
 
 **Abbonamenti e bollette**
@@ -68,29 +75,39 @@ Le segnalazioni vanno nelle [Issues](https://github.com/antomanc/tameki/issues).
   inserito.
 - Un voto "ne vale la pena?" (ne vale la pena, va bene, poco usato, mai usato). La revisione torna
   dopo 90 giorni, così un piano che hai smesso di usare non va avanti da solo.
-- Link per disdire per ogni abbonamento e registrazione automatica facoltativa di ogni addebito.
+- Un piano può essere diviso tra più persone; i totali mensili e annuali usano la tua quota.
+- Tameki può suggerire un abbonamento da addebiti mensili ripetuti. Non salva nulla finché non confermi.
+- Link per disdire per ogni abbonamento. Aprirlo non cambia nulla; l'app chiede poi se hai disdetto.
+  Puoi chiudere il piano, oppure tenere un ultimo addebito in calendario. Registrazione automatica
+  facoltativa di ogni addebito.
 
 **Risparmia**
 - Occasioni ordinate per importo annuo stimato: abbonamenti non usati o usati poco, servizi che si
   sovrappongono, piani annuali, aumenti di prezzo, prove in procinto di diventare a pagamento, picchi
   di una categoria rispetto alla tua media, piccole spese frequenti proiettate sull'anno.
-- Budget con barra del ritmo, obiettivi di risparmio e barre della spesa degli ultimi sei mesi. Le
-  stime sono indicate come stime, e un risparmio compare solo quando i dati lo sostengono.
+- Budget con barra del ritmo, obiettivi di risparmio e barre della spesa degli ultimi sei mesi. Una
+  serie di giorni senza spese è un incoraggiamento, senza un importo. Le stime sono indicate come
+  stime, e un risparmio compare solo quando i dati lo sostengono. Un'occasione può mostrare il
+  conto dietro la cifra annua.
 
 **Scontrini**
-- Allega la foto di uno scontrino a un movimento e leggila sul dispositivo: riconoscimento del testo
-  di ML Kit, Gemini Nano dove il telefono lo supporta, poi un parser euristico. Importo, data,
-  esercente e righe arrivano come bozza da correggere prima di salvare.
+- Allega uno scontrino a un movimento e leggilo sul dispositivo: Gemini Nano dove il telefono lo
+  supporta, altrimenti il riconoscimento del testo di ML Kit, poi un parser euristico. Importo, data,
+  esercente e righe arrivano come bozza da correggere prima di salvare. La scansione usa lo scanner
+  documenti di Play services e non chiede il permesso della fotocamera; se lo scanner manca, scegli
+  una foto.
 
 **AI senza chiavi API**
 - L'app parla un formato JSON documentato ([docs/ai-format.md](docs/ai-format.md)). Copia un prompt
   pronto, incolla la risposta del chatbot, guarda l'anteprima di ciò che verrà importato. Condividere
   testo o un'immagine con Tameki funziona allo stesso modo. L'app non invia nulla a un servizio AI.
+  I prompt sono in italiano quando la lingua dell'app è l'italiano, e in inglese per ogni altra lingua.
 
 **Automazione e inserimento rapido**
 - Deep link `tameki://add?...` e un'azione intent per Tasker, scorciatoie e assistenti. Per
-  impostazione predefinita aprono il foglio già compilato; i salvataggi silenziosi restano spenti
-  finché non li consenti ([docs/automation.md](docs/automation.md)).
+  impostazione predefinita aprono il foglio già compilato; i salvataggi senza conferma restano spenti
+  finché non attivi «Consenti salvataggi automatici» in Impostazioni → Automazioni
+  ([docs/automation.md](docs/automation.md)).
 - Due widget sulla home (aggiunta rapida e riepilogo del mese), un riquadro nelle Impostazioni rapide
   e scorciatoie dell'app.
 - Cattura facoltativa delle notifiche di pagamento: legge le notifiche delle app di banca e dei
@@ -102,18 +119,22 @@ Le segnalazioni vanno nelle [Issues](https://github.com/antomanc/tameki/issues).
 Nessun account, nessuna analitica, nessuna pubblicità. Il database resta nello spazio privato
 dell'app.
 
-- La rete serve solo per i cambi di riferimento BCE (quando usi una valuta diversa da quella di base)
-  e per il download del modello Gemini Nano gestito dal sistema. Tutto il resto funziona offline.
+- La rete serve per i cambi di riferimento BCE (quando usi una valuta diversa da quella di base)
+  e per i download dei modelli di Play services: Gemini Nano, riconoscimento del testo e scanner
+  documenti. Quelle richieste non includono i tuoi movimenti. Tutto il resto funziona offline.
 - Backup e ripristino cifrati con una password che scegli tu, manuali o programmati su una cartella
-  che scegli. Importazione CSV con mappatura delle colonne, esportazione CSV e JSON.
-- Blocco facoltativo con impronta digitale.
+  che scegli. Importazione CSV con mappatura delle colonne, esportazione CSV e JSON. Il backup
+  automatico di Android per questa app è spento.
+- Blocco facoltativo con impronta, oppure con il PIN o la sequenza del telefono. Puoi nascondere i
+  saldi all'apertura; con loro si nasconde anche lo screenshot dei recenti.
 
 Informativa completa: [privacy policy di Tameki](https://antomanc.github.io/tameki/privacy.html),
-linkata anche dentro l'app (Impostazioni → Informazioni su).
+linkata anche dentro l'app (Impostazioni → Informazioni).
 
 ## Compilazione
 
-Servono JDK 21 e un Android SDK con la piattaforma 36.
+Servono JDK 21 e un Android SDK. L'app compila contro la piattaforma 37, ha come target la 36 e
+richiede Android 12 (API 31).
 
 ```bash
 export ANDROID_HOME="$HOME/Android/Sdk"   # oppure imposta sdk.dir in local.properties
@@ -144,9 +165,10 @@ va distribuita. Keystore e configurazione locale sono esclusi da Git.
 
 Le decisioni che meritano un test vivono in `core:model` come funzioni pure. Il tempo arriva da un
 `java.time.Clock` iniettato, ogni capacità esterna sta dietro un'interfaccia e le feature non
-dipendono l'una dall'altra. Ogni schermata ha screenshot Roborazzi (chiaro, scuro, font al 200%)
-registrati a ogni esecuzione dei test unitari, e un badge o una chip che perde la sua etichetta
-TalkBack fa fallire la build.
+dipendono l'una dall'altra. I test Roborazzi registrano un PNG per schermata (chiaro, scuro, e font
+al 200% dove quella schermata lo ha) in `build/outputs/roborazzi` a ogni esecuzione dei test
+unitari. La CI carica quei file e non fallisce se un'immagine cambia. Alcuni test di semantica
+fanno fallire la build se una chip o un importo perde l'etichetta che TalkBack deve leggere.
 
 ## Contribuire
 
@@ -156,12 +178,13 @@ altri dati personali da log e screenshot.
 
 Per una modifica sostanziosa, apri prima un'issue per discutere il perimetro. Tieni le pull request
 focalizzate e lancia `scripts/verify.sh` prima di considerare il lavoro finito. Le modifiche alla UI
-devono includere i riferimenti Roborazzi aggiornati e un controllo su un dispositivo o emulatore in
-esecuzione. Le traduzioni vivono in `res/values/strings.xml` (inglese) e
-`res/values-it/strings.xml` (italiano) di ciascun modulo.
+vanno guardate nei nuovi PNG Roborazzi (sono output di build, non file da committare) e controllate
+su un dispositivo o emulatore in esecuzione. Le traduzioni vivono in `res/values/strings.xml`
+(inglese) e in `values-it`, `values-es`, `values-hr` e `values-sr` di ciascun modulo. Una stringa
+nuova serve in tutte e cinque.
 
 Altro: [PRODUCT.md](PRODUCT.md) e [DESIGN.md](DESIGN.md) (perimetro e regole di design),
-[AGENTS.md](AGENTS.md) (confini dei moduli e convenzioni), [docs/](docs).
+[AGENTS.md](AGENTS.md) (confini dei moduli e convenzioni), [docs/README.md](docs/README.md).
 
 ## Crediti
 

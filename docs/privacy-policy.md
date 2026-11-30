@@ -1,6 +1,6 @@
 # Tameki privacy policy
 
-Last updated: 18 November 2026
+Last updated: 30 November 2026
 
 ## Italiano
 
@@ -29,18 +29,22 @@ inviati a noi.
 
 ### Rete
 
-L'app usa la rete in due casi soltanto.
+L'app usa la rete in tre casi. Nessuna di queste richieste manda movimenti, importi o un
+identificativo dell'app.
 
 1. **Cambi di riferimento BCE.** Quando converti un importo in una valuta diversa da quella di
    base, Tameki chiede i tassi giornalieri a `api.frankfurter.dev`, che pubblica i tassi di
    riferimento della Banca Centrale Europea. La richiesta chiede i tassi in euro della BCE e, per
-   un movimento passato, l'intervallo di date del mese che serve, più la settimana prima; come ogni richiesta HTTP, il
-   server vede l'indirizzo IP da cui arriva. I tassi ricevuti vengono
-   salvati sul telefono e riusati.
+   un movimento passato, l'intervallo di date del mese che serve, più la settimana prima. Come ogni
+   richiesta HTTP, il server vede l'indirizzo IP da cui arriva. I tassi ricevuti vengono salvati
+   sul telefono e riusati.
 2. **Modello Gemini Nano.** Sui dispositivi che lo supportano, la lettura degli scontrini può usare
    il modello Gemini Nano. Il download e l'esecuzione del modello sono gestiti dal sistema
    (Google Play services), secondo i termini di Google. Lo scontrino e il testo riconosciuto
    restano sul telefono.
+3. **Modelli di lettura.** Il riconoscimento del testo e lo scanner documenti arrivano da Google
+   Play services e non sono dentro l'APK. Al primo uso Play services può scaricare il modello
+   corrispondente. Testo e immagine restano sul telefono.
 
 Nient'altro esce dall'app senza un tuo gesto esplicito, come esportare un file o condividerlo.
 
@@ -59,13 +63,17 @@ consenso separato di sistema. Quando è attivo:
 
 ### Fotocamera e foto
 
-La fotocamera e l'accesso alle foto servono solo per allegare uno scontrino a una spesa. Le
-immagini vengono lette sul dispositivo e non vengono caricate su alcun server.
+Per allegare uno scontrino Tameki apre lo scanner documenti di Google Play services. L'app non
+chiede il permesso Fotocamera e non dichiara l'accesso alle foto. Se lo scanner non è disponibile,
+scegli un'immagine con il selettore di sistema. L'immagine resta nell'archivio privato dell'app e
+non viene caricata su un server di Tameki.
 
 ### Backup ed esportazioni
 
-Il backup è cifrato con AES-256-GCM e una password scelta da te, derivata con PBKDF2-HMAC-SHA256.
-Senza quella password il file non si apre e nessuno, nemmeno lo sviluppatore, può recuperarla. Il
+Il backup automatico di Android per Tameki è disattivato: il database e le impostazioni non entrano
+nel backup Google del telefono. Il backup che crei tu è cifrato con AES-256-GCM e una password
+scelta da te, derivata con PBKDF2-HMAC-SHA256. Senza quella password il file non si apre e
+nessuno, nemmeno lo sviluppatore, può recuperarla. Il
 file cifrato finisce dove decidi tu (una cartella, un servizio di sincronizzazione, un'altra app).
 L'esportazione CSV e JSON produce file leggibili che escono dall'app solo quando li condividi.
 
@@ -79,9 +87,10 @@ sue regole sulla privacy. Tameki non manda nulla a ChatGPT, Claude, Gemini o alt
 ### Permessi richiesti
 
 - Notifiche: per i promemoria dei rinnovi e per l'avviso "Aggiunto dall'automazione · Annulla".
-- Fotocamera: solo per fotografare uno scontrino.
-- Accesso biometrico: per il blocco facoltativo dell'app.
-- Internet: solo per i cambi BCE e per il download del modello gestito dal sistema.
+- Accesso biometrico: per il blocco facoltativo. Se il telefono non ha una biometria forte, il
+  sistema può chiedere il PIN o la sequenza di sblocco.
+- Internet: per i cambi BCE e per i download dei modelli gestiti da Play services (Gemini Nano,
+  riconoscimento del testo, scanner documenti).
 - Accesso alle notifiche: facoltativo, come descritto sopra.
 
 ### Conservazione e cancellazione
@@ -125,16 +134,20 @@ This data lives in the app's private database. No other app can read it, and it 
 
 ### Network
 
-The app uses the network in two cases only.
+The app uses the network in three cases. None of these requests sends transactions, amounts or an
+app identifier.
 
 1. **ECB reference rates.** When you convert an amount into a currency other than your base one,
    Tameki asks `api.frankfurter.dev` for the daily rates, which republish the European Central Bank
    reference rates. The request asks for the ECB euro rates and, for a past movement, the date
-   range of the month it needs plus the week before it; like every HTTP request, the server sees the IP address it comes
-   from. The rates are stored on the phone and reused.
+   range of the month it needs plus the week before it. Like every HTTP request, the server sees
+   the IP address it comes from. The rates are stored on the phone and reused.
 2. **Gemini Nano model.** On devices that support it, receipt reading can use Gemini Nano. The
    model download and execution are handled by the system (Google Play services) under Google's
    terms. The receipt and the recognised text stay on the phone.
+3. **Reading models.** Text recognition and the document scanner come from Google Play services and
+   are not inside the APK. On first use, Play services may download the matching model. The text
+   and the image stay on the phone.
 
 Nothing else leaves the app without an explicit action from you, such as exporting or sharing a
 file.
@@ -154,14 +167,17 @@ separate consent. While it is on:
 
 ### Camera and photos
 
-The camera and photo access exist only to attach a receipt to an expense. Images are read on the
-device and are not uploaded anywhere.
+To attach a receipt, Tameki opens the Google Play services document scanner. The app does not ask
+for the camera permission and does not declare photo access. If the scanner is unavailable, you
+pick an image with the system picker. The image stays in the app's private storage and is not
+uploaded to a Tameki server.
 
 ### Backups and exports
 
-Backups are encrypted with AES-256-GCM and a password you choose, derived with
-PBKDF2-HMAC-SHA256. Without that password the file does not open, and nobody, the developer
-included, can recover it. The encrypted file goes wherever you decide (a folder, a sync service,
+Android's automatic backup of Tameki is off: the database and settings are not included in the
+phone's Google backup. A backup you create is encrypted with AES-256-GCM and a password you
+choose, derived with PBKDF2-HMAC-SHA256. Without that password the file does not open, and nobody,
+the developer included, can recover it. The encrypted file goes wherever you decide (a folder, a sync service,
 another app). CSV and JSON exports are readable files that leave the app only when you share them.
 
 ### AI features
@@ -174,9 +190,10 @@ terms. Tameki sends nothing to ChatGPT, Claude, Gemini or anyone else.
 ### Permissions
 
 - Notifications: renewal reminders and the "Added by automation · Undo" notice.
-- Camera: only to photograph a receipt.
-- Biometric access: for the optional app lock.
-- Internet: only for ECB rates and the system-managed model download.
+- Biometric access: for the optional app lock. If the phone has no strong biometric, the system can
+  ask for the device PIN or pattern.
+- Internet: ECB rates and the Play services model downloads (Gemini Nano, text recognition, the
+  document scanner).
 - Notification access: optional, as described above.
 
 ### Retention and deletion

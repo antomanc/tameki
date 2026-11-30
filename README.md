@@ -17,7 +17,8 @@ An offline Android app for expenses and subscriptions that shows where you can s
 
 Tameki keeps your expenses and subscriptions in one place, shows what is left to spend this month,
 and points at the subscriptions and habits worth cutting. Everything runs on the phone: no account,
-no server, no API keys. English and Italian, light and dark theme. Free software under GPL-3.0.
+no server, no API keys. English, Italian, Spanish, Croatian and Serbian, light and dark theme.
+Free software under GPL-3.0.
 
 <p align="center">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1_today.png" width="200" alt="The Today screen in light theme, with the budget left for the month and recent expenses">
@@ -31,13 +32,13 @@ no server, no API keys. English and Italian, light and dark theme. Free software
 
 Tameki needs Android 12 or later.
 
-**From GitHub:** download `tameki-0.1.0.apk` from the [latest release](https://github.com/antomanc/tameki/releases/latest)
-and open it. This is a preview build. To get updates automatically you can add
+**From GitHub:** download the APK from the [latest release](https://github.com/antomanc/tameki/releases/latest)
+and open it. The current version is 0.2.0. This is a preview build. To get updates automatically you can add
 `https://github.com/antomanc/tameki` to [Obtainium](https://github.com/ImranR98/Obtainium) (turn on
-pre-releases while the only release is a preview).
+pre-releases while a release is marked as a pre-release).
 
 - Play Protect may block the install in some countries, because Tameki can optionally ask for
-  notification access. `adb install tameki-0.1.0.apk` works.
+  notification access. `adb install` of that APK works.
 - The APK is signed with the developer's upload key. The Google Play build is signed differently, so
   switching between the two means uninstalling first. Export a backup from Settings before you do.
 
@@ -52,9 +53,16 @@ Feedback goes in [Issues](https://github.com/antomanc/tameki/issues).
 - Quick-add sheet with a numpad and suggested categories: amount, one category tap, save.
 - Accounts, categories, notes and transfers. Multi-currency entries with a base currency; ECB
   reference rates are fetched only when needed, and a rate you enter yourself always wins.
+  When you know the amount the account was actually charged, totals use that; otherwise they use
+  the estimate for that day.
+- A refund links to its expense. It counts in the month the money comes back, and it is not treated
+  as new income. The row reads as a refund, and the expense shows what is left.
 - Activity list grouped by day with totals, search and filters by period, category, account, source
-  and tag.
-- Splits and tags are stored and filterable, but v1 has no editor for them: they arrive through CSV
+  and tag. Before a captured payment is saved, Tameki looks for a movement it likely repeats and
+  lets you compare them.
+- Check an account against a statement date: the balance the books imply, how many movements used
+  an estimate, and the 30 days ending on that date.
+- Splits and tags are stored and filterable, but there is no editor for them: they arrive through CSV
   import, automation or a backup. Subcategories are not exposed in the UI yet.
 
 **Subscriptions and bills**
@@ -64,24 +72,32 @@ Feedback goes in [Issues](https://github.com/antomanc/tameki/issues).
 - Price history, a flag when a price went up, and the annual plan price when you entered it.
 - An "is it worth it?" rating (love, ok, rarely, unused). The review comes back after 90 days, so a
   plan you stopped using does not run on autopilot.
-- Cancel link per subscription and optional automatic logging of each charge.
+- A plan can be split across people; monthly and yearly totals use your share.
+- Tameki can suggest a subscription from repeated monthly charges. Nothing is saved until you confirm.
+- Cancel link per subscription. Opening it changes nothing; the app then asks whether you cancelled.
+  You can close the plan, or keep one last charge on the calendar. Optional automatic logging of
+  each charge.
 
 **Savings**
 - Ranked opportunities with an estimated yearly amount: unused or rarely used subscriptions,
   overlapping services, annual plans, price increases, trials about to convert, category spikes
   against your own average, small frequent purchases projected over a year.
-- Budgets with a pace bar, savings goals, and six-month spending bars. Estimates are labelled as
-  estimates, and a saving only appears when the data supports it.
+- Budgets with a pace bar, savings goals, and six-month spending bars. A run of days without spending
+  is noted as encouragement, with no amount attached. Estimates are labelled as
+  estimates, and a saving only appears when the data supports it. An opportunity can show the
+  arithmetic behind its yearly figure.
 
 **Receipts**
-- Attach a receipt photo to a transaction and read it on the device: ML Kit text recognition, Gemini
-  Nano where the phone supports it, then a heuristic parser. Amount, date, merchant and line items
-  come as a draft you correct before saving.
+- Attach a receipt to a transaction and read it on the device: Gemini Nano where the phone supports
+  it, otherwise ML Kit text recognition, then a heuristic parser. Amount, date, merchant and line items
+  come as a draft you correct before saving. Scanning uses the Play services document scanner and
+  does not ask for the camera permission; if that scanner is missing, you pick a photo instead.
 
 **AI without API keys**
 - The app speaks a documented JSON format ([docs/ai-format.md](docs/ai-format.md)). Copy a ready
   prompt, paste your chatbot's answer back, preview what will be imported. Sharing text or an image
-  to Tameki works too. Nothing is sent to an AI service by the app.
+  to Tameki works too. Nothing is sent to an AI service by the app. Prompts are Italian when the
+  app language is Italian, and English for every other language.
 
 **Automation and quick entry**
 - `tameki://add?...` deep links and an intent action for Tasker, shortcuts and assistants. By default
@@ -95,18 +111,21 @@ Feedback goes in [Issues](https://github.com/antomanc/tameki/issues).
 
 No account, no analytics, no ads. The database stays in the app's private storage.
 
-- The network is used only for ECB reference rates (when you use a currency other than your base one)
-  and for the system-managed Gemini Nano model download. Everything else works offline.
+- The network is used for ECB reference rates (when you use a currency other than your base one)
+  and for Play services model downloads: Gemini Nano, text recognition and the document scanner.
+  Those requests do not include your transactions. Everything else works offline.
 - Encrypted backup and restore with a password you choose, manual or scheduled to a folder you pick.
-  CSV import with column mapping, CSV and JSON export.
-- Optional fingerprint lock.
+  CSV import with column mapping, CSV and JSON export. Android's own backup of this app is off.
+- Optional lock with a fingerprint, or with the device PIN or pattern. You can hide balances when
+  Tameki opens; the recents screenshot is hidden with them.
 
 Full policy: [Tameki privacy policy](https://antomanc.github.io/tameki/privacy.html), also linked
 inside the app (Settings → About).
 
 ## Building
 
-You need JDK 21 and an Android SDK with platform 36.
+You need JDK 21 and an Android SDK. The app compiles against platform 37, targets 36, and requires
+Android 12 (API 31).
 
 ```bash
 export ANDROID_HOME="$HOME/Android/Sdk"   # or set sdk.dir in local.properties
@@ -137,8 +156,10 @@ distributed. Keystores and local configuration are excluded from Git.
 
 Decisions that need a test live in `core:model` as pure functions. Time comes from an injected
 `java.time.Clock`, every external capability sits behind an interface, and features never depend on
-each other. Every screen has Roborazzi screenshots (light, dark, 200% font) recorded on each unit-test
-run, and a badge or chip that loses its TalkBack label fails the build.
+each other. Roborazzi tests record a PNG per screen (light, dark, and 200% font where that screen
+has one) under `build/outputs/roborazzi` on each unit-test run. CI uploads those files and does not
+fail when a picture changes. A few semantics tests do fail the build if a chip or an amount loses
+the label TalkBack should speak.
 
 ## Contributing
 
@@ -147,12 +168,13 @@ Android version, device, app version and the steps to reproduce, and remove amou
 personal data from logs and screenshots.
 
 For a substantial change, open an issue first to discuss scope. Keep pull requests focused and run
-`scripts/verify.sh` before calling work done. UI changes should include updated Roborazzi references
-and a check on a running device or emulator. Translations live in each module's
-`res/values/strings.xml` (English) and `res/values-it/strings.xml` (Italian).
+`scripts/verify.sh` before calling work done. UI changes need a look at the new Roborazzi PNGs
+(they are build output, not files to commit) and a check on a running device or emulator.
+Translations live in each module's `res/values/strings.xml` (English) and in
+`values-it`, `values-es`, `values-hr` and `values-sr`. A new string needs all five.
 
 More: [PRODUCT.md](PRODUCT.md) and [DESIGN.md](DESIGN.md) (scope and design rules),
-[AGENTS.md](AGENTS.md) (module boundaries and conventions), [docs/](docs).
+[AGENTS.md](AGENTS.md) (module boundaries and conventions), [docs/README.md](docs/README.md).
 
 ## Credits
 
