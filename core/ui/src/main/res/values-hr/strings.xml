@@ -82,4 +82,6 @@
     <string name="ui_refund_of">Povrat · %1$s</string>
     <string name="ui_refund">Povrat</string>
     <string name="ui_money_change_sign_symbol">±</string>
+    <string name="ui_amount_charged">Naplaćeno %1$s</string>
+    <string name="ui_amount_credited">Uplaćeno %1$s</string>
 </resources>

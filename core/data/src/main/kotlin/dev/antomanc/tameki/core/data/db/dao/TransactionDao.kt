@@ -40,6 +40,9 @@ data class DayTotalRow(
     val kind: String,
     val currency: String,
     val totalMinor: Long,
+    val chargedSplitId: Long?,
+    @androidx.room.Relation(parentColumn = "chargedSplitId", entityColumn = "transactionId")
+    val splits: List<TransactionSplitEntity>,
 )
 
 @Dao
@@ -120,11 +123,17 @@ interface TransactionDao {
         transfersToFix: Boolean,
     ): PagingSource<Int, TransactionAggregate>
 
+    @Transaction
     @Query(
         """
-        SELECT substr(t.occurredAt, 1, 10) AS day, t.kind AS kind, t.currency AS currency,
+        SELECT substr(t.occurredAt, 1, 10) AS day, t.kind AS kind,
+               COALESCE(t.chargedCurrency, t.currency) AS currency,
+               CASE WHEN :categoryId IS NOT NULL AND t.chargedAmountMinor IS NOT NULL
+                    AND EXISTS (SELECT 1 FROM transaction_splits s WHERE s.transactionId = t.id)
+                    THEN t.id END AS chargedSplitId,
                SUM(
                  CASE
+                   WHEN t.chargedAmountMinor IS NOT NULL THEN t.chargedAmountMinor
                    WHEN :categoryId IS NULL THEN t.amountMinor
                    WHEN EXISTS (
                      SELECT 1 FROM transaction_splits s0 WHERE s0.transactionId = t.id
@@ -159,7 +168,7 @@ interface TransactionDao {
             OR t.id IN (SELECT rowid FROM transactions_fts WHERE transactions_fts MATCH :ftsQuery)
           )
           AND (:transfersToFix = 0 OR """ + TRANSFER_NEEDS_FIX + """)
-        GROUP BY day, t.kind, t.currency
+        GROUP BY day, t.kind, COALESCE(t.chargedCurrency, t.currency), chargedSplitId
         ORDER BY day DESC
         """,
     )

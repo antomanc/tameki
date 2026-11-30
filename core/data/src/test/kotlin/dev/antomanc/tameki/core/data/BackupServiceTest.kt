@@ -123,6 +123,24 @@ class BackupServiceTest : DbTestRule() {
     }
 
     @Test
+    fun actualChargeSurvivesRestore() = runTest {
+        val card = accounts.upsert(Account(name = "Card", currency = eur, type = AccountType.CARD))
+        val original = Transaction(
+            kind = TransactionKind.EXPENSE,
+            amount = Money(1000, CurrencyCode("USD")),
+            chargedAmount = Money(930, eur),
+            accountId = card,
+            occurredAt = LocalDateTime.of(2026, 11, 18, 12, 0),
+        )
+        val id = transactions.upsert(original)
+        val file = File(context.cacheDir, "actual-charge.tameki")
+        backup.export(file, password)
+        transactions.delete(id)
+        backup.import(file, password)
+        assertThat(transactions.get(id)).isEqualTo(original.copy(id = id))
+    }
+
+    @Test
     fun aRefundKeepsItsLinkThroughARestore() = runTest {
         val accountId = accounts.upsert(Account(name = "Card", currency = eur, type = AccountType.CARD))
         val expenseId = transactions.upsert(

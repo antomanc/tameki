@@ -141,9 +141,11 @@ class HomeViewModel(
         // A missing rate stays missing: no row invents a converted figure.
         val shown = recentTx.take(RECENT_ROWS)
         // Only the rows Today lists: converting the whole history for five rows was wasted work.
+        val accountCurrencies = accountList.associate { it.id to it.currency }
         val recentConverted = shown.mapNotNull { tx ->
-            if (tx.amount.currency == base) return@mapNotNull null
-            exchangeRates.toBaseOrNull(tx.amount, base, tx.occurredAt.toLocalDate())
+            val currency = accountCurrencies[tx.accountId]?.takeIf { it != tx.amount.currency } ?: base
+            if (tx.chargedAmount != null || tx.amount.currency == currency) return@mapNotNull null
+            exchangeRates.toBaseOrNull(tx.amount, currency, tx.occurredAt.toLocalDate())
                 ?.let { tx.id to it }
         }.toMap()
         val recurringConverted = core.recurrings.mapNotNull { recurring ->
@@ -209,8 +211,14 @@ class HomeViewModel(
                 categoryName = { id -> catById[id]?.resolvedName() },
             )
         }
+        val accountPostings = recentTx.mapNotNull { tx ->
+            if (tx.occurredAt.toLocalDate() > day) return@mapNotNull null
+            val currency = accountCurrencies[tx.accountId]
+            if (tx.kind == TransactionKind.TRANSFER || currency == null) tx
+            else exchangeRates.transactionToBaseOrNull(tx, currency)
+        }
         val accountBalances = AccountBalanceCalculator
-            .compute(accountList, recentTx, through = day)
+            .compute(accountList, accountPostings, through = day)
             .map { HomeAccountBalance(account = it.account, balance = it.balance) }
         HomeUiState(
             loading = false,
@@ -338,7 +346,7 @@ class HomeViewModel(
     ): List<Money> {
         // The same dates the hero converts with: a movement on its own day, a plan on today.
         val amounts = buildList {
-            monthTx.forEach { add(it.amount to it.occurredAt.toLocalDate()) }
+            monthTx.forEach { add(it.accountingAmount to it.occurredAt.toLocalDate()) }
             recurrings.forEach { add(it.amount to day) }
         }
         return sumConvertingDated(amounts, base, exchangeRates).unconverted

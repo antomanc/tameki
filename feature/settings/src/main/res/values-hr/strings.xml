@@ -217,4 +217,5 @@
     <string name="settings_balance_archived_account">%1$s (arhiviran)</string>
     <string name="settings_balance_no_history">Do tog datuma nema zabilježenih transakcija.</string>
     <string name="settings_balance_overflow">Iznos stanja je prevelik za prikaz.</string>
+    <string name="settings_csv_problem_charged_amount">Stvarni je iznos zanemaren</string>
 </resources>

@@ -81,4 +81,6 @@
     <string name="ui_refund_of">Refund · %1$s</string>
     <string name="ui_refund">Refund</string>
     <string name="ui_money_change_sign_symbol">±</string>
+    <string name="ui_amount_charged">Charged %1$s</string>
+    <string name="ui_amount_credited">Credited %1$s</string>
 </resources>

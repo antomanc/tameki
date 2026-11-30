@@ -1,5 +1,7 @@
 package dev.antomanc.tameki.feature.aibridge
 
+import dev.antomanc.tameki.core.model.CurrencyCode
+import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.ai.Problem
 import dev.antomanc.tameki.core.model.ai.ProblemCode
 import dev.antomanc.tameki.core.model.ai.SubscriptionDraft
@@ -15,6 +17,7 @@ import dev.antomanc.tameki.core.model.entity.TransactionKind
 import dev.antomanc.tameki.core.model.entity.TransactionSource
 import dev.antomanc.tameki.core.model.entity.TransferProblem
 import dev.antomanc.tameki.core.model.entity.TransferRules
+import dev.antomanc.tameki.core.model.entity.validChargeFor
 import dev.antomanc.tameki.core.model.recurring.RecurringLifecycle
 import dev.antomanc.tameki.core.model.refund.ImportLinks
 import dev.antomanc.tameki.core.model.refund.ImportRefundLinks
@@ -33,6 +36,7 @@ object AiDraftMapper {
         val problems: List<Problem>,
         /** TRANSFER only: the destination resolved from `to_account`, never guessed. */
         val toAccountId: Long? = null,
+        val accountCurrency: CurrencyCode? = null,
     )
 
     data class ResolvedSubscription(
@@ -91,7 +95,10 @@ object AiDraftMapper {
             null
         }
         problems += transferProblems(draft, accountId, toAccountId, accounts, path)
-        return ResolvedTransaction(draft, categoryId, accountId, problems, toAccountId)
+        return ResolvedTransaction(
+            draft, categoryId, accountId, problems, toAccountId,
+            accounts.firstOrNull { it.id == accountId }?.currency,
+        )
     }
 
     /** Problem codes owned by the transfer rule; recomputed whenever the row's accounts change. */
@@ -172,6 +179,12 @@ object AiDraftMapper {
         return ResolvedSubscription(draft, categoryId, problems)
     }
 
+    fun chargedAmount(resolved: ResolvedTransaction): Money? {
+        val draft = resolved.draft
+        val original = draft.amount ?: return null
+        return draft.chargedAmount?.takeIf { it.validChargeFor(draft.kind, original.currency, resolved.accountCurrency) }
+    }
+
     fun toTransaction(
         resolved: ResolvedTransaction,
         clock: Clock,
@@ -189,6 +202,7 @@ object AiDraftMapper {
         return Transaction(
             kind = resolved.draft.kind,
             amount = amount,
+            chargedAmount = chargedAmount(resolved),
             accountId = accountId,
             toAccountId = if (transfer) resolved.toAccountId else null,
             categoryId = if (transfer) null else resolved.categoryId,

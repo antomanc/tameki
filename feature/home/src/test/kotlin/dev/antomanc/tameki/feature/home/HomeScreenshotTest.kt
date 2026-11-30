@@ -13,6 +13,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.captureRoboImage
+import dev.antomanc.tameki.core.model.CurrencyCode
+import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.ui.theme.TamekiTheme
 import org.junit.Rule
 import org.junit.Test
@@ -65,6 +67,35 @@ class HomeScreenshotTest {
     @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
     @Test
     fun balanceOverflowFont200() = captureBalanceOverflow("font200", false, 2f)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun chargedRowLight() = captureChargedRow("light", false, 1f)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun chargedRowDark() = captureChargedRow("dark", true, 1f)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun chargedRowFont200() = captureChargedRow("font200", false, 2f)
+
+    private fun captureChargedRow(name: String, dark: Boolean, scale: Float) {
+        capture("home_charge_$name", dark, scale, state = chargeState())
+        compose.onNodeWithText("Addebitati", substring = true).assertIsDisplayed()
+    }
+
+    private fun chargeState(): HomeUiState {
+        val state = sampleHomeState()
+        val row = state.recent.first()
+        return HomeUiState(
+            loading = false,
+            recent = listOf(row.copy(transaction = row.transaction.copy(
+                amount = Money(1000, CurrencyCode("USD")),
+                chargedAmount = Money(930, CurrencyCode("EUR")),
+            ))),
+        )
+    }
 
     private fun captureBalanceOverflow(suffix: String, dark: Boolean, fontScale: Float) {
         val account = sampleHomeState().accountBalances.first().copy(balance = null)

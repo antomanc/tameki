@@ -232,6 +232,8 @@ class BackupServiceImpl(
                 recurringId = tx.recurringId,
                 source = tx.source,
                 refundOf = tx.refundOf,
+                chargedAmountMinor = tx.chargedAmountMinor,
+                chargedCurrency = tx.chargedCurrency,
                 splits = splits.map {
                     SplitDto(it.categoryId, it.amountMinor, it.currency, it.note)
                 },
@@ -477,6 +479,8 @@ class BackupServiceImpl(
                     recurringId = tx.recurringId,
                     source = tx.source,
                     refundOf = tx.refundOf,
+                    chargedAmountMinor = tx.chargedAmountMinor,
+                    chargedCurrency = tx.chargedCurrency,
                 ),
             )
             db.transactionDao().upsertSplits(

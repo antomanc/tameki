@@ -304,6 +304,16 @@ class HomeViewModelTest {
             val renewal = state.renewals.single()
             assertThat(renewal.recurring.amount).isEqualTo(Money(1_500, jpy))
             assertThat(renewal.converted).isEqualTo(Money(915, eur))
+            assertThat(state.accountBalances.single().balance).isEqualTo(Money(-915, eur))
+            assertThat(state.hero?.spentThisMonth).isEqualTo(Money(915, eur))
+
+            val actual = Money(930, eur)
+            txs.value = listOf(txs.value.single().copy(chargedAmount = actual))
+            dispatcher.scheduler.advanceUntilIdle()
+            val reconciled = expectMostRecentItem()
+            assertThat(reconciled.accountBalances.single().balance).isEqualTo(actual.negate())
+            assertThat(reconciled.hero?.spentThisMonth).isEqualTo(actual)
+            assertThat(reconciled.recent.single().transaction.chargedAmount).isEqualTo(actual)
             cancelAndIgnoreRemainingEvents()
         }
     }

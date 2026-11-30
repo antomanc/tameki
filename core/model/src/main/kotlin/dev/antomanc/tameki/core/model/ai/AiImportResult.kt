@@ -40,6 +40,7 @@ enum class ProblemCode {
      * [Problem.arg] is the id it named.
      */
     REFUND_LINK_IGNORED,
+    CHARGED_AMOUNT_IGNORED,
 }
 
 data class Problem(

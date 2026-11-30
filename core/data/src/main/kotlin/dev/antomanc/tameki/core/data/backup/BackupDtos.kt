@@ -74,6 +74,8 @@ data class TransactionDto(
     val splits: List<SplitDto> = emptyList(),
     /** INCOME only: the id of the expense this refund gives back (ids are kept on restore). */
     val refundOf: Long? = null,
+    val chargedAmountMinor: Long? = null,
+    val chargedCurrency: String? = null,
 )
 
 @Serializable

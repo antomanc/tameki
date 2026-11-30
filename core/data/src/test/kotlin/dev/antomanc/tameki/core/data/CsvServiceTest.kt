@@ -37,6 +37,28 @@ class CsvServiceTest : DbTestRule() {
     }
 
     @Test
+    fun roundTripsActualChargeAlongsideOriginalAmount() = runTest {
+        val account = accounts.upsert(Account(name = "Card", currency = eur, type = AccountType.CARD))
+        val original = Transaction(
+            kind = TransactionKind.EXPENSE,
+            amount = Money(1000, CurrencyCode("USD")),
+            chargedAmount = Money(930, eur),
+            accountId = account,
+            occurredAt = LocalDateTime.of(2026, 11, 18, 12, 0),
+        )
+        val id = transactions.upsert(original)
+        val file = File(context.cacheDir, "charged.csv")
+        csv.exportTransactions(file)
+        assertThat(file.readLines().first()).endsWith(",charged_amount,charged_currency")
+        transactions.delete(id)
+        val mapping = listOf(CsvColumns.DATE, CsvColumns.AMOUNT, CsvColumns.CURRENCY, CsvColumns.ACCOUNT).associateWith { it }
+        assertThat(csv.importTransactions(file, mapping).imported).isEqualTo(1)
+        val restored = transactions.observe().first().single()
+        assertThat(restored.amount).isEqualTo(original.amount)
+        assertThat(restored.chargedAmount).isEqualTo(original.chargedAmount)
+    }
+
+    @Test
     fun importsItalianBankExport() = runTest {
         accounts.upsert(Account(name = "Carta", currency = eur, type = AccountType.CARD))
         categories.upsert(

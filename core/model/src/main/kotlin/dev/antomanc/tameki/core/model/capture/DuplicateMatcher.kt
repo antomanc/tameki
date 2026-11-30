@@ -21,6 +21,7 @@ data class PendingBooking(
     val occurredAt: LocalDateTime,
     /** TRANSFER only: the destination. Two transfers of one amount to different accounts are two movements. */
     val toAccountId: Long? = null,
+    val chargedAmount: Money? = null,
 )
 
 /**
@@ -58,12 +59,19 @@ object DuplicateMatcher {
         return recorded
             .asSequence()
             .filter { it.id != 0L && it.id !in linked }
-            .filter { it.kind == booking.kind && it.accountId == booking.accountId && it.amount == booking.amount }
+            .filter { it.kind == booking.kind && it.accountId == booking.accountId }
+            .filter {
+                it.amount == booking.amount ||
+                    (booking.kind != TransactionKind.TRANSFER &&
+                        (it.chargedAmount == booking.amount || it.amount == booking.chargedAmount ||
+                            (it.chargedAmount != null && it.chargedAmount == booking.chargedAmount)))
+            }
             .filter { booking.kind != TransactionKind.TRANSFER || it.toAccountId == booking.toAccountId }
             .filter { distance(it.occurredAt, booking.occurredAt) <= window }
             .filter { merchantsMatch(it.merchant, booking.merchant) }
             .sortedWith(
-                compareBy<Transaction> { distance(it.occurredAt, booking.occurredAt) }
+                compareBy<Transaction> { it.amount != booking.amount }
+                    .thenBy { distance(it.occurredAt, booking.occurredAt) }
                     .thenByDescending { it.id },
             )
             .firstOrNull()

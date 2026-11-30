@@ -30,6 +30,7 @@ data class DraftRowUi(
     val date: LocalDate?,
     val problems: List<Problem>,
     val isSubscription: Boolean,
+    val chargedAmount: Money? = null,
 ) {
     val hasBlockingProblem: Boolean
         get() = problems.any { it.code.blocking }

@@ -34,6 +34,7 @@ internal fun localizedProblem(problem: Problem): String {
         }
         ProblemCode.TRANSFER_SAME_ACCOUNT -> stringResource(R.string.ai_problem_transfer_same_account)
         ProblemCode.TRANSFER_CURRENCY_MISMATCH -> stringResource(R.string.ai_problem_transfer_currency, arg)
+        ProblemCode.CHARGED_AMOUNT_IGNORED -> stringResource(R.string.ai_problem_charged_amount)
         ProblemCode.REFUND_LINK_IGNORED -> stringResource(R.string.ai_problem_refund_link, arg)
     }
 }

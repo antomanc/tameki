@@ -49,4 +49,5 @@
     <string name="ai_problem_transfer_currency">Prijenos između različitih valuta: %1$s</string>
     <string name="ai_problem_refund_link">Povrat za „%1$s” nije povezan: uvezeno kao prihod</string>
     <string name="ai_import_failed">Ništa nije uvezeno: pokušaj ponovno</string>
+    <string name="ai_problem_charged_amount">Stvarni je iznos zanemaren</string>
 </resources>

@@ -334,6 +334,7 @@ private fun DraftPreviewRow(
             } else {
                 TransactionRow(
                     title = row.title,
+                    chargedAmount = row.chargedAmount,
                     amount = amount,
                     categoryKey = row.categoryKey,
                     meta = meta,

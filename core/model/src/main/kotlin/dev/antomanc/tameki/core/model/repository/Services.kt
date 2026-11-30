@@ -82,6 +82,8 @@ object CsvColumns {
 
     /** Income only: the [ID] of the expense in the same file this refund gives back. */
     const val REFUND_OF = "refund_of"
+    const val CHARGED_AMOUNT = "charged_amount"
+    const val CHARGED_CURRENCY = "charged_currency"
 }
 
 /** How signed amounts map to expense/income when [CsvColumns.KIND] is absent. */
@@ -140,6 +142,7 @@ enum class CsvProblemKind {
      * currency, more than the expense). Not blocking: the row imports as plain income.
      */
     REFUND_LINK_IGNORED,
+    CHARGED_AMOUNT_IGNORED,
 }
 
 data class CsvParsedRow(
@@ -157,6 +160,7 @@ data class CsvParsedRow(
     val problems: List<CsvProblem> = emptyList(),
     val ref: String? = null,
     val refundOf: String? = null,
+    val chargedAmount: Money? = null,
 )
 
 data class CsvImportPreview(

@@ -27,6 +27,8 @@ internal data class DraftDto(
     val accountHint: String? = null,
     val toAccountHint: String? = null,
     val items: List<ReceiptItemDto> = emptyList(),
+    val chargedAmountMinor: Long? = null,
+    val chargedCurrency: String? = null,
 )
 
 @Serializable
@@ -53,6 +55,8 @@ private fun TransactionDraft.toDto(): DraftDto = DraftDto(
     note = note,
     accountHint = accountHint,
     toAccountHint = toAccountHint,
+    chargedAmountMinor = chargedAmount?.minor,
+    chargedCurrency = chargedAmount?.currency?.value,
     items = items.map {
         ReceiptItemDto(
             name = it.name,
@@ -76,6 +80,11 @@ private fun DraftDto.toDomain(): TransactionDraft = TransactionDraft(
     note = note,
     accountHint = accountHint,
     toAccountHint = toAccountHint,
+    chargedAmount = if (chargedAmountMinor != null && chargedCurrency != null) {
+        Money(chargedAmountMinor, CurrencyCode(chargedCurrency))
+    } else {
+        null
+    },
     items = items.map {
         ReceiptItem(
             name = it.name,

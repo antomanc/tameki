@@ -7,8 +7,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -446,6 +449,25 @@ class ActivityScreenshotTest {
         recorded = DuplicateSide("Esselunga", Money(4_250, CurrencyCode("EUR")), "Ieri · 19:30"),
     )
 
+    private val chargedPrompt = samplePrompt.copy(
+        recorded = samplePrompt.recorded.copy(
+            amount = Money(5000, CurrencyCode("USD")),
+            chargedAmount = samplePrompt.captured.amount,
+        ),
+    )
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun duplicateChargeLight() = captureDuplicate("activity_duplicate_charge_light", false, 1f, chargedPrompt)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun duplicateChargeDark() = captureDuplicate("activity_duplicate_charge_dark", true, 1f, chargedPrompt)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun duplicateChargeFont200() = captureDuplicate("activity_duplicate_charge_font200", false, 2f, chargedPrompt)
+
     private val longAmountPrompt = DuplicatePrompt(
         inboxItemId = 5,
         matchId = 1,
@@ -497,6 +519,52 @@ class ActivityScreenshotTest {
         captureScreenRoboImage("build/outputs/roborazzi/$name.png")
     }
 
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun quickAddChargeLight() = captureQuickAdd("quickadd_charge_light", chargeSheet(), false, 1f)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun quickAddChargeDark() = captureQuickAdd("quickadd_charge_dark", chargeSheet(), true, 1f)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun quickAddChargeFont200() = captureQuickAdd("quickadd_charge_font200", chargeSheet(), false, 2f)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun activityChargeLight() = captureActivity("activity_charge_light", false, 1f, items = chargeRows())
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun activityChargeDark() = captureActivity("activity_charge_dark", true, 1f, items = chargeRows())
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun activityChargeFont200() = captureActivity("activity_charge_font200", false, 2f, items = chargeRows())
+
+    private fun chargeSheet(): QuickAddUiState = sampleQuickAddFilled().copy(
+        currency = CurrencyCode("USD"),
+        accountId = sampleAccounts().first().id,
+        accounts = sampleAccounts(),
+        chargedText = "9,30",
+    )
+
+    private fun chargeRows(): List<ActivityListItem> {
+        return sampleActivityItems().map { item ->
+            if (item is ActivityListItem.Header) return@map item.copy(net = Money(-1855, CurrencyCode("EUR")))
+            if (item !is ActivityListItem.Row) return@map item
+            val actual = item.transaction.id == 10L
+            item.copy(
+                transaction = item.transaction.copy(
+                    amount = Money(1000, CurrencyCode("USD")),
+                    chargedAmount = Money(930, CurrencyCode("EUR")).takeIf { actual },
+                ),
+                converted = Money(925, CurrencyCode("EUR")).takeUnless { actual },
+            )
+        }
+    }
+
     private fun captureQuickAdd(name: String, state: QuickAddUiState, dark: Boolean, fontScale: Float) {
         compose.setContent {
             TamekiTheme(darkTheme = dark, dynamicColor = false, motionEnabled = false) {
@@ -529,6 +597,9 @@ class ActivityScreenshotTest {
             }
         }
         compose.waitForIdle()
+        if (state.chargeCurrency != null) {
+            compose.onNodeWithText("9,30").performScrollTo().assertIsDisplayed()
+        }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
     }
 }

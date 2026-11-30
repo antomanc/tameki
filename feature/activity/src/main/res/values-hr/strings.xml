@@ -101,4 +101,6 @@
     <string name="activity_statement_period">%1$s – %2$s</string>
     <string name="activity_transfer_endpoints">S računa %1$s na račun %2$s</string>
     <string name="activity_transfer_unknown_account">nepoznat račun</string>
+    <string name="activity_charged_amount">Stvarni iznos (%1$s)</string>
+    <string name="activity_charged_invalid">Unesi iznos veći od nule</string>
 </resources>

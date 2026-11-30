@@ -28,6 +28,7 @@ import dev.antomanc.tameki.core.model.entity.Transaction
 import dev.antomanc.tameki.core.model.entity.TransactionKind
 import dev.antomanc.tameki.core.model.entity.TransactionSource
 import dev.antomanc.tameki.core.model.entity.TransferRules
+import dev.antomanc.tameki.core.model.entity.validChargeFor
 import dev.antomanc.tameki.core.model.money.ExchangeRates
 import dev.antomanc.tameki.core.model.money.sumConverting
 import dev.antomanc.tameki.core.model.money.toBaseOrNull
@@ -527,6 +528,9 @@ class ActivityViewModel(
         val transaction = Transaction(
             kind = draft.kind,
             amount = resolved.amount,
+            chargedAmount = draft.chargedAmount?.takeIf {
+                it.validChargeFor(draft.kind, resolved.amount.currency, resolved.account.currency)
+            },
             accountId = resolved.account.id,
             toAccountId = resolved.toAccount?.id,
             categoryId = category?.id,
@@ -537,6 +541,7 @@ class ActivityViewModel(
         )
         val booking = PendingBooking(
             draft.kind, resolved.amount, resolved.account.id, draft.merchant, occurredAt, resolved.toAccount?.id,
+            transaction.chargedAmount,
         )
         return Prepared(booking, transaction)
     }
@@ -728,11 +733,9 @@ class ActivityViewModel(
                         ).joinToString(" · "),
                         income = tx.kind == TransactionKind.INCOME,
                         // The row keeps the original; a known rate adds the base value beside it.
-                        converted = if (tx.amount.currency == base) {
-                            null
-                        } else {
-                            rates.toBaseOrNull(tx.amount, base, date)
-                        },
+                        converted = (account?.currency?.takeIf { it != tx.amount.currency } ?: base)
+                            .takeIf { tx.chargedAmount == null && it != tx.amount.currency }
+                            ?.let { rates.toBaseOrNull(tx.amount, it, date) },
                         accountTransfer = transfer,
                         transferProblem = TransferRules.problemOf(tx, ledger),
                         refund = tx.refundOf?.takeIf { tx.kind == TransactionKind.INCOME }?.let { target ->

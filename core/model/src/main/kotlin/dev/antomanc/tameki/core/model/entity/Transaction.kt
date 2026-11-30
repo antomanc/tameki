@@ -1,5 +1,6 @@
 package dev.antomanc.tameki.core.model.entity
 
+import dev.antomanc.tameki.core.model.CurrencyCode
 import dev.antomanc.tameki.core.model.Money
 import java.time.LocalDateTime
 
@@ -66,4 +67,15 @@ data class Transaction(
      * refunds of one expense never count for more than its amount (`refund.RefundRules`).
      */
     val refundOf: Long? = null,
-)
+    /** The actual account posting, when the original was in a different currency. */
+    val chargedAmount: Money? = null,
+) {
+    val accountingAmount: Money get() = chargedAmount ?: amount
+}
+
+fun Money.validChargeFor(
+    kind: TransactionKind,
+    originalCurrency: CurrencyCode,
+    accountCurrency: CurrencyCode?,
+): Boolean = kind != TransactionKind.TRANSFER && minor > 0 &&
+    currency != originalCurrency && currency == accountCurrency

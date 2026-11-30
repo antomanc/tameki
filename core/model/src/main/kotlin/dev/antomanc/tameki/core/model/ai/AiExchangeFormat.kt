@@ -7,6 +7,7 @@ import dev.antomanc.tameki.core.model.entity.CycleUnit
 import dev.antomanc.tameki.core.model.entity.ReceiptItem
 import dev.antomanc.tameki.core.model.entity.TransactionDraft
 import dev.antomanc.tameki.core.model.entity.TransactionKind
+import dev.antomanc.tameki.core.model.entity.validChargeFor
 import dev.antomanc.tameki.core.model.money.MoneyParser
 import dev.antomanc.tameki.core.model.refund.ImportRefundLinks
 import dev.antomanc.tameki.core.model.refund.ImportRow
@@ -179,7 +180,26 @@ object AiExchangeFormat {
             toAccountHint = obj.string("to_account"),
             ref = obj.string("id")?.trim()?.takeIf { it.isNotEmpty() },
             refundOfRef = obj.string("refund_of")?.trim()?.takeIf { it.isNotEmpty() },
+            chargedAmount = parseCharge(obj, kind, currency, path, problems),
         )
+    }
+
+    private fun parseCharge(
+        obj: JsonObject,
+        kind: TransactionKind,
+        original: CurrencyCode,
+        path: String,
+        problems: MutableList<Problem>,
+    ): Money? {
+        val raw = (obj["charged_amount"] as? JsonPrimitive)?.contentOrNull
+        val currency = obj.string("charged_currency")?.let(CurrencyCode::parse)
+        if (obj["charged_amount"].let { it == null || it is JsonNull } &&
+            obj["charged_currency"].let { it == null || it is JsonNull }
+        ) return null
+        val charge = if (raw != null && currency != null) MoneyParser.parse(raw, currency) else null
+        if (charge != null && charge.validChargeFor(kind, original, currency)) return charge
+        problems += Problem("$path.charged_amount", "Actual amount ignored", ProblemCode.CHARGED_AMOUNT_IGNORED)
+        return null
     }
 
     private fun parseSubscription(

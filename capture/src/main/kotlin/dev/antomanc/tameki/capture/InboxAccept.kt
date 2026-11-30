@@ -14,6 +14,7 @@ import dev.antomanc.tameki.core.model.entity.TransactionKind
 import dev.antomanc.tameki.core.model.entity.TransactionSource
 import dev.antomanc.tameki.core.model.entity.TransferProblem
 import dev.antomanc.tameki.core.model.entity.TransferRules
+import dev.antomanc.tameki.core.model.entity.validChargeFor
 import dev.antomanc.tameki.core.model.repository.AccountRepository
 import dev.antomanc.tameki.core.model.repository.CategoryRepository
 import dev.antomanc.tameki.core.model.repository.InboxRepository
@@ -63,10 +64,14 @@ class InboxAccept(
         if (item.status != InboxStatus.PENDING) return notAccepted
         val amount = item.draft.amount ?: return notAccepted
         val transfer = item.draft.kind == TransactionKind.TRANSFER
-        val accountId = InboxBookingRules.account(item.draft, accounts.observeAll().first())?.id
+        val account = InboxBookingRules.account(item.draft, accounts.observeAll().first())
             // A transfer never borrows the preferred account as its source: which account the
             // money left is a fact the capture must carry, like the destination.
             ?: return if (transfer) InboxAcceptOutcome.InvalidTransfer(TransferProblem.NoSource) else notAccepted
+        val accountId = account.id
+        val chargedAmount = item.draft.chargedAmount?.takeIf {
+            it.validChargeFor(item.draft.kind, amount.currency, account.currency)
+        }
         // A one-tap accept never books a transfer it cannot credit: without a valid destination the
         // capture stays pending, and the caller says what is wrong (notification text, review sheet).
         val toAccountId = if (transfer) {
@@ -82,7 +87,9 @@ class InboxAccept(
         val occurredAt = InboxBookingRules.occurredAt(item, clock.zone)
         // Strong evidence of a payment already recorded: nothing is booked from here, where no
         // comparison can be shown. The app asks.
-        duplicates.find(PendingBooking(item.draft.kind, amount, accountId, item.draft.merchant, occurredAt, toAccountId))
+        duplicates.find(
+            PendingBooking(item.draft.kind, amount, accountId, item.draft.merchant, occurredAt, toAccountId, chargedAmount),
+        )
             ?.let { return InboxAcceptOutcome.LikelyDuplicate(it.id) }
         val categoryId = if (toAccountId != null) {
             null
@@ -98,6 +105,7 @@ class InboxAccept(
         val booking = Transaction(
             kind = item.draft.kind,
             amount = amount,
+            chargedAmount = chargedAmount,
             accountId = accountId,
             toAccountId = toAccountId,
             categoryId = categoryId,

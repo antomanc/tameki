@@ -22,4 +22,5 @@ data class TransactionDraft(
     val ref: String? = null,
     /** INCOME only: the [ref] of the expense in the same file this refund gives back. */
     val refundOfRef: String? = null,
+    val chargedAmount: Money? = null,
 )

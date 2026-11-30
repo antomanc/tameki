@@ -30,6 +30,12 @@
     "transaction": {
       "type": "object",
       "additionalProperties": true,
+      "dependentRequired": {
+        "charged_amount": ["charged_currency"],
+        "charged_currency": ["charged_amount"]
+      },
+      "if": { "required": ["kind"], "properties": { "kind": { "const": "transfer" } } },
+      "then": { "not": { "required": ["charged_amount"] } },
       "properties": {
         "date": {
           "type": "string",
@@ -50,6 +56,12 @@
         "currency": {
           "type": "string",
           "pattern": "^[A-Z]{3}$"
+        },
+        "charged_amount": { "$ref": "#/$defs/amount", "description": "Optional actual account posting in charged_currency." },
+        "charged_currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$",
+          "description": "Currency of the account. Must differ from the original currency."
         },
         "merchant": { "type": "string" },
         "category": { "type": "string" },

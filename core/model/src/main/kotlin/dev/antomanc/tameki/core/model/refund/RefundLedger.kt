@@ -28,9 +28,10 @@ data class RefundCredit(
     val on: LocalDate,
     val closesExpense: Boolean,
     val shares: List<Pair<Long?, Money>> = proportionalShares(expense, amount),
+    val accountingAmount: Money = amount,
 ) {
     fun withAmount(converted: Money): RefundCredit {
-        if (converted == amount) return this
+        if (converted == amount && accountingAmount == amount) return this
         val split = shares.size > 1 && converted.minor > 0L
         val scaled = if (split) {
             val parts = shares.map { (categoryId, share) -> Split(categoryId ?: return@map null, share) }
@@ -42,7 +43,7 @@ data class RefundCredit(
             ?.takeIf { list -> list.all { it.amount.currency == converted.currency } }
             ?.map { it.categoryId as Long? to it.amount }
             ?: listOf((shares.singleOrNull()?.first ?: expense.categoryId) to converted)
-        return copy(amount = converted, shares = rescaled)
+        return copy(amount = converted, shares = rescaled, accountingAmount = converted)
     }
 
     /**
@@ -124,6 +125,12 @@ object RefundLedger {
                 on = refund.occurredAt.toLocalDate(),
                 closesExpense = already + credited >= expense.amount.minor,
                 shares = shares,
+                accountingAmount = refund.chargedAmount?.let { actual ->
+                    if (credited == refund.amount.minor) actual else {
+                        val parts = listOf(Split(0, amount), Split(1, refund.amount - amount))
+                        SplitAllocator.scaleTo(parts, actual).first().amount
+                    }
+                } ?: amount,
             )
         }
         return out

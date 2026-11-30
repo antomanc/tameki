@@ -66,6 +66,7 @@ fun TransactionRow(
     pending: Boolean = false,
     onClick: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
+    chargedAmount: Money? = null,
 ) {
     val spacing = MaterialTheme.spacing
     val formatter = rememberMoneyFormatter()
@@ -135,12 +136,15 @@ fun TransactionRow(
                         sign = if (income) MoneySign.EXPLICIT else MoneySign.AUTO,
                         animateChanges = false,
                     )
-                    if (converted != null && converted.currency != amount.currency) {
+                    val secondary = chargedAmount ?: converted
+                    if (secondary != null && secondary.currency != amount.currency) {
+                        val label = when {
+                            chargedAmount == null -> R.string.ui_amount_converted
+                            income -> R.string.ui_amount_credited
+                            else -> R.string.ui_amount_charged
+                        }
                         Text(
-                            text = stringResource(
-                                R.string.ui_amount_converted,
-                                formatter.format(converted),
-                            ),
+                            text = stringResource(label, formatter.format(secondary)),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 2.dp),

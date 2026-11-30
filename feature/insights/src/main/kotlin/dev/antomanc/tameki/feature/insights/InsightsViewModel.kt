@@ -421,7 +421,7 @@ class InsightsViewModel(
         val normalized = allTransactions.mapNotNull { tx -> exchangeRates.transactionToBaseOrNull(tx, currency) }
         // Each movement on its own date, exactly as `normalized` above converted it.
         val unconverted = sumConvertingDated(
-            allTransactions.map { it.amount to it.occurredAt.toLocalDate() },
+            allTransactions.map { it.accountingAmount to it.occurredAt.toLocalDate() },
             currency,
             exchangeRates,
         ).unconverted

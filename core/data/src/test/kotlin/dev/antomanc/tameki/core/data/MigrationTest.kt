@@ -179,6 +179,29 @@ class MigrationTest {
         }
     }
 
+    @Test fun v8To9KeepsOriginalAmountAndCanStoreAnActualCharge() = runTest {
+        createFromSchema(version = 8) { db ->
+            db.execSQL(
+                "INSERT INTO transactions (id, kind, amountMinor, currency, accountId, occurredAt, source) " +
+                    "VALUES (1, 'EXPENSE', 1000, 'USD', 1, '2026-11-18T12:00', 'MANUAL')",
+            )
+        }
+
+        val db = TamekiDatabase.build(context, name = name)
+        try {
+            val dao = db.transactionDao()
+            val original = dao.getAll().single()
+            assertThat(original.amountMinor).isEqualTo(1000L)
+            assertThat(original.currency).isEqualTo("USD")
+            assertThat(original.chargedAmountMinor).isNull()
+            assertThat(original.chargedCurrency).isNull()
+            dao.upsert(original.copy(chargedAmountMinor = 930L, chargedCurrency = "EUR"))
+            assertThat(dao.getAll().single()).isEqualTo(original.copy(chargedAmountMinor = 930L, chargedCurrency = "EUR"))
+        } finally {
+            db.close()
+        }
+    }
+
     private fun pricePointInsert(id: Long, since: String, minor: Long) =
         "INSERT INTO recurring_price_points (recurringId, since, amountMinor, currency) " +
             "VALUES ($id, '$since', $minor, 'EUR')"

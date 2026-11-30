@@ -73,6 +73,30 @@ class QuickAddViewModelTest {
         )
     }
 
+    @Test
+    fun editsActualChargeWithoutRelabellingTheOriginal() = runTest {
+        val usd = CurrencyCode("USD")
+        val transaction = storedTransaction().copy(amount = Money(1000, usd), chargedAmount = Money(930, eur))
+        val repository = FakeTransactionRepository(mutableMapOf(transaction.id to transaction))
+        val vm = viewModel(transactions = repository)
+        vm.openEdit(transaction.id)
+        advanceUntilIdle()
+        assertThat(vm.uiState.value.chargedAmount).isEqualTo(Money(930, eur))
+        vm.setChargedText("0")
+        assertThat(vm.uiState.value.canSave).isFalse()
+        vm.setChargedText("9,35")
+        vm.save()
+        advanceUntilIdle()
+        assertThat(repository.get(transaction.id)?.amount).isEqualTo(Money(1000, usd))
+        assertThat(repository.get(transaction.id)?.chargedAmount).isEqualTo(Money(935, eur))
+        vm.openEdit(transaction.id)
+        advanceUntilIdle()
+        vm.setChargedText("")
+        vm.save()
+        advanceUntilIdle()
+        assertThat(repository.get(transaction.id)?.chargedAmount).isNull()
+    }
+
     private fun storedTransaction(id: Long = 7L) = Transaction(
         id = id,
         kind = TransactionKind.EXPENSE,

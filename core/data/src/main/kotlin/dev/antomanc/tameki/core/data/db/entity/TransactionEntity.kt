@@ -41,6 +41,8 @@ data class TransactionEntity(
     val source: String = TransactionSource.MANUAL.name,
     /** INCOME only: the expense this refund gives back. No foreign key: Undo restores a deleted expense by id. */
     val refundOf: Long? = null,
+    val chargedAmountMinor: Long? = null,
+    val chargedCurrency: String? = null,
 )
 
 @Fts4(contentEntity = TransactionEntity::class)
@@ -105,6 +107,11 @@ fun TransactionEntity.toDomain(
     recurringId = recurringId,
     source = TransactionSource.valueOf(source),
     refundOf = refundOf,
+    chargedAmount = if (chargedAmountMinor != null && chargedCurrency != null) {
+        Money(chargedAmountMinor, CurrencyCode(chargedCurrency))
+    } else {
+        null
+    },
 )
 
 fun Transaction.toEntity(): TransactionEntity = TransactionEntity(
@@ -122,4 +129,6 @@ fun Transaction.toEntity(): TransactionEntity = TransactionEntity(
     recurringId = recurringId,
     source = source.name,
     refundOf = refundOf.takeIf { kind == TransactionKind.INCOME },
+    chargedAmountMinor = chargedAmount?.minor,
+    chargedCurrency = chargedAmount?.currency?.value,
 )

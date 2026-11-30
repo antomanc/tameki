@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.capture.PendingBooking
 import dev.antomanc.tameki.core.model.entity.Transaction
+import dev.antomanc.tameki.core.model.entity.TransactionKind
+import dev.antomanc.tameki.core.ui.R as UiR
 import dev.antomanc.tameki.core.ui.components.AmountText
 import dev.antomanc.tameki.core.ui.format.TimeOfDay
 import dev.antomanc.tameki.core.ui.format.rememberMoneyFormatter
@@ -38,6 +40,8 @@ data class DuplicateSide(
     val amount: Money,
     /** Day and time, e.g. "Yesterday · 19:30". */
     val whenLabel: String,
+    val chargedAmount: Money? = null,
+    val income: Boolean = false,
 )
 
 /**
@@ -58,17 +62,20 @@ data class DuplicatePrompt(
             today: LocalDate,
             locale: Locale = Locale.getDefault(),
         ): DuplicatePrompt {
-            fun side(merchant: String?, amount: Money, at: LocalDateTime) = DuplicateSide(
+            val income = booking.kind == TransactionKind.INCOME
+            fun side(merchant: String?, amount: Money, at: LocalDateTime, charge: Money?) = DuplicateSide(
                 title = merchant.orEmpty(),
                 amount = amount,
                 whenLabel = ActivityViewModel.dayLabel(at.toLocalDate(), today, locale) +
                     " · " + TimeOfDay.short(at, locale),
+                chargedAmount = charge,
+                income = income,
             )
             return DuplicatePrompt(
                 inboxItemId = inboxItemId,
                 matchId = match.id,
-                captured = side(booking.merchant, booking.amount, booking.occurredAt),
-                recorded = side(match.merchant, match.amount, match.occurredAt),
+                captured = side(booking.merchant, booking.amount, booking.occurredAt, booking.chargedAmount),
+                recorded = side(match.merchant, match.amount, match.occurredAt, match.chargedAmount),
             )
         }
     }
@@ -115,7 +122,10 @@ internal fun DuplicateComparison(prompt: DuplicatePrompt, modifier: Modifier = M
         val widest = remember(prompt, formatter, amountStyle, titleStyle, fontScale) {
             fun width(text: String, style: TextStyle) =
                 measurer.measure(text = text, style = style, maxLines = 1, softWrap = false).size.width
-            val amounts = listOf(prompt.captured.amount, prompt.recorded.amount).map {
+            val amounts = listOfNotNull(
+                prompt.captured.amount, prompt.captured.chargedAmount,
+                prompt.recorded.amount, prompt.recorded.chargedAmount,
+            ).map {
                 width(formatter.parts(it).text, amountStyle.copy(fontFeatureSettings = "tnum"))
             }
             val words = listOf(prompt.captured.title, prompt.recorded.title)
@@ -166,6 +176,14 @@ private fun DuplicateCard(label: String, side: DuplicateSide, modifier: Modifier
                 color = MaterialTheme.colorScheme.onSurface,
                 animateChanges = false,
             )
+            side.chargedAmount?.let { charge ->
+                val labelId = if (side.income) UiR.string.ui_amount_credited else UiR.string.ui_amount_charged
+                Text(
+                    text = stringResource(labelId, rememberMoneyFormatter().format(charge)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Text(
                 text = side.whenLabel,
                 style = MaterialTheme.typography.bodySmall,

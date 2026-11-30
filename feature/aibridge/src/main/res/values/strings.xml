@@ -49,4 +49,5 @@
     <string name="ai_problem_transfer_currency">Transfer across currencies: %1$s</string>
     <string name="ai_problem_refund_link">Refund of “%1$s” not linked: imported as income</string>
     <string name="ai_import_failed">Nothing was imported: try again</string>
+    <string name="ai_problem_charged_amount">Actual amount ignored</string>
 </resources>

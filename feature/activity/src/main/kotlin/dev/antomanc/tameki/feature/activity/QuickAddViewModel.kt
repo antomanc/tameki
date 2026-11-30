@@ -35,6 +35,7 @@ import dev.antomanc.tameki.core.model.refund.RefundRuleException
 import dev.antomanc.tameki.core.model.repository.CheckedWrite
 import dev.antomanc.tameki.core.model.refund.RefundRules
 import dev.antomanc.tameki.core.ui.components.TransactionKind
+import dev.antomanc.tameki.core.ui.format.MoneyFormatter
 import dev.antomanc.tameki.core.ui.format.TransactionTitle
 import dev.antomanc.tameki.scan.api.ReceiptEngine
 import dev.antomanc.tameki.scan.api.ReceiptReader
@@ -44,6 +45,7 @@ import java.io.File
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.util.Locale
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -226,6 +228,7 @@ class QuickAddViewModel(
                     kind = tx.kind.toUi(),
                     amount = AmountDraft.fromMoney(tx.amount),
                     currency = tx.amount.currency,
+                    chargedText = tx.chargedAmount.toEntryText(),
                     selectedCategoryId = tx.categoryId,
                     accountId = tx.accountId,
                     toAccountId = tx.toAccountId,
@@ -287,6 +290,8 @@ class QuickAddViewModel(
                     kind = draft.kind.toUi(),
                     amount = money?.let { AmountDraft.fromMoney(it) } ?: AmountDraft(),
                     currency = money?.currency ?: account?.currency ?: base,
+                    chargedText = draft.chargedAmount
+                        ?.takeIf { it.currency == account?.currency }.toEntryText(),
                     accountId = account?.id,
                     toAccountId = toAccount?.id,
                     flagMissingDestination = draft.kind == ModelKind.TRANSFER,
@@ -366,6 +371,7 @@ class QuickAddViewModel(
             val income = kind == TransactionKind.INCOME
             it.copy(
                 kind = kind,
+                chargedText = if (kind == it.kind) it.chargedText else "",
                 selectedCategoryId = null,
                 refundTarget = it.refundTarget.takeIf { income },
                 danglingRefundOf = it.danglingRefundOf.takeIf { income },
@@ -416,7 +422,11 @@ class QuickAddViewModel(
             val typedTransfer = s.kind == TransactionKind.TRANSFER && s.money().minor != 0L
             val followAccount = next != null && !typedTransfer &&
                 (previous == null || s.currency == previous.currency)
-            s.copy(accountId = id, currency = if (followAccount) next.currency else s.currency)
+            s.copy(
+                accountId = id,
+                currency = if (followAccount) next.currency else s.currency,
+                chargedText = s.chargedText.takeIf { id == s.accountId }.orEmpty(),
+            )
                 .withTransferCurrency()
         }
     }
@@ -427,6 +437,16 @@ class QuickAddViewModel(
 
     fun setDate(date: LocalDate) {
         _state.update { it.copy(date = date) }
+    }
+
+    fun setChargedText(text: String) {
+        _state.update { it.copy(chargedText = text) }
+    }
+
+    private fun Money?.toEntryText(): String {
+        if (this == null) return ""
+        val locale = appContext.resources.configuration.locales[0] ?: Locale.getDefault()
+        return MoneyFormatter(locale).parts(this).copy(symbol = "").text
     }
 
     fun setNote(note: String?) {
@@ -501,6 +521,7 @@ class QuickAddViewModel(
             id = editingId ?: 0L,
             kind = modelKind,
             amount = money,
+            chargedAmount = s.chargedAmount,
             accountId = accountId,
             toAccountId = if (modelKind == ModelKind.TRANSFER) s.toAccountId else null,
             categoryId = categoryId,
@@ -519,7 +540,7 @@ class QuickAddViewModel(
     }
 
     private fun bookingOf(tx: Transaction) =
-        PendingBooking(tx.kind, tx.amount, tx.accountId, tx.merchant, tx.occurredAt, tx.toAccountId)
+        PendingBooking(tx.kind, tx.amount, tx.accountId, tx.merchant, tx.occurredAt, tx.toAccountId, tx.chargedAmount)
 
     private suspend fun findDuplicate(tx: Transaction): Transaction? = try {
         duplicates.find(bookingOf(tx))
@@ -696,6 +717,7 @@ class QuickAddViewModel(
         savedState[KEY_KIND] = s.kind.name
         savedState[KEY_AMOUNT] = s.money().minor
         savedState[KEY_CURRENCY] = s.currency.value
+        savedState[KEY_CHARGED_TEXT] = s.chargedText
         savedState[KEY_ACCOUNT] = s.accountId
         savedState[KEY_TO_ACCOUNT] = s.toAccountId
         savedState[KEY_CATEGORY] = s.selectedCategoryId
@@ -733,6 +755,7 @@ class QuickAddViewModel(
                 kind = kind,
                 amount = AmountDraft.fromMoney(Money(minor, currency)),
                 currency = currency,
+                chargedText = savedState.get<String>(KEY_CHARGED_TEXT).orEmpty(),
                 accountId = savedState.get<Long>(KEY_ACCOUNT),
                 toAccountId = savedState.get<Long>(KEY_TO_ACCOUNT),
                 flagMissingDestination = kind == TransactionKind.TRANSFER,
@@ -910,6 +933,7 @@ class QuickAddViewModel(
                 phase = SheetPhase.Editing,
                 amount = resolvedAmount?.let(AmountDraft::fromMoney) ?: current.amount,
                 currency = resolvedAmount?.currency ?: current.currency,
+                chargedText = current.chargedText.takeIf { resolvedAmount == null }.orEmpty(),
                 merchant = if (fillEmptyOnly) current.merchant ?: draft.merchant else draft.merchant ?: current.merchant,
                 note = if (fillEmptyOnly) {
                     current.note ?: draft.note ?: noteFromItems(draft)
@@ -1030,6 +1054,7 @@ class QuickAddViewModel(
         const val KEY_INBOX = "quickAdd.question.inboxId"
         const val KEY_KIND = "quickAdd.question.kind"
         const val KEY_AMOUNT = "quickAdd.question.amountMinor"
+        const val KEY_CHARGED_TEXT = "quickAdd.question.chargedText"
         const val KEY_CURRENCY = "quickAdd.question.currency"
         const val KEY_ACCOUNT = "quickAdd.question.accountId"
         const val KEY_TO_ACCOUNT = "quickAdd.question.toAccountId"
@@ -1039,7 +1064,7 @@ class QuickAddViewModel(
         const val KEY_DATE = "quickAdd.question.date"
         const val KEY_CAPTURED = "quickAdd.question.capturedAt"
         val QUESTION_KEYS = listOf(
-            KEY_INBOX, KEY_KIND, KEY_AMOUNT, KEY_CURRENCY, KEY_ACCOUNT, KEY_TO_ACCOUNT,
+            KEY_INBOX, KEY_KIND, KEY_AMOUNT, KEY_CURRENCY, KEY_CHARGED_TEXT, KEY_ACCOUNT, KEY_TO_ACCOUNT,
             KEY_CATEGORY, KEY_MERCHANT, KEY_NOTE, KEY_DATE, KEY_CAPTURED,
         )
     }

@@ -815,6 +815,7 @@ private fun TamekiRoot(
             onSelectToAccount = quickAdd::setToAccount,
             onSetDate = quickAdd::setDate,
             onSetNote = quickAdd::setNote,
+            onSetChargedText = quickAdd::setChargedText,
             onToggleNote = quickAdd::toggleNoteEditor,
             onScanReceipt = { launchReceiptScan(fillEmptyOnly = true) },
             onClearReceipt = quickAdd::clearReceipt,

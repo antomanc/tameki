@@ -420,6 +420,7 @@ private fun LazyListScope.homeActivityItems(
                 modifier = Modifier.animateItem(),
                 title = row.title,
                 amount = row.transaction.amount,
+                chargedAmount = row.transaction.chargedAmount,
                 categoryKey = row.categoryKey,
                 converted = row.converted,
                 meta = refundMeta(row.refund, row.meta),

@@ -44,7 +44,7 @@ object AccountBalanceCalculator {
         return BalanceAtDate(
             recordedMovements = movements.size,
             balance = compute(listOf(account.copy(archived = false)), movements).single().balance,
-            excludesOtherCurrencies = movements.any { it.amount.currency != account.currency },
+            excludesOtherCurrencies = movements.any { it.accountingAmount.currency != account.currency },
         )
     }
 
@@ -65,9 +65,9 @@ object AccountBalanceCalculator {
 
         for (tx in transactions) {
             if (tx.occurredAt.toLocalDate() > through) continue
-            val amount = BigInteger.valueOf(tx.amount.minor)
+            val amount = BigInteger.valueOf(tx.accountingAmount.minor)
             val fromCurrency = currencyById[tx.accountId]
-            if (fromCurrency != null && tx.amount.currency == fromCurrency) {
+            if (fromCurrency != null && tx.accountingAmount.currency == fromCurrency) {
                 val delta = when (tx.kind) {
                     TransactionKind.INCOME -> amount
                     TransactionKind.EXPENSE, TransactionKind.TRANSFER -> amount.negate()

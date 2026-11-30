@@ -188,7 +188,11 @@ class AiBridgeViewModel(
             path = "transactions[$idx]",
         )
         resolvedTx = resolvedTx.toMutableList().also {
-            it[idx] = old.copy(accountId = accountId, problems = kept + transfer)
+            it[idx] = old.copy(
+                accountId = accountId,
+                accountCurrency = _state.value.accounts.firstOrNull { account -> account.id == accountId }?.currency,
+                problems = kept + transfer,
+            )
         }
         rebuildRows()
     }
@@ -265,10 +269,17 @@ class AiBridgeViewModel(
                 val linkProblem = dropped[i]?.let {
                     listOf(Problem("transactions[$i].refund_of", "Refund link ignored", ProblemCode.REFUND_LINK_IGNORED, it))
                 }.orEmpty()
-                val problems = r.problems + linkProblem + if (i == 0) globalProblems else emptyList()
+                val charge = AiDraftMapper.chargedAmount(r)
+                val chargeProblem = if (r.draft.chargedAmount != null && charge == null) {
+                    listOf(Problem("transactions[$i].charged_amount", "Actual amount ignored", ProblemCode.CHARGED_AMOUNT_IGNORED))
+                } else {
+                    emptyList()
+                }
+                val problems = r.problems + linkProblem + chargeProblem + if (i == 0) globalProblems else emptyList()
                 add(
                     DraftRowUi(
                         id = "tx-$i",
+                        chargedAmount = charge,
                         title = r.draft.merchant ?: r.draft.note ?: "Transaction",
                         amount = r.draft.amount,
                         categoryId = r.categoryId,

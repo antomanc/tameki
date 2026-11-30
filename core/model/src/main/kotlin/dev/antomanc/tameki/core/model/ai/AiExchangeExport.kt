@@ -39,6 +39,10 @@ object AiExchangeExport {
                                 put("time", tx.occurredAt.format(time))
                                 put("amount", plainAmount(tx.amount))
                                 put("currency", tx.amount.currency.value)
+                                tx.chargedAmount?.let { actual ->
+                                    put("charged_amount", plainAmount(actual))
+                                    put("charged_currency", actual.currency.value)
+                                }
                                 put("kind", tx.kind.name.lowercase())
                                 put("merchant", tx.merchant.orEmpty())
                                 put("category", tx.categoryId?.let { categoryNames[it] }.orEmpty())

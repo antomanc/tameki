@@ -30,6 +30,8 @@ Settings → JSON export writes the journal in this format (with `time`, `id`, `
 | `kind` | string | `expense` (default), `income`, `transfer`. |
 | `amount` | string or number | Always positive. `"12.50"`, `12.50`, `"12,50"` all work. |
 | `currency` | string | ISO 4217. Default: base currency. |
+| `charged_amount` | string or number | Optional positive amount actually posted to the account. Include only when known. Requires `charged_currency`. |
+| `charged_currency` | string | ISO 4217, the currency of the selected account. It must differ from `currency`. Requires `charged_amount`. |
 | `merchant` | string | Optional. |
 | `category` | string | Hint matched to a local category name/synonym. |
 | `account` | string | Hint matched to an account name. For a transfer, the account the money leaves. |
@@ -39,6 +41,10 @@ Settings → JSON export writes the journal in this format (with `time`, `id`, `
 | `items` | array | Line items `{ "name", "amount", "quantity"? }`. |
 | `id` | string or number | Optional. Local to this file: lets a refund point at its expense. |
 | `refund_of` | string or number | Income only: the `id` of the expense in the same file this money gives back. Same currency as that expense, and the refunds of one expense never add up to more than it. A link that breaks these rules is dropped with a problem; the row still imports as income. |
+
+For a USD 10 purchase actually charged EUR 9.30, use
+`"amount": "10.00", "currency": "USD", "charged_amount": "9.30", "charged_currency": "EUR"`.
+Transfers omit both charge fields. The import reports an invalid pair and keeps the original movement. CSV exports use the same optional column names.
 
 ## Subscription object
 

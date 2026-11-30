@@ -13,6 +13,7 @@ import dev.antomanc.tameki.core.data.db.entity.toDomain
 import dev.antomanc.tameki.core.data.db.entity.toEntity
 import dev.antomanc.tameki.core.model.CurrencyCode
 import dev.antomanc.tameki.core.model.Money
+import dev.antomanc.tameki.core.model.entity.SplitAllocator
 import dev.antomanc.tameki.core.model.entity.Transaction
 import dev.antomanc.tameki.core.model.entity.TransactionKind
 import dev.antomanc.tameki.core.model.repository.CategoryRepository
@@ -86,9 +87,17 @@ class TransactionRepositoryImpl(
                     var expense = 0L
                     var income = 0L
                     for (row in group) {
+                        val minor = if (row.chargedSplitId == null) {
+                            row.totalMinor
+                        } else {
+                            val splits = row.splits.sortedBy { it.ordinal }.map { it.toDomain() }
+                            SplitAllocator.scaleTo(splits, Money(row.totalMinor, currency))
+                                .filter { it.categoryId == filter.categoryId && it.amount.currency == currency }
+                                .sumOf { it.amount.minor }
+                        }
                         when (row.kind) {
-                            TransactionKind.EXPENSE.name -> expense += row.totalMinor
-                            TransactionKind.INCOME.name -> income += row.totalMinor
+                            TransactionKind.EXPENSE.name -> expense += minor
+                            TransactionKind.INCOME.name -> income += minor
                         }
                     }
                     DayTotal(

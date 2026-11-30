@@ -8,6 +8,7 @@ import dev.antomanc.tameki.core.model.entity.Transaction
 import dev.antomanc.tameki.core.model.entity.TransactionKind as ModelKind
 import dev.antomanc.tameki.core.model.entity.TransferProblem
 import dev.antomanc.tameki.core.model.entity.TransferRules
+import dev.antomanc.tameki.core.model.money.MoneyParser
 import dev.antomanc.tameki.core.model.refund.NetCost
 import dev.antomanc.tameki.core.model.refund.RefundProblem
 import dev.antomanc.tameki.core.model.refund.RefundRules
@@ -138,8 +139,19 @@ data class QuickAddUiState(
      * back) until the user unlinks it or picks another expense, so editing the note keeps it.
      */
     val danglingRefundOf: Long? = null,
+    val chargedText: String = "",
 ) {
     fun money(): Money = amount.toMoney(currency)
+
+    val chargeCurrency: CurrencyCode?
+        get() = allAccounts.ifEmpty { accounts }.firstOrNull { it.id == accountId }?.currency
+            ?.takeIf { kind != TransactionKind.TRANSFER && it != currency }
+
+    val chargedAmount: Money?
+        get() = chargeCurrency?.let { MoneyParser.parse(chargedText, it) }?.takeIf { it.minor > 0 }
+
+    val invalidCharge: Boolean
+        get() = chargeCurrency != null && chargedText.isNotBlank() && chargedAmount == null
 
     val visible: Boolean get() = phase != SheetPhase.Hidden
 
@@ -201,7 +213,7 @@ data class QuickAddUiState(
         get() = accountId != null &&
             money().minor > 0L &&
             transferProblem == null &&
-            refundProblem == null
+            refundProblem == null && !invalidCharge
 
     /** Save is offered: a valid form while the user is editing (not reading, not already saving). */
     val canSave: Boolean get() = formValid && phase == SheetPhase.Editing

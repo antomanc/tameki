@@ -9,6 +9,7 @@ import dev.antomanc.tameki.core.model.entity.TransactionKind
 import dev.antomanc.tameki.core.model.entity.TransactionSource
 import dev.antomanc.tameki.core.model.entity.TransferProblem
 import dev.antomanc.tameki.core.model.entity.TransferRules
+import dev.antomanc.tameki.core.model.entity.validChargeFor
 import dev.antomanc.tameki.core.model.money.MoneyParser
 import dev.antomanc.tameki.core.model.refund.ImportLinks
 import dev.antomanc.tameki.core.model.refund.ImportRefundLinks
@@ -54,11 +55,13 @@ class CsvServiceImpl(
         // Refund links travel as two extra columns, written only when the file has one to carry,
         // so a journal without refunds exports exactly as before.
         val exported = rows.map { it.id }.toSet()
+        val withCharges = rows.any { it.chargedAmount != null }
         val withLinks = rows.any { it.refundOf != null && it.refundOf in exported }
         destination.bufferedWriter(Charsets.UTF_8).use { writer ->
             writer.appendLine(
                 "date,amount,currency,merchant,category,note,account,kind,tags,to_account" +
-                    if (withLinks) ",id,refund_of" else "",
+                    (if (withLinks) ",id,refund_of" else "") +
+                    (if (withCharges) ",charged_amount,charged_currency" else ""),
             )
             for (tx in rows) {
                 val date = tx.occurredAt.toLocalDate().toString()
@@ -85,6 +88,13 @@ class CsvServiceImpl(
                     ).let { cells ->
                         if (withLinks) {
                             cells + tx.id.toString() + tx.refundOf?.takeIf { it in exported }?.toString().orEmpty()
+                        } else {
+                            cells
+                        }
+                    }.let { cells ->
+                        if (withCharges) {
+                            cells + tx.chargedAmount?.let(::formatAmount).orEmpty() +
+                                tx.chargedAmount?.currency?.value.orEmpty()
                         } else {
                             cells
                         }
@@ -219,6 +229,9 @@ class CsvServiceImpl(
             val tx = Transaction(
                 kind = kind,
                 amount = absolute,
+                chargedAmount = row.chargedAmount?.takeIf {
+                    it.validChargeFor(kind, currency, accountList.firstOrNull { account -> account.id == accountId }?.currency)
+                },
                 accountId = accountId,
                 toAccountId = toAccountId,
                 categoryId = if (transfer) null else categoryId,
@@ -283,7 +296,8 @@ class CsvServiceImpl(
             )
         }
         val headers = parsed.rows.first().map { it.trim() }
-        val indexOf = columnMapping.mapValues { (_, header) ->
+        val chargeColumns = listOf(CsvColumns.CHARGED_AMOUNT, CsvColumns.CHARGED_CURRENCY).associateWith { it }
+        val indexOf = (chargeColumns + columnMapping).mapValues { (_, header) ->
             headers.indexOfFirst { it.equals(header, ignoreCase = true) }
         }
         val problems = mutableListOf<CsvProblem>()
@@ -377,9 +391,22 @@ class CsvServiceImpl(
                 problems = rowProblems,
                 ref = cell(CsvColumns.ID),
                 refundOf = cell(CsvColumns.REFUND_OF),
+                chargedAmount = cell(CsvColumns.CHARGED_CURRENCY)?.let(CurrencyCode::parse)?.let { code ->
+                    cell(CsvColumns.CHARGED_AMOUNT)?.let { MoneyParser.parse(it, code) }
+                }?.takeIf { charge ->
+                    val resolvedKind = amount?.let { resolveKind(kindRaw, it, options.signConvention) }
+                    val from = if (account == null) accountList.firstOrNull()
+                        else accountList.firstOrNull { it.name.equals(account, ignoreCase = true) }
+                    resolvedKind != null && charge.validChargeFor(resolvedKind, currency, from?.currency)
+                },
             )
             rows += row
             problems += rowProblems
+            if (row.chargedAmount == null &&
+                (cell(CsvColumns.CHARGED_AMOUNT) != null || cell(CsvColumns.CHARGED_CURRENCY) != null)
+            ) {
+                problems += CsvProblem(lineNumber, CsvProblemKind.CHARGED_AMOUNT_IGNORED)
+            }
         }
         return CsvImportPreview(rows, problems, resolvedFormat)
     }

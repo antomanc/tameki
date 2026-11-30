@@ -22,6 +22,32 @@ class DayTotalsRegressionTest : DbTestRule() {
     private val usd = CurrencyCode("USD")
 
     @Test
+    fun chargedSplitContributesItsShareToTheFilteredTotal() = runTest {
+        val card = accounts.upsert(Account(name = "Card", currency = eur, type = AccountType.CARD))
+        val groceries = categories.upsert(Category(name = "Groceries", kind = CategoryKind.EXPENSE, icon = "g", color = 1L))
+        val other = categories.upsert(Category(name = "Other", kind = CategoryKind.EXPENSE, icon = "o", color = 2L))
+        val date = LocalDateTime.of(2026, 11, 18, 9, 0)
+        transactions.upsert(
+            Transaction(
+                kind = TransactionKind.EXPENSE,
+                amount = Money(1000, usd),
+                chargedAmount = Money(930, eur),
+                accountId = card,
+                occurredAt = date,
+                splits = listOf(Split(groceries, Money(250, usd)), Split(other, Money(750, usd))),
+            ),
+        )
+        transactions.observeDayTotals().test {
+            assertThat(awaitItem().single().expense).isEqualTo(Money(930, eur))
+            cancelAndIgnoreRemainingEvents()
+        }
+        transactions.observeDayTotals(TransactionFilter(categoryId = groceries)).test {
+            assertThat(awaitItem().single().expense).isEqualTo(Money(233, eur))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun dayTotalsArePerCurrencyNotSummedAcrossCurrencies() = runTest {
         val accountId = accounts.upsert(Account(name = "Card", currency = eur, type = AccountType.CARD))
         transactions.upsert(

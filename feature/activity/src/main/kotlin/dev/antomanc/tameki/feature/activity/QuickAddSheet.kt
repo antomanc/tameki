@@ -6,11 +6,13 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import dev.antomanc.tameki.core.model.refund.NetCost
 import dev.antomanc.tameki.core.model.refund.RefundProblem
 import dev.antomanc.tameki.core.ui.format.rememberMoneyFormatter
@@ -136,6 +138,7 @@ fun QuickAddSheet(
     onRecordAnyway: () -> Unit = {},
     onCloseDuplicate: () -> Unit = {},
     onOpenRefundPicker: () -> Unit = {},
+    onSetChargedText: (String) -> Unit = {},
     onSelectRefund: (Long) -> Unit = {},
     onClearRefund: () -> Unit = {},
     onCloseRefundPicker: () -> Unit = {},
@@ -184,7 +187,7 @@ fun QuickAddSheet(
     ) {
         QuickAddContent(
             state = state,
-            // The note editor is the only field here, but it must not sit under the keyboard.
+            // The charge and note editors need room above the keyboard.
             modifier = Modifier.imeAwareBottomPadding(),
             onSelectKind = onSelectKind,
             onDigit = onDigit,
@@ -203,6 +206,7 @@ fun QuickAddSheet(
             onClose = onDismiss,
             onDelete = onDelete,
             onOpenRefundPicker = onOpenRefundPicker,
+            onSetChargedText = onSetChargedText,
         )
     }
 }
@@ -229,6 +233,7 @@ fun QuickAddContent(
     modifier: Modifier = Modifier,
     onDelete: (() -> Unit)? = null,
     onOpenRefundPicker: () -> Unit = {},
+    onSetChargedText: (String) -> Unit = {},
 ) {
     val spacing = MaterialTheme.spacing
     val haptics = LocalHapticFeedback.current
@@ -493,6 +498,22 @@ fun QuickAddContent(
                     receiptPath = state.receiptPath,
                     onScan = onScanReceipt,
                     onClear = onClearReceipt,
+                )
+            }
+            state.chargeCurrency?.let { currency ->
+                OutlinedTextField(
+                    value = state.chargedText,
+                    onValueChange = onSetChargedText,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.activity_charged_amount, currency.value)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    isError = state.invalidCharge,
+                    supportingText = if (state.invalidCharge) {
+                        { Text(stringResource(R.string.activity_charged_invalid)) }
+                    } else {
+                        null
+                    },
                 )
             }
             // Save waits while a refund would give back more than its expense; this says why.

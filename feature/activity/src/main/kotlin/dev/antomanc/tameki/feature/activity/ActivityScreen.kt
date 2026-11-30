@@ -634,6 +634,7 @@ private fun SwipeRow(
                 title = item.title,
                 amount = if (transfer?.incoming == false) amount.negate() else amount,
                 categoryKey = item.categoryKey,
+                chargedAmount = item.transaction.chargedAmount,
                 converted = if (transfer?.incoming == false) item.converted?.negate() else item.converted,
                 modifier = Modifier.fillMaxWidth(),
                 containerColor = MaterialTheme.colorScheme.background,
