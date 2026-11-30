@@ -88,6 +88,7 @@ fun SettingsScreen(
     onOpenPrivacyPolicy: () -> Unit = {},
     onOpenDebugGallery: () -> Unit = {},
     onOpenAi: () -> Unit = {},
+    onCheckBalance: (() -> Unit)? = null,
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = koinViewModel(),
@@ -138,6 +139,7 @@ fun SettingsScreen(
         onOpenPrivacyPolicy = onOpenPrivacyPolicy,
         onOpenDebugGallery = onOpenDebugGallery,
         onOpenAi = onOpenAi,
+        onCheckBalance = onCheckBalance,
         onClearSnackbar = viewModel::clearSnackbar,
         onRescheduleAutoBackup = viewModel::rescheduleAutoBackup,
         modifier = modifier,
@@ -190,6 +192,7 @@ fun SettingsScreen(
     onOpenPrivacyPolicy: () -> Unit = {},
     onOpenDebugGallery: () -> Unit,
     onOpenAi: () -> Unit = {},
+    onCheckBalance: (() -> Unit)? = null,
     onClearSnackbar: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -285,6 +288,7 @@ fun SettingsScreen(
                         onSetLock = onSetLock,
                         onSetHideBalances = onSetHideBalances,
                         onOpenAi = onOpenAi,
+        onCheckBalance = onCheckBalance,
                     )
                     SettingsSection.GENERAL -> GeneralSection(
                         sectionPadding, state, onSetBaseCurrency, onSetTheme, onSetDynamicColor,
@@ -311,6 +315,7 @@ fun SettingsScreen(
                         padding = sectionPadding,
                         state = state,
                         onUpsertAccount = onUpsertAccount,
+                        onCheckBalance = onCheckBalance,
                         onArchiveAccount = onArchiveAccount,
                         onUpsertCategory = onUpsertCategory,
                         onArchiveCategory = onArchiveCategory,
@@ -340,6 +345,7 @@ fun SettingsScreen(
                             onSetLock = onSetLock,
                             onSetHideBalances = onSetHideBalances,
                             onOpenAi = onOpenAi,
+        onCheckBalance = onCheckBalance,
                         )
                     }
                     VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
@@ -379,6 +385,7 @@ internal fun RootList(
     onSetLock: (Boolean) -> Unit,
     onSetHideBalances: (Boolean) -> Unit = {},
     onOpenAi: () -> Unit = {},
+    onCheckBalance: (() -> Unit)? = null,
 ) {
     val spacing = MaterialTheme.spacing
     val lockAvailable = rememberLockAvailable()

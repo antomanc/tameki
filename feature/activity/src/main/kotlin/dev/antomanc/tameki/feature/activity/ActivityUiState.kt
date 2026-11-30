@@ -34,7 +34,7 @@ enum class ActivityPeriod(val labelRes: Int) {
     }
 
     /** Selection is the preset, not a pair of dates: it survives the midnight rollover. */
-    fun isSelected(filters: ActivityFilters): Boolean = filters.period == this
+    fun isSelected(filters: ActivityFilters): Boolean = filters.statementDate == null && filters.period == this
 }
 
 data class ActivityFilters(
@@ -50,6 +50,7 @@ data class ActivityFilters(
      * control, so the badge does not count it.
      */
     val transfersToFix: Boolean = false,
+    val statementDate: LocalDate? = null,
 )
 
 /**
@@ -64,7 +65,7 @@ internal val ActivityFilters.hasSheetFacets: Boolean
  * the period (and hides its chips), so there it narrows nothing.
  */
 internal val ActivityFilters.hasPeriod: Boolean
-    get() = period != ActivityPeriod.ANY && !transfersToFix
+    get() = (period != ActivityPeriod.ANY || statementDate != null) && !transfersToFix
 
 /** True when anything other than the free-text query narrows the list. */
 internal val ActivityFilters.hasFacets: Boolean
@@ -94,7 +95,7 @@ internal fun ActivityFilters.showingTransfersToFix(): ActivityFilters =
     clearedSheetFacets().clearedPeriod().copy(transfersToFix = true)
 
 /** The empty state's way out when only a period preset hides every row. */
-internal fun ActivityFilters.clearedPeriod(): ActivityFilters = copy(period = ActivityPeriod.ANY)
+internal fun ActivityFilters.clearedPeriod(): ActivityFilters = copy(period = ActivityPeriod.ANY, statementDate = null)
 
 /** What the empty state is hiding: the search text, the sheet facets, the period, or a mix. */
 internal enum class ActivityNoMatch { SEARCH, FILTERS, PERIOD, BOTH }

@@ -197,4 +197,18 @@
         <item quantity="one">CSV imported. %1$d refund could not be linked to its expense: it is plain income</item>
         <item quantity="other">CSV imported. %1$d refunds could not be linked to their expense: they are plain income</item>
     </plurals>
+    <string name="settings_balance_check">Check balance</string>
+    <string name="settings_balance_account">Account</string>
+    <string name="settings_balance_date">Statement date</string>
+    <string name="settings_balance_statement">Statement balance (%1$s)</string>
+    <string name="settings_balance_sign">Change balance sign</string>
+    <string name="settings_balance_computed">Balance in Tameki</string>
+    <string name="settings_balance_difference">Difference (statement − Tameki)</string>
+    <string name="settings_balance_difference_overflow">Difference is too large to display.</string>
+    <string name="settings_balance_currency_excluded">Movements in other currencies are excluded.</string>
+    <string name="settings_balance_movements">View movements</string>
+    <string name="settings_balance_failed">Couldn’t load the balance.</string>
+    <string name="settings_balance_no_accounts">No active accounts.</string>
+    <string name="settings_balance_retry">Retry</string>
+    <string name="settings_balance_date_set">Set date</string>
 </resources>

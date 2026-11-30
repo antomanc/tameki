@@ -51,7 +51,8 @@ interface TransactionDao {
         WHERE
           (:fromIso IS NULL OR t.occurredAt >= :fromIso)
           AND (:toIso IS NULL OR t.occurredAt < :toIso)
-          AND (:accountId IS NULL OR t.accountId = :accountId)
+          AND (:accountId IS NULL OR t.accountId = :accountId
+               OR (t.kind = 'TRANSFER' AND t.toAccountId = :accountId))
           AND (:categoryId IS NULL OR t.categoryId = :categoryId
                OR EXISTS (
                  SELECT 1 FROM transaction_splits s
@@ -88,7 +89,8 @@ interface TransactionDao {
         WHERE
           (:fromIso IS NULL OR t.occurredAt >= :fromIso)
           AND (:toIso IS NULL OR t.occurredAt < :toIso)
-          AND (:accountId IS NULL OR t.accountId = :accountId)
+          AND (:accountId IS NULL OR t.accountId = :accountId
+               OR (t.kind = 'TRANSFER' AND t.toAccountId = :accountId))
           AND (:categoryId IS NULL OR t.categoryId = :categoryId
                OR EXISTS (
                  SELECT 1 FROM transaction_splits s
@@ -140,7 +142,8 @@ interface TransactionDao {
         WHERE
           (:fromIso IS NULL OR t.occurredAt >= :fromIso)
           AND (:toIso IS NULL OR t.occurredAt < :toIso)
-          AND (:accountId IS NULL OR t.accountId = :accountId)
+          AND (:accountId IS NULL OR t.accountId = :accountId
+               OR (t.kind = 'TRANSFER' AND t.toAccountId = :accountId))
           AND (:categoryId IS NULL OR t.categoryId = :categoryId
                OR EXISTS (
                  SELECT 1 FROM transaction_splits s

@@ -6,8 +6,11 @@ import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.entity.Account
 import dev.antomanc.tameki.core.model.entity.AccountType
 import dev.antomanc.tameki.core.model.entity.Transaction
+import dev.antomanc.tameki.core.model.entity.Split
 import dev.antomanc.tameki.core.model.entity.TransactionKind
 import dev.antomanc.tameki.core.model.entity.TransactionSource
+import java.time.LocalDate
+import java.time.LocalTime
 import java.time.LocalDateTime
 import org.junit.Test
 
@@ -62,5 +65,73 @@ class AccountBalanceCalculatorTest {
         // Bank: 500 - 150 = 350.00
         assertThat(balances[1].balance).isEqualTo(Money(350_00, eur))
         assertThat(balances[1].movementCount).isEqualTo(2)
+    }
+
+    @Test
+    fun calculatesTheClosingBalanceUsingNativeCurrencyPostings() {
+        val card = Account(id = 1, name = "Card", currency = eur, type = AccountType.CARD)
+        val date = now.toLocalDate()
+        val opening = Transaction(
+            kind = TransactionKind.INCOME,
+            amount = Money(10_000, eur),
+            accountId = card.id,
+            occurredAt = date.minusDays(1).atStartOfDay(),
+            source = TransactionSource.OPENING_BALANCE,
+        )
+        val expense = opening.copy(
+            id = 2,
+            kind = TransactionKind.EXPENSE,
+            amount = Money(3_000, eur),
+            splits = listOf(Split(1, Money(2_000, eur)), Split(2, Money(1_000, eur))),
+            occurredAt = now,
+            source = TransactionSource.MANUAL,
+        )
+        val refund = opening.copy(
+            amount = Money(500, eur), refundOf = expense.id, occurredAt = now, source = TransactionSource.MANUAL,
+        )
+        val incoming = refund.copy(
+            kind = TransactionKind.TRANSFER, amount = Money(800, eur),
+            accountId = 2, toAccountId = card.id, refundOf = null,
+        )
+        val outgoing = incoming.copy(amount = Money(1_300, eur), accountId = card.id, toAccountId = 2)
+        val charge = expense.copy(
+            amount = Money(12_000, eur),
+            splits = emptyList(),
+            source = TransactionSource.RECURRING,
+            recurringId = 1,
+            occurredAt = date.atTime(LocalTime.MAX),
+        )
+        val foreign = expense.copy(amount = Money(1_000, CurrencyCode("USD")), splits = emptyList())
+        val future = expense.copy(occurredAt = date.plusDays(1).atStartOfDay())
+        val result = AccountBalanceCalculator.atDate(
+            card,
+            listOf(opening, expense, refund, incoming, outgoing, charge, foreign, future, expense.copy(accountId = 3)),
+            date,
+        )
+        assertThat(result.balance).isEqualTo(Money(-5_000, eur))
+        assertThat(result.excludesOtherCurrencies).isTrue()
+        assertThat(result.difference(Money(-5_500, eur))).isEqualTo(Money(-500, eur))
+        assertThat(result.difference(result.balance)).isEqualTo(Money.zero(eur))
+        assertThat(result.difference(Money(Long.MAX_VALUE, eur))).isNull()
+    }
+
+    @Test
+    fun noMovementsOnOrBeforeTheDateGiveZeroAndNoCurrencyNotice() {
+        val cash = Account(id = 1, name = "Cash", currency = eur, type = AccountType.CASH)
+        val foreign = Transaction(
+            kind = TransactionKind.EXPENSE,
+            amount = Money(1_000, CurrencyCode("USD")),
+            accountId = cash.id,
+            occurredAt = now,
+        )
+        val before = now.toLocalDate().minusDays(1)
+        val result = AccountBalanceCalculator.atDate(cash, listOf(foreign, foreign.copy(accountId = 2)), before)
+        assertThat(result).isEqualTo(BalanceAtDate(Money.zero(eur), false))
+    }
+
+    @Test
+    fun reviewStarts29DaysBeforeTheSelectedDayAcrossYears() {
+        assertThat(AccountBalanceCalculator.reviewStart(LocalDate.of(2026, 1, 10)))
+            .isEqualTo(LocalDate.of(2025, 12, 12))
     }
 }

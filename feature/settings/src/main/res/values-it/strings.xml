@@ -197,4 +197,18 @@
         <item quantity="one">CSV importato. %1$d rimborso non è stato collegato alla sua spesa: resta un\'entrata</item>
         <item quantity="other">CSV importato. %1$d rimborsi non sono stati collegati alla loro spesa: restano entrate</item>
     </plurals>
+    <string name="settings_balance_check">Verifica saldo</string>
+    <string name="settings_balance_account">Conto</string>
+    <string name="settings_balance_date">Data del saldo</string>
+    <string name="settings_balance_statement">Saldo da estratto conto (%1$s)</string>
+    <string name="settings_balance_sign">Cambia segno del saldo</string>
+    <string name="settings_balance_computed">Saldo in Tameki</string>
+    <string name="settings_balance_difference">Differenza (estratto conto − Tameki)</string>
+    <string name="settings_balance_difference_overflow">La differenza è troppo grande per essere mostrata.</string>
+    <string name="settings_balance_currency_excluded">I movimenti in altre valute sono esclusi.</string>
+    <string name="settings_balance_movements">Vedi movimenti</string>
+    <string name="settings_balance_failed">Impossibile caricare il saldo.</string>
+    <string name="settings_balance_no_accounts">Nessun conto attivo.</string>
+    <string name="settings_balance_retry">Riprova</string>
+    <string name="settings_balance_date_set">Imposta data</string>
 </resources>

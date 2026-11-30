@@ -73,6 +73,7 @@ internal fun CategoriesAccountsEditor(
     padding: PaddingValues,
     state: SettingsUiState,
     onUpsertAccount: (Account) -> Unit,
+    onCheckBalance: (() -> Unit)?,
     onArchiveAccount: (Long, Boolean) -> Unit,
     onUpsertCategory: (Category) -> Unit,
     onArchiveCategory: (Long, Boolean) -> Unit,
@@ -99,6 +100,13 @@ internal fun CategoriesAccountsEditor(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         item { SectionHeader(title = stringResource(R.string.settings_accounts)) }
+        if (onCheckBalance != null && activeAccounts.isNotEmpty()) {
+            item {
+                OutlinedButton(onClick = onCheckBalance, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.settings_balance_check))
+                }
+            }
+        }
         items(activeAccounts, key = { "a-${it.id}" }) { account ->
             // Row click and Archive are siblings, never nested: TalkBack hears two targets and a
             // tap can only mean one of them.

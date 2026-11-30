@@ -96,4 +96,5 @@
     <string name="activity_refund_problem_has">%1$s già rimborsati su questa spesa: resta una spesa nella sua valuta</string>
     <string name="activity_refund_chip_dangling">Rimborso di una spesa eliminata</string>
     <string name="activity_refund_problem_after">Un rimborso di questa spesa è del %1$s: la spesa non può venire dopo</string>
+    <string name="activity_statement_period">%1$s – %2$s</string>
 </resources>

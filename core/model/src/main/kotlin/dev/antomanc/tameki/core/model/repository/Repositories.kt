@@ -46,6 +46,7 @@ interface CategoryRepository {
 data class TransactionFilter(
     val from: LocalDate? = null,
     val to: LocalDate? = null,
+    /** Either side of a transfer, or the posting account for other movements. */
     val accountId: Long? = null,
     val categoryId: Long? = null,
     val text: String? = null,

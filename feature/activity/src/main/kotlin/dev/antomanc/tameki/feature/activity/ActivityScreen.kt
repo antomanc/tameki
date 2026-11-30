@@ -109,6 +109,10 @@ import java.time.LocalDateTime
 import org.koin.androidx.compose.koinViewModel
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalConfiguration
+import dev.antomanc.tameki.core.model.account.AccountBalanceCalculator
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import dev.antomanc.tameki.core.ui.components.OneShotSnackbar
 
 @Composable
@@ -119,6 +123,7 @@ fun ActivityRoute(
     accountId: Long? = null,
     /** From the inbox notification: the capture whose «Same payment?» comparison to show. */
     compareInboxId: Long? = null,
+    statementEpochDay: Long? = null,
     onAddMovement: () -> Unit,
     onEditTransaction: (Long) -> Unit,
     onAcceptInbox: (InboxItem) -> Unit,
@@ -131,6 +136,12 @@ fun ActivityRoute(
     // coming back to the tab (which restores the entry with its old arguments) never re-applies a
     // category filter the user has since cleared, nor scrolls to the inbox again.
     var argsConsumed by rememberSaveable { mutableStateOf(false) }
+    // The ViewModel is recreated after process death. Restore the statement request with it.
+    LaunchedEffect(viewModel) {
+        if (accountId != null && statementEpochDay != null) {
+            viewModel.restoreStatementWindow(accountId, LocalDate.ofEpochDay(statementEpochDay))
+        }
+    }
     LaunchedEffect(Unit) {
         if (argsConsumed) return@LaunchedEffect
         argsConsumed = true
@@ -138,7 +149,7 @@ fun ActivityRoute(
         // A category bar opens the journal already filtered to the category it names, instead of
         // dropping the user into an unfiltered list they have to narrow again.
         if (categoryId != null) viewModel.setCategoryFilter(categoryId)
-        if (accountId != null) viewModel.setAccountFilter(accountId)
+        if (accountId != null && statementEpochDay == null) viewModel.setAccountFilter(accountId)
         if (compareInboxId != null) viewModel.openComparison(compareInboxId)
     }
     // A preset's bounds are relative to the clock. Re-resolve them when the screen comes back
@@ -654,10 +665,23 @@ private fun PeriodChips(
     // One scrolling line: at 200% font scale the four presets wrap into three rows and push the
     // journal below the fold. The fade says there is more, the way every chip row does.
     FadingScrollRow(modifier = Modifier.fillMaxWidth()) {
+        filters.statementDate?.let { date ->
+            val formatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+                .withLocale(LocalConfiguration.current.locales[0])
+            SelectableChip(
+                selected = true,
+                onClick = { onApply(filters.clearedPeriod()) },
+                label = stringResource(
+                    R.string.activity_statement_period,
+                    AccountBalanceCalculator.reviewStart(date).format(formatter),
+                    date.format(formatter),
+                ),
+            )
+        }
         ActivityPeriod.entries.forEach { preset ->
             SelectableChip(
                 selected = preset.isSelected(filters),
-                onClick = { onApply(filters.copy(period = preset)) },
+                onClick = { onApply(filters.copy(period = preset, statementDate = null)) },
                 label = stringResource(preset.labelRes),
             )
         }

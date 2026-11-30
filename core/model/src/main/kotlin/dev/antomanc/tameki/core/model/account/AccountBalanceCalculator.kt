@@ -4,6 +4,7 @@ import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.entity.Account
 import dev.antomanc.tameki.core.model.entity.Transaction
 import dev.antomanc.tameki.core.model.entity.TransactionKind
+import java.time.LocalDate
 
 /** Current computed balance for one account in its native currency. */
 data class AccountBalance(
@@ -11,6 +12,18 @@ data class AccountBalance(
     val balance: Money,
     val movementCount: Int,
 )
+
+data class BalanceAtDate(
+    val balance: Money,
+    val excludesOtherCurrencies: Boolean,
+) {
+    /** Statement balance minus the ledger balance. Null when the difference exceeds Money's range. */
+    fun difference(actual: Money): Money? = try {
+        actual - balance
+    } catch (_: ArithmeticException) {
+        null
+    }
+}
 
 /**
  * Pure per-account balance ledger.
@@ -20,6 +33,21 @@ data class AccountBalance(
  * `accountId` and credit `toAccountId` when both share the currency.
  */
 object AccountBalanceCalculator {
+    /** Uses the same posting rules as Today, through the end of [date] in journal time. */
+    fun atDate(account: Account, transactions: List<Transaction>, date: LocalDate): BalanceAtDate {
+        val movements = transactions.filter { tx ->
+            tx.occurredAt.toLocalDate() <= date &&
+                (tx.accountId == account.id || (tx.kind == TransactionKind.TRANSFER && tx.toAccountId == account.id))
+        }
+        return BalanceAtDate(
+            balance = compute(listOf(account.copy(archived = false)), movements).single().balance,
+            excludesOtherCurrencies = movements.any { it.amount.currency != account.currency },
+        )
+    }
+
+    /** The selected day and the 29 days before it. */
+    fun reviewStart(date: LocalDate): LocalDate = date.minusDays(29)
+
     fun compute(
         accounts: List<Account>,
         transactions: List<Transaction>,

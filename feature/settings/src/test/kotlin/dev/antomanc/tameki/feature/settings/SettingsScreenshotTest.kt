@@ -12,6 +12,8 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.antomanc.tameki.core.model.CurrencyCode
+import dev.antomanc.tameki.core.model.entity.Account
+import dev.antomanc.tameki.core.model.entity.AccountType
 import dev.antomanc.tameki.core.model.repository.CsvImportPreview
 import dev.antomanc.tameki.core.model.repository.CsvParsedRow
 import dev.antomanc.tameki.core.model.repository.CsvProblem
@@ -57,9 +59,19 @@ class SettingsScreenshotTest {
     @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
     @Test fun csvFont200() = capture(SettingsSection.CSV_IMPORT, "settings_csv_font200", false, 2f)
 
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test fun categoriesLight() = capture(SettingsSection.CATEGORIES, "settings_accounts_light", false, 1f)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test fun categoriesDark() = capture(SettingsSection.CATEGORIES, "settings_accounts_dark", true, 1f)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test fun categoriesFont200() = capture(SettingsSection.CATEGORIES, "settings_accounts_font200", false, 2f)
+
     private fun capture(section: SettingsSection, name: String, dark: Boolean, fontScale: Float) {
         val state = sampleSettingsState().copy(
             section = section,
+            accounts = listOf(Account(id = 1, name = "Carta", currency = CurrencyCode("EUR"), type = AccountType.CARD)),
             csvHeaders = listOf("date", "amount", "note"),
             csvMapping = mapOf("date" to "date", "amount" to "amount"),
             csvPreview = CsvImportPreview(
@@ -79,6 +91,7 @@ class SettingsScreenshotTest {
                         SettingsScreen(
                             state = state,
                             onOpen = {},
+                            onCheckBalance = {},
                             onBackRoot = {},
                             onSetBaseCurrency = {},
                             onSetTheme = {},

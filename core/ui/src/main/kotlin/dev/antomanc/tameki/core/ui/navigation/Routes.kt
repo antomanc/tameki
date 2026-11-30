@@ -18,6 +18,8 @@ data class ActivityRoute(
     val accountId: Long? = null,
     /** The capture whose «Same payment?» comparison to open, from the inbox notification. */
     val compareInboxId: Long? = null,
+    /** Selected statement day, in journal time. Opens the 30 days ending on this date. */
+    val statementEpochDay: Long? = null,
 )
 
 @Serializable
@@ -28,6 +30,9 @@ data class InsightsRoute(val openBudget: Boolean = false)
 
 @Serializable
 data object SettingsRoute
+
+@Serializable
+data object BalanceCheckRoute
 
 @Serializable
 data object AiBridgeRoute

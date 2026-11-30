@@ -94,6 +94,8 @@ import dev.antomanc.tameki.core.ui.navigation.NewRecurringRoute
 import dev.antomanc.tameki.core.ui.navigation.PasteFromAiRoute
 import dev.antomanc.tameki.core.ui.navigation.RecurringDetailRoute
 import dev.antomanc.tameki.core.ui.navigation.SettingsRoute
+import dev.antomanc.tameki.core.ui.navigation.BalanceCheckRoute
+import dev.antomanc.tameki.feature.settings.BalanceCheckScreen
 import dev.antomanc.tameki.core.ui.navigation.SubscriptionsReviewRoute
 import dev.antomanc.tameki.core.ui.navigation.SubscriptionsRoute
 import dev.antomanc.tameki.core.ui.components.OneShotSnackbar
@@ -682,6 +684,7 @@ private fun TamekiRoot(
                     categoryId = route.categoryId,
                     accountId = route.accountId,
                     compareInboxId = route.compareInboxId,
+                    statementEpochDay = route.statementEpochDay,
                     onAddMovement = { quickAdd.openNew() },
                     onEditTransaction = { id -> quickAdd.openEdit(id) },
                     onAcceptInbox = { item -> quickAdd.openFromInbox(item) },
@@ -737,6 +740,12 @@ private fun TamekiRoot(
                     onOpenActivity = { navController.navigateToTab(ActivityRoute()) },
                 )
             }
+            composable<BalanceCheckRoute> {
+                BalanceCheckScreen(
+                    onBack = { navController.popBackStack() },
+                    onViewMovements = { route -> navController.navigate(route) },
+                )
+            }
             composable<SettingsRoute> {
                 SettingsScreen(
                     onOpenAutomationDocs = {
@@ -756,6 +765,7 @@ private fun TamekiRoot(
                         }
                     },
                     onOpenAi = { navController.navigate(AiBridgeRoute) },
+                    onCheckBalance = { navController.navigate(BalanceCheckRoute) },
                     onBack = { navController.popBackStack() },
                 )
             }

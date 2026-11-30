@@ -200,4 +200,18 @@
         <item quantity="few">CSV је увезен. %1$d повраћаја нису повезана са својим трошком: остају приходи</item>
         <item quantity="other">CSV је увезен. %1$d повраћаја није повезано са својим трошком: остају приходи</item>
     </plurals>
+    <string name="settings_balance_check">Провери стање</string>
+    <string name="settings_balance_account">Рачун</string>
+    <string name="settings_balance_date">Датум стања</string>
+    <string name="settings_balance_statement">Стање на изводу (%1$s)</string>
+    <string name="settings_balance_sign">Промени знак стања</string>
+    <string name="settings_balance_computed">Стање у апликацији Tameki</string>
+    <string name="settings_balance_difference">Разлика (извод − Tameki)</string>
+    <string name="settings_balance_difference_overflow">Разлика је превелика за приказ.</string>
+    <string name="settings_balance_currency_excluded">Трансакције у другим валутама нису урачунате.</string>
+    <string name="settings_balance_movements">Погледај трансакције</string>
+    <string name="settings_balance_failed">Учитавање стања није успело.</string>
+    <string name="settings_balance_no_accounts">Нема активних рачуна.</string>
+    <string name="settings_balance_retry">Покушај поново</string>
+    <string name="settings_balance_date_set">Постави датум</string>
 </resources>

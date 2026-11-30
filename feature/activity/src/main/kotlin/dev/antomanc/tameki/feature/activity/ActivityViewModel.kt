@@ -11,6 +11,7 @@ import androidx.paging.PagingState
 import androidx.paging.cachedIn
 import dev.antomanc.tameki.core.model.CurrencyCode
 import dev.antomanc.tameki.core.model.Money
+import dev.antomanc.tameki.core.model.account.AccountBalanceCalculator
 import dev.antomanc.tameki.core.model.capture.DuplicateAnswerResult
 import dev.antomanc.tameki.core.model.capture.InboxAcceptResult
 import dev.antomanc.tameki.core.model.capture.InboxBookingRules
@@ -338,6 +339,14 @@ class ActivityViewModel(
         filters.update { it.copy(accountId = accountId) }
     }
 
+    private var statementWindowInitialized = false
+
+    fun restoreStatementWindow(accountId: Long, date: LocalDate) {
+        if (statementWindowInitialized) return
+        statementWindowInitialized = true
+        applyFilters(ActivityFilters(accountId = accountId, statementDate = date))
+    }
+
     /**
      * Re-reads the clock. The screen calls it when it comes back to the foreground: a preset's
      * bounds are relative to today, so a window resolved yesterday must not outlive the night
@@ -616,7 +625,11 @@ class ActivityViewModel(
 
     private fun ActivityFilters.toRepo(day: LocalDate): TransactionFilter {
         // The fix list is every broken transfer: a period chosen earlier must not hide old ones.
-        val (from, to) = if (transfersToFix) null to null else period.bounds(day)
+        val (from, to) = when {
+            transfersToFix -> null to null
+            statementDate != null -> AccountBalanceCalculator.reviewStart(statementDate) to statementDate
+            else -> period.bounds(day)
+        }
         return TransactionFilter(
             from = from,
             to = to,

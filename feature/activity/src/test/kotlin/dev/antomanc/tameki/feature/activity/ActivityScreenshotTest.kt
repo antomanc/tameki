@@ -17,6 +17,7 @@ import dev.antomanc.tameki.core.model.CurrencyCode
 import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.entity.TransactionSource
 import dev.antomanc.tameki.core.ui.theme.TamekiTheme
+import java.time.LocalDate
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -41,6 +42,27 @@ class ActivityScreenshotTest {
     @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
     @Test
     fun activityFont200() = captureActivity("activity_font200", dark = false, fontScale = 2f)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun statementWindowLight() = captureStatementWindow("light", dark = false, fontScale = 1f)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun statementWindowDark() = captureStatementWindow("dark", dark = true, fontScale = 1f)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun statementWindowFont200() = captureStatementWindow("font200", dark = false, fontScale = 2f)
+
+    private fun captureStatementWindow(suffix: String, dark: Boolean, fontScale: Float) = captureActivity(
+        name = "activity_statement_window_$suffix",
+        dark = dark,
+        fontScale = fontScale,
+        state = sampleActivityState(
+            filters = ActivityFilters(accountId = 1L, statementDate = LocalDate.of(2026, 11, 18)),
+        ),
+    )
 
     @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
     @Test

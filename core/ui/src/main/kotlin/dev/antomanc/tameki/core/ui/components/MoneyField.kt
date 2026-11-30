@@ -5,6 +5,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -17,6 +21,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import dev.antomanc.tameki.core.model.CurrencyCode
 import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.money.MoneyParser
+import dev.antomanc.tameki.core.ui.R
 import dev.antomanc.tameki.core.ui.format.rememberMoneyFormatter
 
 /**
@@ -31,6 +36,7 @@ import dev.antomanc.tameki.core.ui.format.rememberMoneyFormatter
  *   they parse.
  * @param onValueChange called with the parsed amount, or null while the text is empty or invalid.
  * @param label the field's label; the caller supplies the localised string.
+ * @param changeSignLabel the accessible label for the optional sign control.
  */
 @Composable
 fun MoneyField(
@@ -43,13 +49,14 @@ fun MoneyField(
     enabled: Boolean = true,
     isError: Boolean = false,
     supportingText: String? = null,
+    changeSignLabel: String? = null,
 ) {
     val formatter = rememberMoneyFormatter()
     var text by remember { mutableStateOf(value?.let { formatter.format(it) }.orEmpty()) }
     val parsed = if (text.isBlank()) null else MoneyParser.parse(text, currency)
     // Follow an external reset (a sheet reopening, a saved form loading) without fighting the
     // keyboard: while the text already parses to [value], the user's string is left alone.
-    LaunchedEffect(value, parsed) {
+    LaunchedEffect(value) {
         if (value != null && value != parsed) text = formatter.format(value)
     }
     OutlinedTextField(
@@ -65,6 +72,23 @@ fun MoneyField(
         label = label?.let { { Text(it) } },
         placeholder = placeholder?.let { { Text(it) } },
         supportingText = supportingText?.let { { Text(it) } },
+        trailingIcon = changeSignLabel?.let { description ->
+            {
+                TextButton(
+                    enabled = enabled,
+                    modifier = Modifier.semantics { contentDescription = description },
+                    onClick = {
+                        val current = text.trim()
+                        text = when {
+                            current.startsWith('-') -> current.drop(1)
+                            current.startsWith('(') && current.endsWith(')') -> current.drop(1).dropLast(1)
+                            else -> "-" + current.removePrefix("+")
+                        }
+                        onValueChange(MoneyParser.parse(text, currency))
+                    },
+                ) { Text(stringResource(R.string.ui_money_change_sign_symbol)) }
+            }
+        },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         textStyle = MaterialTheme.typography.titleLarge,
     )

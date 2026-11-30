@@ -59,4 +59,16 @@ class ActivityPeriodTest {
         assertThat(ActivityPeriod.THIS_MONTH.isSelected(filters)).isTrue()
         assertThat(ActivityPeriod.THIS_MONTH.bounds(tomorrow).second).isEqualTo(tomorrow)
     }
+
+    @Test
+    fun statementWindowCanBeClearedWithoutLosingTheAccount() {
+        val filters = ActivityFilters(accountId = 7, statementDate = today)
+        assertThat(filters.hasPeriod).isTrue()
+        assertThat(ActivityPeriod.entries.any { it.isSelected(filters) }).isFalse()
+
+        val cleared = filters.clearedPeriod()
+        assertThat(cleared.hasPeriod).isFalse()
+        assertThat(cleared.accountId).isEqualTo(7L)
+        assertThat(ActivityPeriod.ANY.isSelected(cleared)).isTrue()
+    }
 }

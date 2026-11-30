@@ -80,4 +80,5 @@
     </plurals>
     <string name="ui_refund_of">Rimborso · %1$s</string>
     <string name="ui_refund">Rimborso</string>
+    <string name="ui_money_change_sign_symbol">±</string>
 </resources>

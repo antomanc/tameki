@@ -98,4 +98,5 @@
     <string name="activity_refund_problem_has">За овај трошак је враћено %1$s: остаје трошак у својој валути</string>
     <string name="activity_refund_chip_dangling">Повраћај за обрисан трошак</string>
     <string name="activity_refund_problem_after">Повраћај овог трошка има датум %1$s: трошак не може бити касније</string>
+    <string name="activity_statement_period">%1$s – %2$s</string>
 </resources>
