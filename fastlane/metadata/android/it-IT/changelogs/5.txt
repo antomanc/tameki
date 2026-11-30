@@ -1,0 +1,10 @@
+Tameki 0.2.0:
+
+- Spese in valuta: cambi BCE corretti e addebito effettivo accanto alla stima
+- Occhio per nascondere i saldi all'apertura
+- Disdette confermate da te, con l'ultimo addebito
+- Rimborsi collegati alle spese e al budget
+- Possibili ricorrenti trovati in automatico
+- Verifica del saldo con l'estratto conto
+- Dettaglio del risparmio, duplicati in Inbox, giroconti più sicuri
+- Spagnolo, serbo e croato

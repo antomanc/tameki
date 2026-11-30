@@ -91,12 +91,12 @@
     <string name="activity_refund_net_cost">%1$s · reembolsado %2$s · costo neto %3$s</string>
     <string name="activity_refund_problem_exceeds">Supera el gasto: quedan %1$s por reembolsar</string>
     <string name="activity_refund_problem_currency">El gasto está en %1$s: un reembolso solo se vincula en la misma moneda</string>
-    <string name="activity_refund_problem_before">Fecha anterior al gasto que reembolsa</string>
+    <string name="activity_refund_problem_before">Fecha anterior al gasto reembolsado</string>
     <string name="activity_refund_problem_missing">El gasto vinculado ya no existe</string>
     <string name="activity_refund_problem_below">Ya se reembolsaron %1$s de este gasto: el monto no puede ser menor</string>
     <string name="activity_refund_problem_has">Ya se reembolsaron %1$s de este gasto: sigue siendo un gasto en su moneda</string>
     <string name="activity_refund_chip_dangling">Reembolso de un gasto eliminado</string>
-    <string name="activity_refund_problem_after">Un reembolso de este gasto tiene fecha del %1$s: el gasto no puede ser posterior</string>
+    <string name="activity_refund_problem_after">Un reembolso de este gasto tiene fecha del %1$s: el gasto no puede ser posterior a esa fecha</string>
     <string name="activity_statement_period">%1$s – %2$s</string>
     <string name="activity_transfer_endpoints">De %1$s a %2$s</string>
     <string name="activity_transfer_unknown_account">cuenta desconocida</string>

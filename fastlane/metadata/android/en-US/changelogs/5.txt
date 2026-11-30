@@ -1,0 +1,10 @@
+Tameki 0.2.0:
+
+- Foreign spending: correct ECB rates and the actual charge beside the estimate
+- An eye to hide balances when the app opens
+- Cancellations you confirm, with the final charge
+- Refunds linked to expenses and budgets
+- Possible recurring payments found automatically
+- Check a balance against your bank statement
+- Savings breakdown, Inbox duplicates, safer transfers
+- Spanish, Serbian and Croatian

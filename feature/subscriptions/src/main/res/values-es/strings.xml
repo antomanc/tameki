@@ -188,9 +188,9 @@
     <string name="subs_final_charge_on">Último cobro el %1$s</string>
     <string name="subs_final_charge">Último cobro</string>
     <plurals name="subs_state_final_charge_late">
-        <item quantity="one">Último cobro con %d día de retraso</item>
-        <item quantity="other">Último cobro con %d días de retraso</item>
-        <item quantity="many">Último cobro con %d días de retraso</item>
+        <item quantity="one">Último cobro con %d día de atraso</item>
+        <item quantity="other">Último cobro con %d días de atraso</item>
+        <item quantity="many">Último cobro con %d días de atraso</item>
     </plurals>
     <string name="subs_suggestions_title">Posibles pagos recurrentes</string>
     <string name="subs_suggestion_add">Añadir</string>
