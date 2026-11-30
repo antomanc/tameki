@@ -191,14 +191,16 @@
         <item quantity="one">Final charge %d day late</item>
         <item quantity="other">Final charge %d days late</item>
     </plurals>
-    <string name="subs_suggestions_title">Possible recurring</string>
+    <string name="subs_suggestions_title">Possible recurring payments</string>
     <string name="subs_suggestion_add">Add</string>
     <string name="subs_suggestion_dismiss">Ignore</string>
     <string name="subs_suggestion_dismissed">Suggestion hidden</string>
     <string name="subs_suggestion_undo">Undo</string>
     <string name="subs_suggestion_monthly">%1$s a month</string>
-    <plurals name="subs_suggestion_charges">
-        <item quantity="one">%1$d charge: %2$s</item>
-        <item quantity="other">%1$d charges: %2$s</item>
-    </plurals>
+    <string name="subs_suggestion_latest">Latest three charges · %1$s</string>
+    <string name="subs_suggestion_add_target">Add %1$s</string>
+    <string name="subs_suggestion_dismiss_target">Ignore %1$s</string>
+    <string name="subs_suggestion_unavailable">This suggestion is no longer available.</string>
+    <string name="subs_cancel_below_refunds">This charge already has %1$s in refunds. The amount can’t be lower.</string>
+    <string name="subs_suggestion_target_account">%1$s · %2$s</string>
 </resources>

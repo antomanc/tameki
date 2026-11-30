@@ -72,12 +72,11 @@ interface TransactionRepository {
     fun observe(filter: TransactionFilter = TransactionFilter()): Flow<List<Transaction>>
 
     /**
-     * Expenses on or after [from] that recurring detection reads: with a merchant, not logged by a
-     * plan, no transfer, splits and tags left out. Room selects them in SQL; the default serves
-     * test doubles.
+     * Expenses from [from] through [through], inclusive, with a merchant and no recurring link.
+     * Room selects them without splits or tags.
      */
-    suspend fun merchantExpensesSince(from: LocalDate): List<Transaction> =
-        observe(TransactionFilter(from = from)).first().filter {
+    suspend fun merchantExpensesSince(from: LocalDate, through: LocalDate): List<Transaction> =
+        observe(TransactionFilter(from = from, to = through)).first().filter {
             it.kind == TransactionKind.EXPENSE && it.toAccountId == null && it.recurringId == null && it.merchant != null
         }
 
@@ -206,6 +205,8 @@ interface RecurringRepository {
     fun observeAll(): Flow<List<Recurring>>
     suspend fun get(id: Long): Recurring?
     suspend fun upsert(recurring: Recurring): Long
+    suspend fun answerSuggestion(recurring: Recurring, key: String, on: LocalDate): Long =
+        throw UnsupportedOperationException("This repository cannot write suggestion answers")
     suspend fun delete(id: Long)
 }
 
@@ -215,7 +216,11 @@ interface RecurringRepository {
  */
 interface RecurringSuggestionRepository {
     fun observeScan(): Flow<SuggestionScan?>
-    suspend fun saveScan(scan: SuggestionScan)
+    suspend fun saveScan(scan: SuggestionScan, generation: Long? = null): Boolean
+    suspend fun scanGeneration(): Long
+
+    /** Checks only cited movements and their accounts against the current journal. */
+    suspend fun validate(candidates: List<RecurringCandidate>, today: LocalDate): List<RecurringCandidate>
 
     /** Forgets the cached scan, so the next opening of Recurring scans again (after a restore). */
     suspend fun clearScan()

@@ -1,6 +1,8 @@
 package dev.antomanc.tameki.core.data.reminder
 
 import androidx.room.withTransaction
+import dev.antomanc.tameki.core.model.refund.RefundLedger
+import dev.antomanc.tameki.core.model.refund.RefundRules
 import dev.antomanc.tameki.core.data.db.TamekiDatabase
 import dev.antomanc.tameki.core.data.db.entity.TransactionEntity
 import dev.antomanc.tameki.core.data.db.entity.toDomain
@@ -102,6 +104,14 @@ class AutoLogProcessor(
         return logged
     }
 
+    override suspend fun finalChargeRefunds(recurringId: Long, on: LocalDate): Money? =
+        db.withTransaction {
+            val logged = db.transactionDao().findRecurringCharge(recurringId, chargeTime(on))
+                ?: return@withTransaction null
+            val refunds = db.transactionDao().refundsOf(listOf(logged.id))
+            RefundLedger.linkedTotal(logged.toDomain(), refunds.map { it.transaction.toDomain() })
+        }
+
     override suspend fun recordFinalCharge(recurringId: Long, on: LocalDate, amount: Money): Boolean =
         db.withTransaction {
             val logged = db.transactionDao().findRecurringCharge(recurringId, chargeTime(on))
@@ -110,12 +120,13 @@ class AutoLogProcessor(
             // a charge already refunded past the new amount: an expense never costs less than
             // what its refunds gave back (RefundRules), and those refunds really arrived. The
             // plan still closes on this charge; the stored amount stays the one the refunds fit.
-            val refunded = db.transactionDao().refundsOf(listOf(logged.id))
-                .filter { it.transaction.currency == logged.currency }
-                .sumOf { it.transaction.amountMinor }
+            val refunded = RefundLedger.linkedTotal(
+                logged.toDomain(),
+                db.transactionDao().refundsOf(listOf(logged.id)).map { it.transaction.toDomain() },
+            )
             val corrected = logged.amountMinor != amount.minor &&
                 logged.currency == amount.currency.value &&
-                amount.minor >= refunded &&
+                RefundRules.finalChargeRefundFloor(amount, refunded) == null &&
                 db.transactionDao().splitsFor(logged.id).isEmpty()
             if (corrected) db.transactionDao().updateAmount(logged.id, amount.minor)
             true

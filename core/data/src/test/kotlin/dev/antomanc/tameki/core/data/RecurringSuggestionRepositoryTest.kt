@@ -18,7 +18,15 @@ import dev.antomanc.tameki.core.model.recurring.SuggestionScan
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
+import dev.antomanc.tameki.core.model.recurring.RecurringDetector
+import dev.antomanc.tameki.core.model.recurring.RecurringSuggestionScanner
+import dev.antomanc.tameki.core.model.repository.TransactionRepository
+import java.time.Clock
+import java.time.ZoneOffset
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Test
@@ -32,7 +40,7 @@ class RecurringSuggestionRepositoryTest : DbTestRule() {
     fun initSuggestions() {
         val file = File.createTempFile("suggestions", ".preferences_pb").also { it.delete() }
         suggestions = RecurringSuggestionRepositoryImpl(
-            db.suggestionDismissalDao(),
+            db,
             PreferenceDataStoreFactory.create(produceFile = { file }),
         )
     }
@@ -88,12 +96,79 @@ class RecurringSuggestionRepositoryTest : DbTestRule() {
         transactions.upsert(row(TransactionKind.EXPENSE, LocalDateTime.of(2026, 11, 1, 9, 0), merchant = null))
         transactions.upsert(row(TransactionKind.EXPENSE, LocalDateTime.of(2026, 11, 2, 9, 0), plan = 4))
         transactions.upsert(row(TransactionKind.INCOME, LocalDateTime.of(2026, 11, 3, 9, 0)))
-        val last = transactions.upsert(row(TransactionKind.TRANSFER, LocalDateTime.of(2026, 11, 4, 9, 0), to = bank))
+        transactions.upsert(row(TransactionKind.TRANSFER, LocalDateTime.of(2026, 11, 4, 9, 0), to = bank))
+        val last = transactions.upsert(row(TransactionKind.EXPENSE, LocalDateTime.of(2026, 11, 5, 0, 0)))
 
-        val read = transactions.merchantExpensesSince(LocalDate.of(2026, 10, 20))
+        val read = transactions.merchantExpensesSince(LocalDate.of(2026, 10, 20), LocalDate.of(2026, 11, 4))
 
         assertThat(read.map { it.id }).containsExactly(kept)
         assertThat(transactions.latestId()).isEqualTo(last)
+    }
+
+    private suspend fun evidence(): List<Transaction> {
+        val account = accounts.upsert(Account(name = "Card", currency = eur, type = AccountType.CARD))
+        return candidate.charges.map { charge ->
+            val row = Transaction(
+                kind = TransactionKind.EXPENSE, amount = candidate.amount, accountId = account,
+                categoryId = null, merchant = candidate.name, occurredAt = charge.date.atTime(12, 0),
+            )
+            row.copy(id = transactions.upsert(row))
+        }
+    }
+
+    @Test
+    fun cachedEvidenceRejectsADeletedOrEditedChargeAndExpiresWithoutWrites() = runTest {
+        val rows = evidence()
+        val today = LocalDate.of(2026, 11, 20)
+        val cached = RecurringDetector.detect(rows, emptyList(), today).single()
+        val last = transactions.latestId()
+        assertThat(suggestions.validate(listOf(cached), today)).containsExactly(cached)
+        assertThat(suggestions.validate(listOf(cached), LocalDate.of(2026, 12, 16))).hasSize(1)
+        assertThat(suggestions.validate(listOf(cached), LocalDate.of(2026, 12, 17))).isEmpty()
+
+        val middle = rows[1]
+        transactions.upsert(middle.copy(amount = Money(4000, eur)))
+        assertThat(transactions.latestId()).isEqualTo(last)
+        assertThat(suggestions.validate(listOf(cached), today)).isEmpty()
+
+        transactions.upsert(middle)
+        transactions.delete(middle.id)
+        assertThat(transactions.latestId()).isEqualTo(last)
+        assertThat(suggestions.validate(listOf(cached), today)).isEmpty()
+    }
+
+    @Test
+    fun aScanSuspendedOverRestoreCannotPublishOldEvidence() = runTest {
+        WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        val backup = BackupServiceImpl(
+            context, db, testSettings(), InMemoryBackupPasswordStore(), suggestions = suggestions,
+        )
+        val file = File(context.cacheDir, "scan-interleaving.tameki")
+        val password = "correct horse battery".toCharArray()
+        backup.export(file, password)
+        evidence()
+        val hasRead = CompletableDeferred<Unit>()
+        val canPublish = CompletableDeferred<Unit>()
+        val journal = object : TransactionRepository by transactions {
+            override suspend fun merchantExpensesSince(from: LocalDate, through: LocalDate): List<Transaction> {
+                val rows = transactions.merchantExpensesSince(from, through)
+                hasRead.complete(Unit)
+                canPublish.await()
+                return rows
+            }
+        }
+        val clock = Clock.fixed(LocalDate.of(2026, 11, 20).atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC)
+        val scanner = RecurringSuggestionScanner(journal, recurring, suggestions, clock, this, Dispatchers.Default)
+        val scan = async { scanner.scan(force = true) }
+        hasRead.await()
+        try {
+            backup.import(file, password)
+        } finally {
+            canPublish.complete(Unit)
+        }
+
+        assertThat(scan.await()).isFalse()
+        assertThat(suggestions.observeScan().first()).isNull()
     }
 
     @Test

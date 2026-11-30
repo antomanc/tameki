@@ -37,7 +37,7 @@ class RecurringEditViewModelTest {
         categories: FakeCategoryRepository = FakeCategoryRepository(),
     ) =
         RecurringEditViewModel(
-            recurrings = repository,
+            recurrings = repository.also { it.suggestionAnswers = suggestions },
             accounts = accounts,
             categories = categories,
             settings = FakeSettingsRepository(),
@@ -480,14 +480,32 @@ class RecurringEditViewModelTest {
     }
 
     @Test
-    fun `a suggestion no longer in the scan opens an empty new form`() = runTest {
+    fun `a suggestion no longer in the scan shows an unavailable state`() = runTest {
         val vm = viewModel(FakeRecurringRepository())
 
         vm.prepare(null, fromSuggestion = "gone|1|100|EUR")
         vm.uiState.test {
             val form = awaitUntil { !it.loading }
-            assertThat(form.name).isEmpty()
-            assertThat(form.nextDate).isEqualTo(today)
+            assertThat(form.suggestionUnavailable).isTrue()
+            assertThat(form.canSave).isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a refreshed scan cannot silently replace the rendered suggestion`() = runTest {
+        val candidate = gymCandidate(nextDate = LocalDate.of(2026, 12, 5))
+        val refreshed = candidate.copy(categoryId = 99)
+        val suggestions = FakeSuggestionRepository(
+            dev.antomanc.tameki.core.model.recurring.SuggestionScan(today, 3, listOf(refreshed)),
+        )
+        val vm = viewModel(FakeRecurringRepository(), suggestions = suggestions)
+
+        vm.prepare(null, candidate.key, candidate.revision)
+        vm.uiState.test {
+            val form = awaitUntil { !it.loading }
+            assertThat(form.suggestionUnavailable).isTrue()
+            assertThat(form.canSave).isFalse()
             cancelAndIgnoreRemainingEvents()
         }
     }

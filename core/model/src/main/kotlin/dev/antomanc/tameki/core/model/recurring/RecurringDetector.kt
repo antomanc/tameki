@@ -39,6 +39,11 @@ data class RecurringCandidate(
     val anchorDay: Int,
 ) {
     val cycle: Cycle get() = Cycle(1, CycleUnit.MONTH)
+
+    /** What the user saw when tapping Add, including evidence and prefill fields. */
+    val revision: String
+        get() = "$name|$categoryId|$nextDate|$anchorDay|" +
+            charges.joinToString(",") { "${it.transactionId}:${it.date}" }
 }
 
 /** Thresholds of [RecurringDetector], in one place so tests can name them. */
@@ -62,8 +67,8 @@ data class DetectionRules(
 /**
  * Finds monthly payments in the journal that no recurring plan covers yet (pure). Only expenses
  * count: transfers and refunds (income linked with `refundOf`) never form a pattern, and charges a
- * plan already logged ([Transaction.recurringId]) belong to that plan. Merchants compare through
- * [DuplicateMatcher], so "NETFLIX.COM" and "Netflix" are one merchant here as in the inbox.
+ * plan already logged ([Transaction.recurringId]) belong to that plan. Merchant identity uses
+ * the statement descriptors and normalization from [DuplicateMatcher].
  */
 object RecurringDetector {
     /** The first day a scan on [today] needs to read. */
@@ -77,148 +82,163 @@ object RecurringDetector {
         rules: DetectionRules = DetectionRules(),
     ): List<RecurringCandidate> {
         val from = lookbackStart(today, rules)
-        val eligible = expenses.filter { tx ->
-            tx.kind == TransactionKind.EXPENSE &&
-                tx.toAccountId == null &&
-                tx.refundOf == null &&
-                tx.recurringId == null &&
-                tx.amount.minor > 0L &&
-                !tx.occurredAt.toLocalDate().isBefore(from) &&
-                !tx.occurredAt.toLocalDate().isAfter(today) &&
-                DuplicateMatcher.identifies(tx.merchant)
-        }
-        val buckets = eligible.groupBy { Triple(it.accountId, it.amount.currency, it.amount.minor) }
+        val buckets = expenses.asSequence()
+            .filter { eligible(it, from, today) }
+            .mapNotNull { tx -> DuplicateMatcher.recurringIdentity(tx.merchant)?.let { it to tx } }
+            .groupBy({ (merchant, tx) -> Triple(merchant, tx.accountId, tx.amount) }, { it.second })
         return buckets.values
-            .flatMap { bucket -> clusters(bucket) }
-            .mapNotNull { cluster -> candidateOf(cluster, today, rules) }
-            .filterNot { hasMatchingPlan(it.name, plans, today) }
+            .mapNotNull { candidateOf(it, today, rules) }
+            .filterNot { hasMatchingPlan(it, plans, today) }
             .sortedWith(compareByDescending<RecurringCandidate> { it.charges.last().date }.thenBy { it.key })
     }
 
-    /**
-     * The candidates the Recurring tab shows: not dismissed, and still without a plan. Plans are
-     * read live, so a candidate disappears the moment its plan is saved, before the next scan.
-     */
+    private fun eligible(tx: Transaction, from: LocalDate, today: LocalDate): Boolean =
+        tx.kind == TransactionKind.EXPENSE && tx.toAccountId == null && tx.refundOf == null &&
+            tx.recurringId == null && tx.amount.minor > 0L && tx.occurredAt.toLocalDate() in from..today
+
+    private fun identityKey(key: String): String {
+        val merchant = key.substringBefore('|')
+        val suffix = key.substringAfter('|', "")
+        return "${DuplicateMatcher.recurringIdentity(merchant) ?: merchant}|$suffix"
+    }
+
     fun visible(
         candidates: List<RecurringCandidate>,
         plans: List<Recurring>,
         dismissed: Set<String>,
         today: LocalDate,
-    ): List<RecurringCandidate> =
-        candidates.filter { it.key !in dismissed && !hasMatchingPlan(it.name, plans, today) }
+    ): List<RecurringCandidate> {
+        val identities = dismissed.mapTo(hashSetOf(), ::identityKey)
+        return candidates.filter {
+            identityKey(it.key) !in identities && !hasMatchingPlan(it, plans, today)
+        }
+    }
 
-    /**
-     * True when a plan already covers [merchant]: a cost plan that is running, paused or ending,
-     * whose name is the same merchant. A cancelled plan does not: the payment came back.
-     */
-    fun hasMatchingPlan(merchant: String, plans: List<Recurring>, today: LocalDate): Boolean =
+    /** An accountless plan can cover this amount on any account. */
+    private fun hasMatchingPlan(candidate: RecurringCandidate, plans: List<Recurring>, today: LocalDate): Boolean =
         plans.any { plan ->
             plan.type != RecurringType.INCOME &&
                 RecurringLifecycle.settle(plan, today).status != RecurringStatus.CANCELLED &&
-                DuplicateMatcher.merchantsMatch(plan.name, merchant)
+                plan.amount == candidate.amount && plan.cycle == candidate.cycle &&
+                (plan.accountId == null || plan.accountId == candidate.accountId) &&
+                DuplicateMatcher.recurringIdentity(plan.name) == DuplicateMatcher.recurringIdentity(candidate.name)
         }
 
-    /** The key of a pattern: normalized merchant, account, amount and currency. */
+    fun merchantIdentity(candidate: RecurringCandidate): String? = DuplicateMatcher.recurringIdentity(candidate.name)
+
     fun keyOf(merchant: String, accountId: Long, amount: Money): String =
         "${DuplicateMatcher.normalizeMerchant(merchant)}|$accountId|${amount.minor}|${amount.currency.value}"
 
-    /** Groups one bucket (same account and amount) by merchant, matched the way the inbox matches. */
-    private fun clusters(bucket: List<Transaction>): List<List<Transaction>> {
-        val clusters = mutableListOf<MutableList<Transaction>>()
-        for (tx in bucket.sortedWith(compareBy<Transaction> { it.occurredAt }.thenBy { it.id })) {
-            val home = clusters.firstOrNull { DuplicateMatcher.merchantsMatch(it.first().merchant, tx.merchant) }
-            if (home != null) home += tx else clusters += mutableListOf(tx)
+    /** Verify only the rows the cache cited, keeping their original billing assignment. */
+    fun revalidate(
+        candidate: RecurringCandidate,
+        rows: Map<Long, Transaction>,
+        today: LocalDate,
+        rules: DetectionRules = DetectionRules(),
+    ): RecurringCandidate? {
+        if (candidate.charges.size < rules.minCharges) return null
+        val anchor = candidate.anchorDay
+        val from = lookbackStart(today, rules)
+        val identity = DuplicateMatcher.recurringIdentity(candidate.name)
+        val transactions = candidate.charges.map { charge ->
+            val row = rows[charge.transactionId] ?: return null
+            if (!eligible(row, from, today) || row.amount != candidate.amount ||
+                row.accountId != candidate.accountId || row.occurredAt.toLocalDate() != charge.date ||
+                DuplicateMatcher.recurringIdentity(row.merchant) != identity
+            ) return null
+            row
         }
-        return clusters
+        val months = candidate.charges.map { billingMonth(it.date, anchor, rules) ?: return null }
+        if (!months.zipWithNext().all { (a, b) -> a.plusMonths(1) == b }) return null
+        val next = nextDate(months.last(), anchor, today, rules) ?: return null
+        return candidate.copy(nextDate = next, categoryId = mostCommon(transactions.mapNotNull { it.categoryId }))
     }
+
+    private data class Run(val rows: List<Transaction>, val lastMonth: YearMonth, val anchor: Int, val drift: Long)
 
     private fun candidateOf(cluster: List<Transaction>, today: LocalDate, rules: DetectionRules): RecurringCandidate? {
         if (cluster.size < rules.minCharges) return null
         val run = bestRun(cluster, rules) ?: return null
-        val dates = run.map { it.occurredAt.toLocalDate() }
-        val anchor = anchorOf(dates)
-        val startMonth = YearMonth.from(dates.first())
-        // The month after the run, counted from its first charge: a charge due on the 31st that
-        // posted on the 2nd still belongs to the month before.
-        val expected = onAnchor(startMonth.plusMonths(run.size.toLong()), anchor)
-        if (ChronoUnit.DAYS.between(expected, today) > rules.staleAfterDays) return null
-        var next = expected
-        val monthly = Cycle(1, CycleUnit.MONTH)
-        while (next.isBefore(today)) next = RecurrenceCalculator.next(next, monthly, anchor)
-        val latest = run.last()
-        // The shortest spelling names and keys the pattern: "Palestra Fitlab" rather than
-        // "SUMUP *PALESTRA FITLAB", and a longer variant next month keeps the key. Among equal
-        // spellings the latest one wins, as the user typed it last.
-        val shortest = cluster.minOf { DuplicateMatcher.normalizeMerchant(it.merchant.orEmpty()).length }
-        val named = cluster
-            .filter { DuplicateMatcher.normalizeMerchant(it.merchant.orEmpty()).length == shortest }
-            .minWith(compareBy<Transaction> { DuplicateMatcher.normalizeMerchant(it.merchant.orEmpty()) }
-                .thenByDescending { it.occurredAt })
-        val name = named.merchant.orEmpty().trim()
+        val next = nextDate(run.lastMonth, run.anchor, today, rules) ?: return null
+        val latest = run.rows.last()
+        val name = cluster.map { it to DuplicateMatcher.normalizeMerchant(it.merchant.orEmpty()) }
+            .minWith(compareBy<Pair<Transaction, String>> { it.second.length }
+                .thenBy { it.second }.thenByDescending { it.first.occurredAt }.thenByDescending { it.first.id })
+            .first.merchant.orEmpty().trim()
         return RecurringCandidate(
             key = keyOf(name, latest.accountId, latest.amount),
             name = name,
             amount = latest.amount,
             accountId = latest.accountId,
-            categoryId = mostCommon(run.mapNotNull { it.categoryId }),
-            charges = run.map { CandidateCharge(it.id, it.occurredAt.toLocalDate()) },
+            categoryId = mostCommon(run.rows.mapNotNull { it.categoryId }),
+            charges = run.rows.map { CandidateCharge(it.id, it.occurredAt.toLocalDate()) },
             nextDate = next,
-            anchorDay = anchor,
+            anchorDay = run.anchor,
         )
     }
 
-    /**
-     * The longest run of monthly charges that ends latest: from each charge, walk month by month
-     * and take the charge within [DetectionRules.driftDays] of the expected day; a charge before
-     * it (a second purchase that month) is skipped, a charge after it ends the run.
-     */
-    private fun bestRun(cluster: List<Transaction>, rules: DetectionRules): List<Transaction>? {
-        var best: List<Transaction>? = null
-        for (start in cluster.indices) {
-            val first = cluster[start].occurredAt.toLocalDate()
-            val startMonth = YearMonth.from(first)
-            // A charge on the last day of a short month may be a month-end plan: 28 Feb, then 31 Mar.
-            val anchors = buildSet {
-                add(first.dayOfMonth)
-                if (first.dayOfMonth == first.lengthOfMonth()) add(31)
+    private fun nextDate(lastMonth: YearMonth, anchor: Int, today: LocalDate, rules: DetectionRules): LocalDate? {
+        val month = lastMonth.plusMonths(1)
+        val expected = onAnchor(month, anchor)
+        if (ChronoUnit.DAYS.between(expected, today) > rules.staleAfterDays) return null
+        val currentMonth = maxOf(month, YearMonth.from(today))
+        val next = onAnchor(currentMonth, anchor)
+        return if (next < today) onAnchor(currentMonth.plusMonths(1), anchor) else next
+    }
+
+    private fun billingMonth(date: LocalDate, anchor: Int, rules: DetectionRules): YearMonth? {
+        val month = YearMonth.from(date)
+        return listOf(month.minusMonths(1), month, month.plusMonths(1))
+            .minBy { distance(it, anchor, date) }
+            .takeIf { distance(it, anchor, date) <= rules.driftDays }
+    }
+
+    private fun distance(month: YearMonth, anchor: Int, date: LocalDate): Long =
+        abs(ChronoUnit.DAYS.between(onAnchor(month, anchor), date))
+
+    private fun bestRun(cluster: List<Transaction>, rules: DetectionRules): Run? {
+        val priority = compareBy<Run> { it.rows.last().occurredAt }
+            .thenBy { it.rows.size }
+            // With the same evidence, prefer a run starting in its first charge's own month
+            // over one that assigns that charge to the following month.
+            .thenBy { run ->
+                val firstMonth = run.lastMonth.minusMonths(run.rows.lastIndex.toLong())
+                firstMonth == YearMonth.from(run.rows.first().occurredAt)
             }
-            val run = mutableListOf(cluster[start])
-            for (index in start + 1 until cluster.size) {
-                val date = cluster[index].occurredAt.toLocalDate()
-                val month = startMonth.plusMonths(run.size.toLong())
-                val expected = anchors.map { onAnchor(month, it) }
-                val distance = expected.minOf { abs(ChronoUnit.DAYS.between(it, date)) }
-                when {
-                    distance <= rules.driftDays -> run += cluster[index]
-                    date.isAfter(expected.max()) -> break
-                    else -> Unit
+            .thenByDescending { it.drift }
+            .thenBy { it.anchor }
+        var best: Run? = null
+        for (anchor in 1..31) {
+            val byMonth = cluster.mapNotNull { row ->
+                billingMonth(row.occurredAt.toLocalDate(), anchor, rules)?.let { it to row }
+            }.groupBy({ it.first }, { it.second }).toSortedMap()
+            val rows = mutableListOf<Transaction>()
+            var previous: YearMonth? = null
+            var drift = 0L
+            var exact = false
+            for ((month, charges) in byMonth) {
+                if (previous?.plusMonths(1) != month) {
+                    rows.clear()
+                    drift = 0
+                    exact = false
+                }
+                previous = month
+                val charge = charges.minWith(compareBy<Transaction> {
+                    distance(month, anchor, it.occurredAt.toLocalDate())
+                }.thenByDescending { it.occurredAt }.thenByDescending { it.id })
+                val offset = distance(month, anchor, charge.occurredAt.toLocalDate())
+                rows += charge
+                drift += offset
+                // Require at least one payment on its scheduled day. An invented midpoint
+                // between two punctual charges and one week-off purchase is weak evidence.
+                exact = exact || offset == 0L
+                if (rows.size >= rules.minCharges && exact) {
+                    val run = Run(rows.toList(), month, anchor, drift)
+                    if (best?.let { priority.compare(run, it) > 0 } != false) best = run
                 }
             }
-            if (run.size < rules.minCharges) continue
-            val current = best
-            val better = current == null ||
-                run.last().occurredAt > current.last().occurredAt ||
-                (run.last().occurredAt == current.last().occurredAt && run.size > current.size)
-            if (better) best = run.toList()
         }
         return best
-    }
-
-    /**
-     * The day of month the charges fall on: the day that explains most of them once clamped to
-     * each month (31 explains 31 Jan, 28 Feb, 31 Mar). A tie goes to the latest charge's day.
-     */
-    private fun anchorOf(dates: List<LocalDate>): Int {
-        val options = buildSet {
-            dates.forEach { add(it.dayOfMonth) }
-            if (dates.any { it.dayOfMonth == it.lengthOfMonth() }) add(31)
-        }
-        val latestDay = dates.last().dayOfMonth
-        return options.maxWith(
-            compareBy<Int> { anchor -> dates.count { it.dayOfMonth == min(anchor, it.lengthOfMonth()) } }
-                .thenBy { if (it == latestDay) 1 else 0 }
-                .thenBy { it },
-        )
     }
 
     private fun onAnchor(month: YearMonth, anchor: Int): LocalDate = month.atDay(min(anchor, month.lengthOfMonth()))

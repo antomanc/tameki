@@ -349,6 +349,33 @@ class RecurringDetailViewModelTest {
     }
 
     @Test
+    fun `a final charge below its refunds explains the minimum and blocks confirmation`() = runTest {
+        val repository = FakeRecurringRepository(listOf(recurring(1, "Netflix", 10000, today)))
+        val currency = CurrencyCode("EUR")
+        val refunds = Money(8000, currency)
+        val logger = FakeAutoLogger(repository).apply { this.refunds[1L to today] = refunds }
+        val vm = viewModel(repository, autoLogger = logger)
+        vm.prepare(1)
+
+        vm.uiState.test {
+            skipUntilFound()
+            vm.startCancel()
+            skipUntil { it.cancelSheet != null }
+            vm.setFinalChargeDue(true)
+            vm.setFinalChargeAmount(Money(7999, currency))
+            val invalid = skipUntil { it.cancelSheet?.refundedMinimum == refunds }
+            assertThat(invalid.cancelSheet?.canConfirm).isFalse()
+            vm.confirmCancel()
+            vm.setFinalChargeAmount(refunds)
+            val valid = skipUntil { it.cancelSheet?.finalChargeAmount == refunds }
+            assertThat(valid.cancelSheet?.canConfirm).isTrue()
+            assertThat(valid.cancelSheet?.refundedMinimum).isNull()
+            assertThat(repository.upserts).isEmpty()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `confirming with a final charge keeps only that charge, with its reminder`() = runTest {
         val repository = FakeRecurringRepository(
             listOf(recurring(1, "Netflix", 1399, today.plusDays(1), anchorDay = 19)),

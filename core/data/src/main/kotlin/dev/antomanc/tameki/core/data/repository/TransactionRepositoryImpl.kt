@@ -102,8 +102,8 @@ class TransactionRepositoryImpl(
         }
     }
 
-    override suspend fun merchantExpensesSince(from: java.time.LocalDate): List<Transaction> =
-        dao.merchantExpensesSince(from.atStartOfDay()).map { it.toDomain() }
+    override suspend fun merchantExpensesSince(from: java.time.LocalDate, through: java.time.LocalDate): List<Transaction> =
+        dao.merchantExpensesSince(from.atStartOfDay(), through.plusDays(1).atStartOfDay()).map { it.toDomain() }
 
     override suspend fun latestId(): Long = dao.latestId()
 

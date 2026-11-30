@@ -275,6 +275,24 @@ class BackupServiceTest : DbTestRule() {
         assertThat(recurring.observeAll().first().single().anchorDay).isEqualTo(31)
     }
 
+    @Test
+    fun anOldBackupWithoutSuggestionDismissalsRestoresWithNone() = runTest {
+        val file = File(context.cacheDir, "old-suggestions.tameki")
+        backup.export(file, password)
+        val oldFile = File(context.cacheDir, "old-suggestions-stripped.tameki")
+        oldFile.writeBytes(withDataJson(file) { it.replace(",\"suggestionDismissals\":[]", "") })
+        assertThat(dataJsonOf(oldFile)).doesNotContain("suggestionDismissals")
+        db.suggestionDismissalDao().upsert(
+            dev.antomanc.tameki.core.data.db.entity.SuggestionDismissalEntity(
+                "fitlab|1|3900|EUR", LocalDate.of(2026, 11, 20),
+            ),
+        )
+
+        backup.import(oldFile, password)
+
+        assertThat(db.suggestionDismissalDao().getAll()).isEmpty()
+    }
+
     private fun dataJsonOf(backupFile: File): String {
         val zip = BackupCrypto.decrypt(backupFile.readBytes(), password)
         ZipInputStream(ByteArrayInputStream(zip)).use { input ->

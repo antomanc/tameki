@@ -78,14 +78,14 @@ class RecurringSuggestionScanner(
     suspend fun scan(force: Boolean): Boolean = mutex.withLock {
         runCatchingCancellable {
             val today = LocalDate.now(clock)
+            val generation = suggestions.scanGeneration()
             val marker = transactions.latestId()
             val last = suggestions.observeScan().first()
             if (!force && !SuggestionScanPolicy.isDue(last, marker, today)) return@runCatchingCancellable false
-            val expenses = transactions.merchantExpensesSince(RecurringDetector.lookbackStart(today, rules))
+            val expenses = transactions.merchantExpensesSince(RecurringDetector.lookbackStart(today, rules), today)
             val plans = recurrings.observeAll().first()
             val found = withContext(dispatcher) { RecurringDetector.detect(expenses, plans, today, rules) }
-            suggestions.saveScan(SuggestionScan(today, marker, found))
-            true
+            suggestions.saveScan(SuggestionScan(today, marker, found), generation)
         }.getOrDefault(false)
     }
 }

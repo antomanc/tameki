@@ -10,6 +10,16 @@ import java.time.LocalDateTime
 import org.junit.Test
 
 class RefundRulesTest {
+    @Test
+    fun aFinalChargeCanEqualItsRefundsButCannotGoBelowThem() {
+        val currency = CurrencyCode("EUR")
+        val refunded = Money(8000, currency)
+        assertThat(RefundRules.finalChargeRefundFloor(Money(7999, currency), refunded)).isEqualTo(refunded)
+        assertThat(RefundRules.finalChargeRefundFloor(refunded, refunded)).isNull()
+        assertThat(RefundRules.finalChargeRefundFloor(Money(8001, currency), refunded)).isNull()
+        assertThat(RefundRules.finalChargeRefundFloor(Money(7999, currency), null)).isNull()
+    }
+
     private val eur = CurrencyCode("EUR")
     private val usd = CurrencyCode("USD")
     private val today = LocalDate.of(2026, 11, 20)

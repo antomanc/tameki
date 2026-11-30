@@ -197,8 +197,10 @@
     <string name="subs_suggestion_dismissed">Suggerimento nascosto</string>
     <string name="subs_suggestion_undo">Annulla</string>
     <string name="subs_suggestion_monthly">%1$s al mese</string>
-    <plurals name="subs_suggestion_charges">
-        <item quantity="one">%1$d addebito: %2$s</item>
-        <item quantity="other">%1$d addebiti: %2$s</item>
-    </plurals>
+    <string name="subs_suggestion_latest">Ultimi tre addebiti · %1$s</string>
+    <string name="subs_suggestion_add_target">Aggiungi %1$s</string>
+    <string name="subs_suggestion_dismiss_target">Ignora %1$s</string>
+    <string name="subs_suggestion_unavailable">Questo suggerimento non è più disponibile.</string>
+    <string name="subs_cancel_below_refunds">Su questo addebito ci sono già %1$s di rimborsi. L’importo non può essere più basso.</string>
+    <string name="subs_suggestion_target_account">%1$s · %2$s</string>
 </resources>

@@ -7,6 +7,7 @@ import dev.antomanc.tameki.core.model.entity.Recurring
 import dev.antomanc.tameki.core.model.recurring.CancelConfirmation
 import dev.antomanc.tameki.core.model.recurring.RecurringLifecycle
 import dev.antomanc.tameki.core.model.coroutines.runCatchingCancellable
+import dev.antomanc.tameki.core.model.refund.RefundRules
 import dev.antomanc.tameki.core.model.repository.AutoLogger
 import dev.antomanc.tameki.core.model.repository.RecurringRepository
 import dev.antomanc.tameki.core.model.repository.ReminderScheduler
@@ -32,6 +33,7 @@ data class CancelSheetUi(
     /** The earliest day the final charge can be on. */
     val today: LocalDate,
     val canConfirm: Boolean,
+    val refundedMinimum: Money? = null,
 )
 
 /** The plan as it was when the user tapped Cancel, and their answers so far. */
@@ -171,15 +173,26 @@ internal suspend fun confirmedCancel(
     return AppliedCancel(original, cancelled)
 }
 
-internal fun CancelDraft.toUi(today: LocalDate): CancelSheetUi = CancelSheetUi(
-    name = plan.name,
-    currency = plan.amount.currency,
-    finalChargeDue = confirmation.finalChargeDue,
-    finalChargeOn = confirmation.finalChargeOn,
-    finalChargeAmount = confirmation.finalChargeAmount,
-    today = today,
-    canConfirm = confirmation.isValid(plan, today),
-)
+internal suspend fun CancelDraft.toUi(today: LocalDate, autoLogger: AutoLogger): CancelSheetUi {
+    val refunded = if (confirmation.finalChargeDue) {
+        autoLogger.finalChargeRefunds(plan.id, confirmation.finalChargeOn)
+    } else {
+        null
+    }
+    val minimum = RefundRules.finalChargeRefundFloor(
+        confirmation.finalChargeAmount, refunded,
+    )
+    return CancelSheetUi(
+        name = plan.name,
+        currency = plan.amount.currency,
+        finalChargeDue = confirmation.finalChargeDue,
+        finalChargeOn = confirmation.finalChargeOn,
+        finalChargeAmount = confirmation.finalChargeAmount,
+        today = today,
+        canConfirm = confirmation.isValid(plan, today) && minimum == null,
+        refundedMinimum = minimum,
+    )
+}
 
 /** Makes [r]'s reminders exactly what [RecurringLifecycle.reminders] says, for detail and review alike. */
 internal suspend fun ReminderScheduler.syncWith(r: Recurring, today: LocalDate) {

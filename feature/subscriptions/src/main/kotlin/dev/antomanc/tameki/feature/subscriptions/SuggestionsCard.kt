@@ -22,8 +22,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -43,7 +44,7 @@ private const val ShownCharges = 3
 @Composable
 internal fun SuggestionsCard(
     suggestions: List<SuggestionUi>,
-    onAdd: (String) -> Unit,
+    onAdd: (String, String) -> Unit,
     onDismiss: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -90,13 +91,11 @@ internal fun SuggestionsCard(
                     )
                 }
                 val dates = suggestion.charges.takeLast(ShownCharges).joinToString(" · ") { shortDate.format(it) }
+                suggestion.accountName?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Text(
-                    text = pluralStringResource(
-                        R.plurals.subs_suggestion_charges,
-                        suggestion.charges.size,
-                        suggestion.charges.size,
-                        dates,
-                    ),
+                    text = stringResource(R.string.subs_suggestion_latest, dates),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -105,17 +104,31 @@ internal fun SuggestionsCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     FilledTonalButton(
-                        onClick = { onAdd(suggestion.key) },
+                        onClick = { onAdd(suggestion.key, suggestion.revision) },
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) {
-                        Text(stringResource(R.string.subs_suggestion_add))
+                        val target = suggestion.accountName?.let {
+                            stringResource(R.string.subs_suggestion_target_account, suggestion.name, it)
+                        } ?: suggestion.name
+                        val label = stringResource(R.string.subs_suggestion_add_target, target)
+                        Text(
+                            stringResource(R.string.subs_suggestion_add),
+                            modifier = Modifier.clearAndSetSemantics { contentDescription = label },
+                        )
                     }
                     Spacer(Modifier.width(8.dp))
                     TextButton(
                         onClick = { onDismiss(suggestion.key) },
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) {
-                        Text(stringResource(R.string.subs_suggestion_dismiss))
+                        val target = suggestion.accountName?.let {
+                            stringResource(R.string.subs_suggestion_target_account, suggestion.name, it)
+                        } ?: suggestion.name
+                        val label = stringResource(R.string.subs_suggestion_dismiss_target, target)
+                        Text(
+                            stringResource(R.string.subs_suggestion_dismiss),
+                            modifier = Modifier.clearAndSetSemantics { contentDescription = label },
+                        )
                     }
                 }
             }

@@ -57,7 +57,11 @@ data class RecurringDetailRoute(val id: Long)
  * new plan (the «Possible recurring» card).
  */
 @Serializable
-data class EditRecurringRoute(val id: Long? = null, val fromSuggestion: String? = null)
+data class EditRecurringRoute(
+    val id: Long? = null,
+    val fromSuggestion: String? = null,
+    val suggestionRevision: String? = null,
+)
 
 @Serializable
 data object SubscriptionsReviewRoute

@@ -3,6 +3,8 @@ package dev.antomanc.tameki.core.data.repository
 import androidx.room.withTransaction
 import dev.antomanc.tameki.core.data.db.TamekiDatabase
 import dev.antomanc.tameki.core.data.db.entity.PricePointEntity
+import dev.antomanc.tameki.core.data.db.entity.SuggestionDismissalEntity
+import java.time.LocalDate
 import dev.antomanc.tameki.core.data.db.entity.toDomain
 import dev.antomanc.tameki.core.data.db.entity.toEntity
 import dev.antomanc.tameki.core.model.entity.Recurring
@@ -43,6 +45,13 @@ class RecurringRepositoryImpl(
                     },
                 )
             }
+            id
+        }
+
+    override suspend fun answerSuggestion(recurring: Recurring, key: String, on: LocalDate): Long =
+        db.withTransaction {
+            val id = upsert(recurring)
+            db.suggestionDismissalDao().upsert(SuggestionDismissalEntity(key, on))
             id
         }
 

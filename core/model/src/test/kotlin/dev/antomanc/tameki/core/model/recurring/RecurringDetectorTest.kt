@@ -296,6 +296,70 @@ class RecurringDetectorTest {
 
         assertThat(RecurringDetector.visible(all, emptyList(), emptySet(), today)).hasSize(2)
         assertThat(RecurringDetector.visible(all, emptyList(), setOf(gym.single().key), today)).isEqualTo(tv)
-        assertThat(RecurringDetector.visible(all, listOf(plan("NETFLIX")), emptySet(), today)).isEqualTo(gym)
+        val differentlyPriced = plan("NETFLIX")
+        assertThat(RecurringDetector.visible(all, listOf(differentlyPriced), emptySet(), today)).isEqualTo(all)
+        val matching = differentlyPriced.copy(amount = Money(1399, eur))
+        assertThat(RecurringDetector.visible(all, listOf(matching), emptySet(), today)).isEqualTo(gym)
+    }
+
+    @Test
+    fun monthEndDriftDoesNotOfferAChargeThatHasAlreadyPosted() {
+        val charges = monthly("2026-07-31", "2026-09-02", "2026-10-02")
+        val candidate = RecurringDetector.detect(charges, emptyList(), LocalDate.parse("2026-10-02")).single()
+        assertThat(candidate.anchorDay).isEqualTo(31)
+        assertThat(candidate.nextDate).isEqualTo(LocalDate.parse("2026-10-31"))
+    }
+
+    @Test
+    fun aLaterPunctualChargeCanEstablishTheAnchor() {
+        val charges = monthly("2026-09-06", "2026-10-11", "2026-11-09")
+        val candidate = RecurringDetector.detect(charges, emptyList(), today).single()
+        assertThat(candidate.anchorDay).isEqualTo(9)
+        assertThat(candidate.nextDate).isEqualTo(LocalDate.parse("2026-12-09"))
+    }
+
+    @Test
+    fun lateMonthAnchorsSurviveLeapFebruary() {
+        for (day in 29..31) {
+            val charges = monthly("2028-01-$day", "2028-02-29", "2028-03-$day")
+            val candidate = RecurringDetector.detect(charges, emptyList(), LocalDate.parse("2028-04-02")).single()
+            assertThat(candidate.anchorDay).isEqualTo(day)
+            assertThat(candidate.nextDate).isEqualTo(LocalDate.of(2028, 4, minOf(day, 30)))
+        }
+    }
+
+    @Test
+    fun processorPrefixesAndSpacingDoNotResurrectADismissalAtTheSamePrice() {
+        val first = monthly("2026-08-05", "2026-09-05", "2026-10-05", merchant = "SUMUP *PALESTRA FIT LAB")
+        val dismissed = RecurringDetector.detect(first, emptyList(), LocalDate.parse("2026-10-20")).single().key
+        val four = first + monthly("2026-11-05")
+        val newScan = RecurringDetector.detect(four.reversed(), emptyList(), today)
+        assertThat(newScan.single().charges).hasSize(4)
+        assertThat(RecurringDetector.visible(newScan, emptyList(), setOf(dismissed), today)).isEmpty()
+
+        val repriced = listOf(
+            charge(LocalDate.parse("2026-09-05"), merchant = "SUMUP *PALESTRA FITLAB", minor = 4500),
+            charge(LocalDate.parse("2026-10-05"), merchant = "Palestra Fit Lab", minor = 4500),
+            charge(LocalDate.parse("2026-11-05"), merchant = "PAYPAL *PALESTRA FITLAB", minor = 4500),
+        )
+        val scanned = RecurringDetector.detect(four + repriced, emptyList(), today)
+        val visible = RecurringDetector.visible(scanned, emptyList(), setOf(dismissed), today)
+        assertThat(visible.single().amount.minor).isEqualTo(4500)
+        assertThat(visible.single().charges).hasSize(3)
+    }
+
+    @Test
+    fun aPlanMustMatchTheAmountCurrencyAccountAndCycle() {
+        val charges = monthly("2026-09-05", "2026-10-05", "2026-11-05")
+        val matching = plan("Palestra FitLab").copy(accountId = 1)
+        val others = listOf(
+            matching.copy(accountId = 2),
+            matching.copy(amount = Money(3999, eur)),
+            matching.copy(amount = Money(3900, CurrencyCode("USD"))),
+            matching.copy(cycle = Cycle(2, CycleUnit.MONTH)),
+            matching.copy(type = RecurringType.INCOME),
+        )
+        assertThat(RecurringDetector.detect(charges, others, today)).hasSize(1)
+        assertThat(RecurringDetector.detect(charges, listOf(matching), today)).isEmpty()
     }
 }

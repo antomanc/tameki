@@ -35,6 +35,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import dev.antomanc.tameki.core.ui.format.rememberMoneyFormatter
+import dev.antomanc.tameki.core.ui.theme.tamekiColors
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -144,6 +146,13 @@ internal fun CancelConfirmContent(
                     label = stringResource(R.string.subs_amount),
                     isError = state.finalChargeAmount == null,
                 )
+                state.refundedMinimum?.let { refunded ->
+                    Text(
+                        text = stringResource(R.string.subs_cancel_below_refunds, rememberMoneyFormatter().format(refunded)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.tamekiColors.amberInk,
+                    )
+                }
             }
         }
 

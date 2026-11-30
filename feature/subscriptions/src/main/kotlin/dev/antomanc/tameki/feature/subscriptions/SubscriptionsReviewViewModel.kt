@@ -149,7 +149,7 @@ class SubscriptionsReviewViewModel(
             today = today,
             decidedIds = decided.keys,
             undoToken = pending?.token,
-            cancelSheet = draft?.toUi(today),
+            cancelSheet = draft?.toUi(today, autoLogger),
         )
     }.stateIn(
         scope = viewModelScope,
@@ -236,9 +236,10 @@ class SubscriptionsReviewViewModel(
         if (!draft.confirmation.isValid(draft.plan, today)) return
         val id = draft.plan.id
         if (id in decisions.value) return
-        cancelDraft.take()
-        decisions.update { it + (id to ReviewDecision.CANCEL) }
         viewModelScope.launch {
+            if (!draft.toUi(today, autoLogger).canConfirm || cancelDraft.draft.value !== draft) return@launch
+            cancelDraft.take()
+            decisions.update { it + (id to ReviewDecision.CANCEL) }
             val (recurring, cancelled) = confirmedCancel(recurrings, autoLogger, id, draft.confirmation, today)
                 ?: return@launch
             val updated = cancelled.copy(

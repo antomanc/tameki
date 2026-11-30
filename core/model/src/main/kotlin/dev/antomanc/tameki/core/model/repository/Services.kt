@@ -35,6 +35,9 @@ interface AutoLogger {
      * such a charge exists, false when nothing was logged on that day.
      */
     suspend fun recordFinalCharge(recurringId: Long, on: LocalDate, amount: Money): Boolean
+
+    /** Refunds already linked to the auto-logged charge on this day. */
+    suspend fun finalChargeRefunds(recurringId: Long, on: LocalDate): Money?
 }
 
 /**

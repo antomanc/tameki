@@ -98,6 +98,19 @@ object DuplicateMatcher {
     /** [name] reduced to the words that identify the shop. */
     fun normalizeMerchant(name: String): String = merchantTokens(name).joinToString(" ")
 
+    /** A recurring merchant identity, independent of statement descriptors and word spacing. */
+    internal fun recurringIdentity(name: String?): String? {
+        val tokens = merchantTokens(name ?: return null)
+        if (!identifying(tokens)) return null
+        val withoutPrefix = tokens.dropWhile { it in DESCRIPTORS }
+        val address = withoutPrefix.indexOfFirst { it in STREET_WORDS }
+        val words = if (address > 0) withoutPrefix.take(address) else withoutPrefix
+        val core = words.dropLastWhile { it in DESCRIPTORS }
+        val identity = core.joinToString("")
+        return identity.takeIf { it.length >= MIN_CONTAINED_LENGTH && identifying(core) }
+            ?: tokens.joinToString("")
+    }
+
     /** True when [name] is strong enough evidence to compare: not missing, one letter or digits only. */
     fun identifies(name: String?): Boolean = name != null && identifying(merchantTokens(name))
 

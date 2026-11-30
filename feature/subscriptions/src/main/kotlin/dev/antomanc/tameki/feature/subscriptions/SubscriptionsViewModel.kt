@@ -32,6 +32,9 @@ import dev.antomanc.tameki.core.model.repository.RecurringSuggestionRepository
 import dev.antomanc.tameki.core.model.repository.SettingsRepository
 import dev.antomanc.tameki.core.ui.components.RecurringFlag
 import java.time.Clock
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import dev.antomanc.tameki.core.model.repository.AccountRepository
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -86,6 +89,8 @@ data class SuggestionUi(
     val name: String,
     val amount: Money,
     val charges: List<LocalDate>,
+    val accountName: String? = null,
+    val revision: String = "",
 )
 
 /**
@@ -129,8 +134,9 @@ class SubscriptionsViewModel(
     settings: SettingsRepository,
     private val exchangeRates: ExchangeRates,
     private val suggestions: RecurringSuggestionRepository,
-    suggestionScans: RecurringSuggestionScans,
+    private val suggestionScans: RecurringSuggestionScans,
     private val clock: Clock,
+    private val accounts: AccountRepository,
 ) : ViewModel() {
     /** A dismissal the snackbar can still undo. */
     private data class PendingDismiss(val token: Long, val key: String)
@@ -147,13 +153,23 @@ class SubscriptionsViewModel(
 
     private val filters = MutableStateFlow(Filters())
 
-    init {
-        // Opening Recurring is what starts detection; the scanner decides whether one is due.
+    private val openings = MutableStateFlow(0L)
+    private val dismissalMutex = Mutex()
+
+    fun onRecurringOpened() {
+        openings.update { it + 1 }
         suggestionScans.onRecurringOpened()
     }
 
+    private val validatedScan = combine(suggestions.observeScan(), openings) { scan, _ -> scan }
+        .mapLatest { scan ->
+            scan?.copy(candidates = runCatchingCancellable {
+                suggestions.validate(scan.candidates, LocalDate.now(clock))
+            }.getOrDefault(emptyList()))
+        }
+
     private val suggestionInputs = combine(
-        suggestions.observeScan(),
+        validatedScan,
         suggestions.observeDismissed(),
         pendingDismiss,
     ) { scan, dismissed, pending -> Triple(scan, dismissed, pending) }
@@ -169,8 +185,24 @@ class SubscriptionsViewModel(
     }.mapLatest { input ->
         val today = LocalDate.now(clock)
         val found = RecurringDetector.visible(input.scan?.candidates.orEmpty(), input.all, input.dismissed, today)
+        val byMerchant = found.groupBy(RecurringDetector::merchantIdentity)
         build(input.all, input.currency, input.filter).copy(
-            suggestions = found.map { c -> SuggestionUi(c.key, c.name, c.amount, c.charges.map { it.date }) },
+            suggestions = found.map { candidate ->
+                val peers = byMerchant[RecurringDetector.merchantIdentity(candidate)].orEmpty()
+                val accountName = if (peers.any { it.accountId != candidate.accountId }) {
+                    accounts.get(candidate.accountId)?.resolvedName()
+                } else {
+                    null
+                }
+                SuggestionUi(
+                    key = candidate.key,
+                    name = candidate.name,
+                    amount = candidate.amount,
+                    charges = candidate.charges.map { it.date },
+                    accountName = accountName,
+                    revision = candidate.revision,
+                )
+            },
             dismissToken = input.pending?.token,
         )
     }.stateIn(
@@ -181,17 +213,23 @@ class SubscriptionsViewModel(
 
     /** «Ignore» on a suggestion: hidden for good, unless the same merchant shows a new pattern. */
     fun dismissSuggestion(key: String) {
-        val token = ++nextToken
-        pendingDismiss.value = PendingDismiss(token, key)
         viewModelScope.launch {
-            runCatchingCancellable { suggestions.dismiss(key, LocalDate.now(clock)) }
+            dismissalMutex.withLock {
+                if (runCatchingCancellable { suggestions.dismiss(key, LocalDate.now(clock)) }.isSuccess) {
+                    pendingDismiss.value = PendingDismiss(++nextToken, key)
+                }
+            }
         }
     }
 
     fun undoDismiss(token: Long) {
         val pending = pendingDismiss.value?.takeIf { it.token == token } ?: return
-        pendingDismiss.value = null
-        viewModelScope.launch { runCatchingCancellable { suggestions.undismiss(pending.key) } }
+        acknowledgeDismiss(token)
+        viewModelScope.launch {
+            dismissalMutex.withLock {
+                runCatchingCancellable { suggestions.undismiss(pending.key) }
+            }
+        }
     }
 
     fun acknowledgeDismiss(token: Long) {

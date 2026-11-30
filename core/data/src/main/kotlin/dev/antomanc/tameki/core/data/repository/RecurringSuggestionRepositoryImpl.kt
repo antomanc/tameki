@@ -4,9 +4,14 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.room.withTransaction
+import dev.antomanc.tameki.core.data.db.TamekiDatabase
+import dev.antomanc.tameki.core.data.db.entity.toDomain
+import dev.antomanc.tameki.core.model.recurring.RecurringDetector
+import kotlinx.coroutines.flow.first
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import dev.antomanc.tameki.core.data.db.dao.SuggestionDismissalDao
 import dev.antomanc.tameki.core.data.db.entity.SuggestionDismissalEntity
 import dev.antomanc.tameki.core.model.CurrencyCode
 import dev.antomanc.tameki.core.model.Money
@@ -30,11 +35,26 @@ private val Context.suggestionScanStore: DataStore<Preferences> by preferencesDa
  * scan, so the next opening of Recurring simply scans again.
  */
 class RecurringSuggestionRepositoryImpl(
-    private val dao: SuggestionDismissalDao,
+    private val db: TamekiDatabase,
     private val dataStore: DataStore<Preferences>,
 ) : RecurringSuggestionRepository {
-    constructor(context: Context, dao: SuggestionDismissalDao) :
-        this(dao, context.applicationContext.suggestionScanStore)
+    constructor(context: Context, db: TamekiDatabase) :
+        this(db, context.applicationContext.suggestionScanStore)
+
+    private val dao get() = db.suggestionDismissalDao()
+
+    override suspend fun validate(candidates: List<RecurringCandidate>, today: LocalDate): List<RecurringCandidate> {
+        if (candidates.isEmpty()) return emptyList()
+        return db.withTransaction {
+            val active = candidates.map { it.accountId }.distinct().filter { id ->
+                db.accountDao().get(id)?.archived == false
+            }.toSet()
+            val ids = candidates.flatMap { it.charges }.map { it.transactionId }.distinct()
+            val rows = ids.chunked(900).flatMap { db.transactionDao().suggestionEvidence(it) }
+                .associate { it.id to it.toDomain() }
+            candidates.filter { it.accountId in active }.mapNotNull { RecurringDetector.revalidate(it, rows, today) }
+        }
+    }
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -45,13 +65,25 @@ class RecurringSuggestionRepositoryImpl(
             }
         }.distinctUntilChanged()
 
-    override suspend fun saveScan(scan: SuggestionScan) {
+    override suspend fun scanGeneration(): Long = dataStore.data.first()[GENERATION] ?: 0L
+
+    override suspend fun saveScan(scan: SuggestionScan, generation: Long?): Boolean {
         val raw = json.encodeToString(ScanDto.serializer(), ScanDto.from(scan))
-        dataStore.edit { it[SCAN] = raw }
+        var published = false
+        dataStore.edit {
+            if (generation == null || generation == (it[GENERATION] ?: 0L)) {
+                it[SCAN] = raw
+                published = true
+            }
+        }
+        return published
     }
 
     override suspend fun clearScan() {
-        dataStore.edit { it.remove(SCAN) }
+        dataStore.edit {
+            it.remove(SCAN)
+            it[GENERATION] = (it[GENERATION] ?: 0L) + 1
+        }
     }
 
     override fun observeDismissed(): Flow<Set<String>> = dao.observeKeys().map { it.toSet() }
@@ -61,6 +93,7 @@ class RecurringSuggestionRepositoryImpl(
     override suspend fun undismiss(key: String) = dao.delete(key)
 
     private companion object {
+        val GENERATION = longPreferencesKey("journal_generation")
         val SCAN = stringPreferencesKey("last_scan")
     }
 }

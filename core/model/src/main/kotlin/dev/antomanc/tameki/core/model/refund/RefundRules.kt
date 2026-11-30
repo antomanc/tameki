@@ -140,6 +140,12 @@ object RefundRules {
         return checkExpenseEdit(tx.kind, tx.amount, refunded, tx.occurredAt.toLocalDate(), first)
     }
 
+    /** Amount already refunded when a proposed final charge would fall below it. */
+    fun finalChargeRefundFloor(amount: Money?, refunded: Money?): Money? {
+        if (amount == null || refunded == null) return null
+        return (checkExpenseEdit(TransactionKind.EXPENSE, amount, refunded) as? RefundProblem.BelowRefunds)?.refunded
+    }
+
     /** What is still refundable on [expense] after [othersLinked]; never negative. */
     fun refundable(expense: Transaction, othersLinked: Money): Money {
         val others = if (othersLinked.currency == expense.amount.currency) othersLinked.minor else 0L

@@ -33,6 +33,12 @@ import kotlinx.coroutines.flow.update
 class FakeRecurringRepository(initial: List<Recurring> = emptyList()) : RecurringRepository {
     val items = MutableStateFlow(initial)
     val upserts = mutableListOf<Recurring>()
+    var suggestionAnswers: FakeSuggestionRepository? = null
+
+    override suspend fun answerSuggestion(recurring: Recurring, key: String, on: LocalDate): Long {
+        requireNotNull(suggestionAnswers).dismiss(key, on)
+        return upsert(recurring)
+    }
 
     override fun observeAll(): Flow<List<Recurring>> = items
 
@@ -137,6 +143,9 @@ class FakeReminderScheduler : ReminderScheduler {
 class FakeAutoLogger(private val repository: FakeRecurringRepository) : AutoLogger {
     val logged = mutableListOf<Pair<Long, LocalDate>>()
     var calls = 0
+    val refunds = mutableMapOf<Pair<Long, LocalDate>, dev.antomanc.tameki.core.model.Money>()
+
+    override suspend fun finalChargeRefunds(recurringId: Long, on: LocalDate) = refunds[recurringId to on]
 
     override suspend fun logDueCharges(today: LocalDate): Int {
         calls++
@@ -224,9 +233,12 @@ class FakeSuggestionRepository(
     val dismissed = MutableStateFlow<Set<String>>(emptySet())
 
     override fun observeScan(): Flow<dev.antomanc.tameki.core.model.recurring.SuggestionScan?> = scan
-    override suspend fun saveScan(scan: dev.antomanc.tameki.core.model.recurring.SuggestionScan) {
+    override suspend fun saveScan(scan: dev.antomanc.tameki.core.model.recurring.SuggestionScan, generation: Long?): Boolean {
         this.scan.value = scan
+        return true
     }
+    override suspend fun scanGeneration(): Long = 0L
+    override suspend fun validate(candidates: List<dev.antomanc.tameki.core.model.recurring.RecurringCandidate>, today: LocalDate) = candidates
     override suspend fun clearScan() {
         scan.value = null
     }

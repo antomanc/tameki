@@ -47,6 +47,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import dev.antomanc.tameki.core.ui.components.ConnectedToggleGroup
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -98,11 +100,14 @@ fun SubscriptionsRoute(
     onAddRecurring: () -> Unit,
     onReviewSubscriptions: () -> Unit,
     modifier: Modifier = Modifier,
-    onCreateFromSuggestion: (String) -> Unit = {},
+    onCreateFromSuggestion: (String, String) -> Unit = { _, _ -> },
     snackbarHostState: SnackbarHostState? = null,
     viewModel: SubscriptionsViewModel = koinViewModel(),
     catalog: BrandCatalog = koinInject(),
 ) {
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.onRecurringOpened()
+    }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     if (snackbarHostState != null) {
         // Ignoring a suggestion is for good: the snackbar is the way back from a stray tap.
@@ -154,7 +159,7 @@ fun SubscriptionsScreen(
     onAddRecurring: () -> Unit,
     onReview: () -> Unit,
     modifier: Modifier = Modifier,
-    onAddSuggestion: (String) -> Unit = {},
+    onAddSuggestion: (String, String) -> Unit = { _, _ -> },
     onDismissSuggestion: (String) -> Unit = {},
 ) {
     val spacing = MaterialTheme.spacing

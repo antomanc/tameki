@@ -206,15 +206,16 @@
         <item quantity="few">Последње плаћање касни %d дана</item>
         <item quantity="other">Последње плаћање касни %d дана</item>
     </plurals>
-    <string name="subs_suggestions_title">Могућа понављања</string>
+    <string name="subs_suggestions_title">Могућа понављајућа плаћања</string>
     <string name="subs_suggestion_add">Додај</string>
     <string name="subs_suggestion_dismiss">Занемари</string>
     <string name="subs_suggestion_dismissed">Предлог је сакривен</string>
     <string name="subs_suggestion_undo">Поништи</string>
     <string name="subs_suggestion_monthly">%1$s месечно</string>
-    <plurals name="subs_suggestion_charges">
-        <item quantity="one">%1$d плаћање: %2$s</item>
-        <item quantity="few">%1$d плаћања: %2$s</item>
-        <item quantity="other">%1$d плаћања: %2$s</item>
-    </plurals>
+    <string name="subs_suggestion_latest">Последње три наплате · %1$s</string>
+    <string name="subs_suggestion_add_target">Додај %1$s</string>
+    <string name="subs_suggestion_dismiss_target">Занемари %1$s</string>
+    <string name="subs_suggestion_unavailable">Овај предлог више није доступан.</string>
+    <string name="subs_cancel_below_refunds">За ову наплату већ је враћено %1$s. Износ не може бити мањи.</string>
+    <string name="subs_suggestion_target_account">%1$s · %2$s</string>
 </resources>

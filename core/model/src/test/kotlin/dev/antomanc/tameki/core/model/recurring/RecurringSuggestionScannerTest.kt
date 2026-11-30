@@ -80,9 +80,9 @@ class RecurringSuggestionScannerTest {
         override suspend fun get(id: Long): Transaction? = journal.value.firstOrNull { it.id == id }
         override suspend fun upsert(transaction: Transaction): Long = transaction.id
         override suspend fun delete(id: Long) = Unit
-        override suspend fun merchantExpensesSince(from: LocalDate): List<Transaction> {
+        override suspend fun merchantExpensesSince(from: LocalDate, through: LocalDate): List<Transaction> {
             sinceAsked = from
-            return super.merchantExpensesSince(from)
+            return super.merchantExpensesSince(from, through)
         }
     }
     private val recurrings = object : RecurringRepository {
@@ -96,10 +96,13 @@ class RecurringSuggestionScannerTest {
         val scan = MutableStateFlow<SuggestionScan?>(null)
         var saves = 0
         override fun observeScan(): Flow<SuggestionScan?> = scan
-        override suspend fun saveScan(scan: SuggestionScan) {
+        override suspend fun saveScan(scan: SuggestionScan, generation: Long?): Boolean {
             saves++
             this.scan.value = scan
+            return true
         }
+        override suspend fun scanGeneration(): Long = 0L
+        override suspend fun validate(candidates: List<dev.antomanc.tameki.core.model.recurring.RecurringCandidate>, today: LocalDate) = candidates
         override suspend fun clearScan() {
             scan.value = null
         }

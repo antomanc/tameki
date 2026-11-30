@@ -84,7 +84,7 @@ val dataModule = module {
     single { SettingsRepositoryImpl(androidContext()) } bind SettingsRepository::class
     single<InsightSnoozeRepository> { InsightSnoozeRepositoryImpl(androidContext()) }
     single<RecurringSuggestionRepository> {
-        RecurringSuggestionRepositoryImpl(androidContext(), get<TamekiDatabase>().suggestionDismissalDao())
+        RecurringSuggestionRepositoryImpl(androidContext(), get<TamekiDatabase>())
     }
     single {
         RecurringSuggestionScanner(

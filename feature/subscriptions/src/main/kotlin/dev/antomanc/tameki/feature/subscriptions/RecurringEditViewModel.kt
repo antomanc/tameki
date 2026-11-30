@@ -17,6 +17,7 @@ import dev.antomanc.tameki.core.model.entity.RecurringType
 import dev.antomanc.tameki.core.model.repository.AccountRepository
 import dev.antomanc.tameki.core.model.repository.CategoryRepository
 import dev.antomanc.tameki.core.model.coroutines.runCatchingCancellable
+import dev.antomanc.tameki.core.model.recurring.RecurringDetector
 import dev.antomanc.tameki.core.model.recurring.RecurrenceCalculator
 import dev.antomanc.tameki.core.model.repository.RecurringRepository
 import dev.antomanc.tameki.core.model.repository.RecurringSuggestionRepository
@@ -54,7 +55,7 @@ data class BrandSuggestion(
  * The form's life: Loading → Editing → Saving → Saved (the route leaves). A failed write goes back
  * to Editing with everything typed intact; input while Saving cannot start a second write.
  */
-enum class EditPhase { Loading, Editing, Saving, Saved }
+enum class EditPhase { Loading, Editing, Saving, Saved, SuggestionUnavailable }
 
 data class RecurringEditUiState(
     val isNew: Boolean = true,
@@ -87,6 +88,7 @@ data class RecurringEditUiState(
      */
     val anchorDay: Int? = null,
 ) {
+    val suggestionUnavailable: Boolean get() = phase == EditPhase.SuggestionUnavailable
     val loading: Boolean get() = phase == EditPhase.Loading
     val saved: Boolean get() = phase == EditPhase.Saved
 
@@ -128,7 +130,7 @@ class RecurringEditViewModel(
      * Loads the form once for [id] (null = new recurring), prefilled from the suggestion
      * [fromSuggestion] when one is given. Safe to call on every composition.
      */
-    fun prepare(id: Long?, fromSuggestion: String? = null) {
+    fun prepare(id: Long?, fromSuggestion: String? = null, suggestionRevision: String? = null) {
         if (prepared) return
         prepared = true
         viewModelScope.launch {
@@ -146,9 +148,21 @@ class RecurringEditViewModel(
             existing = recurring
             shownNext = recurring?.let { RecurringLifecycle.settle(it, today).nextDate }
             val candidate = if (recurring == null && fromSuggestion != null) {
-                runCatchingCancellable { suggestions.candidate(fromSuggestion) }.getOrNull()
+                runCatchingCancellable { suggestions.candidate(fromSuggestion)?.let { cached ->
+                    val checked = suggestions.validate(listOf(cached), today)
+                    RecurringDetector.visible(
+                        checked, recurrings.observeAll().first(), suggestions.observeDismissed().first(), today,
+                    ).singleOrNull()
+                } }.getOrNull()
             } else {
                 null
+            }
+            if (recurring == null && fromSuggestion != null &&
+                (candidate == null || (suggestionRevision != null && candidate.revision != suggestionRevision) ||
+                    accounts.get(candidate.accountId)?.archived == true)
+            ) {
+                _uiState.value = RecurringEditUiState(phase = EditPhase.SuggestionUnavailable, today = today, nextDate = today)
+                return@launch
             }
             suggestionKey = candidate?.key
             _uiState.value = if (recurring == null && candidate != null) {
@@ -334,7 +348,8 @@ class RecurringEditViewModel(
             // An auto-log plan the worker has not caught up on keeps its owed charges.
             val saved = RecurringLifecycle.edit(previous, draft, today)
             val id = try {
-                recurrings.upsert(saved)
+                val key = suggestionKey
+                if (key == null) recurrings.upsert(saved) else recurrings.answerSuggestion(saved, key, today)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -351,8 +366,6 @@ class RecurringEditViewModel(
             }
             val trialEnd = plan.trialEnding
             if (trialEnd != null) reminders.scheduleTrialEnding(id, trialEnd) else reminders.cancelTrialEnding(id)
-            // The plan answers the suggestion, even under a name the matcher would not recognise.
-            suggestionKey?.let { key -> runCatchingCancellable { suggestions.dismiss(key, today) } }
             _uiState.update { it.copy(phase = EditPhase.Saved) }
         }
     }

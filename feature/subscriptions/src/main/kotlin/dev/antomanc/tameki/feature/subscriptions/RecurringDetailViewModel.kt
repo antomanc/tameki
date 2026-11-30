@@ -163,7 +163,7 @@ class RecurringDetailViewModel(
             today = today,
             endsOn = recurring.endsOn.takeIf { recurring.isRunning },
             finalCharge = recurring.endsOn?.takeIf { recurring.isRunning }?.let { recurring.amountOn(it) },
-            cancelSheet = draft?.takeIf { it.plan.id == recurring.id }?.toUi(today),
+            cancelSheet = draft?.takeIf { it.plan.id == recurring.id }?.toUi(today, autoLogger),
         )
     }.stateIn(
         scope = viewModelScope,
@@ -255,8 +255,9 @@ class RecurringDetailViewModel(
         val draft = cancelDraft.draft.value ?: return
         val today = LocalDate.now(clock)
         if (!draft.confirmation.isValid(draft.plan, today)) return
-        cancelDraft.take()
         viewModelScope.launch {
+            if (!draft.toUi(today, autoLogger).canConfirm || cancelDraft.draft.value !== draft) return@launch
+            cancelDraft.take()
             val (original, cancelled) = confirmedCancel(recurrings, autoLogger, recurringId, draft.confirmation, today)
                 ?: return@launch
             recurrings.upsert(cancelled)

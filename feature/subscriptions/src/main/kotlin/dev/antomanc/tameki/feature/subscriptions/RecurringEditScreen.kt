@@ -78,9 +78,10 @@ fun RecurringEditRoute(
     modifier: Modifier = Modifier,
     viewModel: RecurringEditViewModel = koinViewModel(),
     fromSuggestion: String? = null,
+    suggestionRevision: String? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    LaunchedEffect(id) { viewModel.prepare(id, fromSuggestion) }
+    LaunchedEffect(id, fromSuggestion, suggestionRevision) { viewModel.prepare(id, fromSuggestion, suggestionRevision) }
     LaunchedEffect(state.saved) { if (state.saved) onDone() }
     RecurringEditScreen(
         state = state,
@@ -182,6 +183,14 @@ fun RecurringEditScreen(
         // overwrites would eat whatever the user typed in that frame.
         if (state.loading) {
             DelayedLoading(Modifier.padding(inner))
+            return@Scaffold
+        }
+        if (state.suggestionUnavailable) {
+            Text(
+                stringResource(R.string.subs_suggestion_unavailable),
+                modifier = Modifier.padding(inner).padding(spacing.gutter),
+                style = MaterialTheme.typography.bodyLarge,
+            )
             return@Scaffold
         }
         LazyColumn(
