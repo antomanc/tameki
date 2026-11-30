@@ -62,4 +62,5 @@
     <string name="home_balances_show">Mostra saldi</string>
     <string name="home_balances_hide">Nascondi saldi</string>
     <string name="home_hero_refunds">+%1$s di rimborsi</string>
+    <string name="home_account_balance_overflow">Saldo troppo grande da mostrare.</string>
 </resources>

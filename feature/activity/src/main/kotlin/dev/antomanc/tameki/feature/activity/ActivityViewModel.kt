@@ -1,5 +1,6 @@
 package dev.antomanc.tameki.feature.activity
 
+import android.os.Bundle
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -25,6 +26,7 @@ import dev.antomanc.tameki.core.model.entity.InboxItem
 import dev.antomanc.tameki.core.model.entity.InboxStatus
 import dev.antomanc.tameki.core.model.entity.Transaction
 import dev.antomanc.tameki.core.model.entity.TransactionKind
+import dev.antomanc.tameki.core.model.entity.TransactionSource
 import dev.antomanc.tameki.core.model.entity.TransferRules
 import dev.antomanc.tameki.core.model.money.ExchangeRates
 import dev.antomanc.tameki.core.model.money.sumConverting
@@ -74,13 +76,13 @@ class ActivityViewModel(
     private val settings: SettingsRepository,
     private val exchangeRates: ExchangeRates,
     private val clock: Clock,
-    /** Holds the open «Same payment?» question across process death; see [restoreComparison]. */
+    /** Holds the open comparison and the statement shortcut’s current filters across process death. */
     private val savedState: SavedStateHandle = SavedStateHandle(),
     private val inboxLedger: InboxLedger = SequentialInboxLedger(inbox, transactions),
 ) : ViewModel() {
 
-    private val filters = MutableStateFlow(ActivityFilters())
-    private val queryText = MutableStateFlow("")
+    private val filters = MutableStateFlow(savedState.get<Bundle>(KEY_STATEMENT_FILTERS)?.toFilters() ?: ActivityFilters())
+    private val queryText = MutableStateFlow(filters.value.query)
     private var queryJob: Job? = null
     private val focusInbox = MutableStateFlow(false)
     private val showFilters = MutableStateFlow(false)
@@ -177,7 +179,7 @@ class ActivityViewModel(
         combine(
             inbox.observe(InboxStatus.PENDING),
             categories.observeAll(),
-            accounts.observeAll(),
+            ledger,
             settings.observeBaseCurrency(),
             transfersToFixCount,
         ) { pending, cats, accs, base, toFix ->
@@ -202,7 +204,7 @@ class ActivityViewModel(
                 )
             },
             categories = catalog.categories,
-            accounts = catalog.accounts,
+            accounts = catalog.accounts.filter { !it.archived || it.id == shell.filters.accountId },
             notice = shell.notice,
             baseCurrency = catalog.base,
             transfersToFix = catalog.transfersToFix,
@@ -299,6 +301,7 @@ class ActivityViewModel(
                             ledger = key.ledger,
                             dayAmounts = !key.transfersToFix,
                             refundTargets = refundTargets(key.transactions),
+                            accountId = key.filter.accountId,
                         ),
                         prevKey = null,
                         nextKey = null,
@@ -320,30 +323,27 @@ class ActivityViewModel(
         queryText.value = query
         queryJob?.cancel()
         if (query.isEmpty()) {
-            filters.update { it.copy(query = "") }
+            setFilters(filters.value.copy(query = ""))
             return
         }
         queryJob = viewModelScope.launch {
             delay(QUERY_DEBOUNCE_MS)
-            filters.update { it.copy(query = query) }
+            setFilters(filters.value.copy(query = query))
         }
     }
 
     /** Applies a category facet from another screen (insight bar, budget shortcut). */
     fun setCategoryFilter(categoryId: Long) {
-        filters.update { it.copy(categoryId = categoryId) }
+        setFilters(filters.value.copy(categoryId = categoryId))
     }
 
     /** Applies an account facet from another screen (account balance card on Today). */
     fun setAccountFilter(accountId: Long) {
-        filters.update { it.copy(accountId = accountId) }
+        setFilters(filters.value.copy(accountId = accountId))
     }
 
-    private var statementWindowInitialized = false
-
     fun restoreStatementWindow(accountId: Long, date: LocalDate) {
-        if (statementWindowInitialized) return
-        statementWindowInitialized = true
+        if (savedState.contains(KEY_STATEMENT_FILTERS)) return
         applyFilters(ActivityFilters(accountId = accountId, statementDate = date))
     }
 
@@ -377,9 +377,16 @@ class ActivityViewModel(
     }
 
     fun applyFilters(next: ActivityFilters) {
-        filters.value = next
+        setFilters(next)
         if (next.query != queryText.value) queryText.value = next.query
         showFilters.value = false
+    }
+
+    private fun setFilters(next: ActivityFilters) {
+        if (next.statementDate != null || savedState.contains(KEY_STATEMENT_FILTERS)) {
+            savedState[KEY_STATEMENT_FILTERS] = next.toBundle()
+        }
+        filters.value = next
     }
 
     fun delete(transactionId: Long) {
@@ -644,6 +651,7 @@ class ActivityViewModel(
 
     companion object {
         private const val QUERY_DEBOUNCE_MS = 200L
+        private const val KEY_STATEMENT_FILTERS = "activity.statement.filters"
         private const val KEY_DUPLICATE_ITEM = "activity.duplicate.inboxId"
 
         suspend fun buildItems(
@@ -661,9 +669,11 @@ class ActivityViewModel(
             dayAmounts: Boolean = true,
             /** The expenses the listed refunds give back, by id, for their «Refund · …» label. */
             refundTargets: Map<Long, Transaction> = emptyMap(),
+            accountId: Long? = null,
         ): List<ActivityListItem> {
             val catById = categories.associateBy { it.id }
             val accById = accounts.associateBy { it.id }
+            val ledgerById = ledger.associateBy { it.id }
             val totalsByDate = totals.groupBy { it.date }
             val grouped = transactions
                 .sortedByDescending { it.occurredAt }
@@ -688,6 +698,17 @@ class ActivityViewModel(
                 for (tx in txs) {
                     val cat = tx.categoryId?.let { catById[it] }
                     val account = accById[tx.accountId]
+                    val transfer = if (accountId != null && tx.kind == TransactionKind.TRANSFER &&
+                        (tx.accountId == accountId || tx.toAccountId == accountId)
+                    ) {
+                        AccountTransfer(
+                            from = ledgerById[tx.accountId],
+                            to = tx.toAccountId?.let(ledgerById::get),
+                            incoming = tx.accountId != accountId,
+                        )
+                    } else {
+                        null
+                    }
                     out += ActivityListItem.Row(
                         transaction = tx,
                         title = TransactionTitle.of(
@@ -702,7 +723,7 @@ class ActivityViewModel(
                         // Account and time stay on the row: two purchases on the same day are only
                         // distinguishable by when they happened, and by which card paid.
                         meta = listOfNotNull(
-                            account?.customName?.takeIf { it.isNotBlank() } ?: account?.name,
+                            if (transfer == null) account?.customName?.takeIf { it.isNotBlank() } ?: account?.name else null,
                             TimeOfDay.short(tx.occurredAt, locale),
                         ).joinToString(" · "),
                         income = tx.kind == TransactionKind.INCOME,
@@ -712,6 +733,7 @@ class ActivityViewModel(
                         } else {
                             rates.toBaseOrNull(tx.amount, base, date)
                         },
+                        accountTransfer = transfer,
                         transferProblem = TransferRules.problemOf(tx, ledger),
                         refund = tx.refundOf?.takeIf { tx.kind == TransactionKind.INCOME }?.let { target ->
                             RefundBadge(
@@ -744,3 +766,25 @@ class ActivityViewModel(
         }
     }
 }
+
+private fun ActivityFilters.toBundle(): Bundle = Bundle().apply {
+    putString("period", period.name)
+    categoryId?.let { putLong("category", it) }
+    accountId?.let { putLong("account", it) }
+    putString("source", source?.name)
+    putString("tag", tag)
+    putString("query", query)
+    putBoolean("transfersToFix", transfersToFix)
+    statementDate?.let { putLong("statementDate", it.toEpochDay()) }
+}
+
+private fun Bundle.toFilters() = ActivityFilters(
+    period = getString("period")?.let(ActivityPeriod::valueOf) ?: ActivityPeriod.ANY,
+    categoryId = getLong("category").takeIf { containsKey("category") },
+    accountId = getLong("account").takeIf { containsKey("account") },
+    source = getString("source")?.let(TransactionSource::valueOf),
+    tag = getString("tag"),
+    query = getString("query").orEmpty(),
+    transfersToFix = getBoolean("transfersToFix"),
+    statementDate = getLong("statementDate").takeIf { containsKey("statementDate") }?.let(LocalDate::ofEpochDay),
+)

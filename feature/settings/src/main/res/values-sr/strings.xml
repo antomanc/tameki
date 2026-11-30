@@ -211,7 +211,10 @@
     <string name="settings_balance_currency_excluded">Трансакције у другим валутама нису урачунате.</string>
     <string name="settings_balance_movements">Погледај трансакције</string>
     <string name="settings_balance_failed">Учитавање стања није успело.</string>
-    <string name="settings_balance_no_accounts">Нема активних рачуна.</string>
+    <string name="settings_balance_no_accounts">Нема рачуна.</string>
     <string name="settings_balance_retry">Покушај поново</string>
     <string name="settings_balance_date_set">Постави датум</string>
+    <string name="settings_balance_archived_account">%1$s (архивиран)</string>
+    <string name="settings_balance_no_history">До тог датума нема евидентираних трансакција.</string>
+    <string name="settings_balance_overflow">Износ стања је превелик за приказ.</string>
 </resources>

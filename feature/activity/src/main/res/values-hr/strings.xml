@@ -99,4 +99,6 @@
     <string name="activity_refund_chip_dangling">Povrat za izbrisani trošak</string>
     <string name="activity_refund_problem_after">Povrat ovog troška ima datum %1$s: trošak ne može biti kasnije</string>
     <string name="activity_statement_period">%1$s – %2$s</string>
+    <string name="activity_transfer_endpoints">S računa %1$s na račun %2$s</string>
+    <string name="activity_transfer_unknown_account">nepoznat račun</string>
 </resources>

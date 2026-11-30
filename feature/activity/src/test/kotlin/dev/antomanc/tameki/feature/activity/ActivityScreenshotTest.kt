@@ -15,6 +15,10 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import dev.antomanc.tameki.core.model.CurrencyCode
 import dev.antomanc.tameki.core.model.Money
+import dev.antomanc.tameki.core.model.entity.Account
+import dev.antomanc.tameki.core.model.entity.AccountType
+import dev.antomanc.tameki.core.model.entity.Transaction
+import dev.antomanc.tameki.core.model.entity.TransactionKind
 import dev.antomanc.tameki.core.model.entity.TransactionSource
 import dev.antomanc.tameki.core.ui.theme.TamekiTheme
 import java.time.LocalDate
@@ -55,14 +59,38 @@ class ActivityScreenshotTest {
     @Test
     fun statementWindowFont200() = captureStatementWindow("font200", dark = false, fontScale = 2f)
 
-    private fun captureStatementWindow(suffix: String, dark: Boolean, fontScale: Float) = captureActivity(
-        name = "activity_statement_window_$suffix",
-        dark = dark,
-        fontScale = fontScale,
-        state = sampleActivityState(
-            filters = ActivityFilters(accountId = 1L, statementDate = LocalDate.of(2026, 11, 18)),
-        ),
-    )
+    private fun captureStatementWindow(suffix: String, dark: Boolean, fontScale: Float) {
+        val eur = CurrencyCode("EUR")
+        val day = LocalDate.of(2026, 11, 18)
+        val bank = Account(id = 1, name = "Banca", currency = eur, type = AccountType.BANK)
+        val cash = Account(id = 2, name = "Contanti", currency = eur, type = AccountType.CASH)
+        val transfer = Transaction(
+            id = 3,
+            kind = TransactionKind.TRANSFER,
+            amount = Money(20_000, eur),
+            accountId = cash.id,
+            toAccountId = bank.id,
+            occurredAt = day.atTime(9, 30),
+        )
+        captureActivity(
+            name = "activity_statement_window_$suffix",
+            dark = dark,
+            fontScale = fontScale,
+            state = sampleActivityState(ActivityFilters(accountId = bank.id, statementDate = day))
+                .copy(accounts = listOf(bank, cash), inbox = emptyList()),
+            items = listOf(
+                ActivityListItem.Header(day, "Oggi", Money.zero(eur)),
+                ActivityListItem.Row(
+                    transaction = transfer,
+                    title = cash.name,
+                    categoryKey = "other",
+                    meta = "09:30",
+                    income = false,
+                    accountTransfer = AccountTransfer(cash, bank, incoming = true),
+                ),
+            ),
+        )
+    }
 
     @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
     @Test

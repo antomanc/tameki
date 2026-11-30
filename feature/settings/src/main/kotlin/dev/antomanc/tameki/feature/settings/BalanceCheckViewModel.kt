@@ -47,7 +47,7 @@ class BalanceCheckViewModel(
     clock: Clock,
 ) : ViewModel() {
     private data class Selection(val date: LocalDate, val accountId: Long? = null)
-    private data class Entry(val accountId: Long, val amount: Money)
+    private data class Entry(val accountId: Long, val date: LocalDate, val amount: Money)
 
     private val today = LocalDate.now(clock)
     private val selection = MutableStateFlow(Selection(today))
@@ -55,12 +55,12 @@ class BalanceCheckViewModel(
     private val retry = MutableStateFlow(0)
 
     internal val uiState: StateFlow<BalanceCheckUiState> = retry.flatMapLatest {
-        combine(accounts.observeAll(), selection) { options, selected ->
+        combine(accounts.observeAll(includeArchived = true), selection) { options, selected ->
             BalanceCheckUiState(
                 date = selected.date,
                 today = today,
                 accounts = options,
-                account = options.firstOrNull { it.id == selected.accountId } ?: options.firstOrNull(),
+                account = options.firstOrNull { it.id == selected.accountId } ?: options.firstOrNull { !it.archived } ?: options.firstOrNull(),
             )
         }.distinctUntilChanged().flatMapLatest { state ->
             val account = state.account
@@ -87,9 +87,9 @@ class BalanceCheckViewModel(
         }
     }.combine(actual) { state, entry ->
         val amount = entry?.amount?.takeIf {
-            entry.accountId == state.account?.id && it.currency == state.account.currency
+            entry.accountId == state.account?.id && entry.date == state.date && it.currency == state.account.currency
         }
-        state.copy(actual = amount, difference = amount?.let { state.calculated?.difference(it) })
+        state.copy(actual = amount, difference = amount?.let { state.calculated?.takeIf { it.recordedMovements > 0 }?.difference(it) })
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BalanceCheckUiState(today, today))
 
     fun selectAccount(id: Long) {
@@ -98,11 +98,15 @@ class BalanceCheckViewModel(
     }
 
     fun selectDate(date: LocalDate) {
-        if (date <= today) selection.update { it.copy(date = date) }
+        if (date > today || date == selection.value.date) return
+        actual.value = null
+        selection.update { it.copy(date = date) }
     }
 
-    fun enterAmount(accountId: Long, amount: Money?) {
-        actual.value = amount?.let { Entry(accountId, it) }
+    fun enterAmount(accountId: Long, date: LocalDate, amount: Money?) {
+        val selected = selection.value
+        if (date != selected.date || (selected.accountId != null && selected.accountId != accountId)) return
+        actual.value = amount?.let { Entry(accountId, date, it) }
     }
 
     fun retry() {

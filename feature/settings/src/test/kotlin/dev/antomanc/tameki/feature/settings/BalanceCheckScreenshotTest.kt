@@ -7,6 +7,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.google.common.truth.Truth.assertThat
@@ -41,7 +45,7 @@ class BalanceCheckScreenshotTest {
         accounts = listOf(card),
         account = card,
         actual = Money(-34_135, eur),
-        calculated = BalanceAtDate(Money(-33_045, eur), excludesOtherCurrencies = true),
+        calculated = BalanceAtDate(Money(-33_045, eur), excludesOtherCurrencies = true, recordedMovements = 3),
         difference = Money(-1_090, eur),
         loading = false,
         movements = route,
@@ -55,11 +59,42 @@ class BalanceCheckScreenshotTest {
     fun signAndReviewActionsSendTheSelectedAccountData() {
         var entered: Money? = null
         var opened: ActivityRoute? = null
-        render(false, 1f, onAmount = { _, amount -> entered = amount }, onViewMovements = { opened = it })
+        render(false, 1f, onAmount = { _, _, amount -> entered = amount }, onViewMovements = { opened = it })
         compose.onNodeWithContentDescription("Cambia segno del saldo").performClick()
         compose.runOnIdle { assertThat(entered).isEqualTo(Money(34_135, eur)) }
         compose.onNodeWithText("Vedi movimenti").performClick()
         compose.runOnIdle { assertThat(opened).isEqualTo(route) }
+    }
+
+    @Test
+    fun pastedOverdraftRemainsNegativeUntilTheSignButtonIsPressed() {
+        var entered: Money? = null
+        render(false, 1f, onAmount = { _, _, amount -> entered = amount })
+        compose.onNode(hasSetTextAction()).performTextReplacement("−125,00")
+        compose.runOnIdle { assertThat(entered).isEqualTo(Money(-12_500, eur)) }
+        compose.onNodeWithContentDescription("Cambia segno del saldo").performClick()
+        compose.runOnIdle { assertThat(entered).isEqualTo(Money(12_500, eur)) }
+    }
+
+    @Test fun noHistoryLight() = captureNoHistory("light", false, 1f)
+    @Test fun noHistoryDark() = captureNoHistory("dark", true, 1f)
+    @Test fun noHistoryFont200() = captureNoHistory("font200", false, 2f)
+
+    private fun captureNoHistory(suffix: String, dark: Boolean, fontScale: Float) {
+        val archived = card.copy(archived = true)
+        val noHistory = state.copy(
+            accounts = listOf(archived),
+            account = archived,
+            actual = null,
+            calculated = BalanceAtDate(Money.zero(eur), excludesOtherCurrencies = false),
+            difference = null,
+        )
+        render(dark, fontScale, uiState = noHistory)
+        compose.onNode(hasClickAction() and hasContentDescription("Conto, Carta di credito (archiviato)"))
+            .assertExists()
+        compose.onNode(hasClickAction() and hasContentDescription("Data del saldo, 18 nov 2026"))
+            .assertExists()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/settings_balance_no_history_$suffix.png")
     }
 
     private fun capture(suffix: String, dark: Boolean, fontScale: Float) {
@@ -70,14 +105,15 @@ class BalanceCheckScreenshotTest {
     private fun render(
         dark: Boolean,
         fontScale: Float,
-        onAmount: (Long, Money?) -> Unit = { _, _ -> },
+        onAmount: (Long, LocalDate, Money?) -> Unit = { _, _, _ -> },
         onViewMovements: (ActivityRoute) -> Unit = {},
+        uiState: BalanceCheckUiState = state,
     ) {
         compose.setContent {
             TamekiTheme(darkTheme = dark, dynamicColor = false, motionEnabled = false) {
                 val density = LocalDensity.current
                 CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
-                    BalanceCheckContent(state, {}, {}, {}, onAmount, onViewMovements, {})
+                    BalanceCheckContent(uiState, {}, {}, {}, onAmount, onViewMovements, {})
                 }
             }
         }

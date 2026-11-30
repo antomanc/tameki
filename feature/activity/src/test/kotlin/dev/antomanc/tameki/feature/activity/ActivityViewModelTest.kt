@@ -1,5 +1,6 @@
 package dev.antomanc.tameki.feature.activity
 
+import androidx.lifecycle.SavedStateHandle
 import com.google.common.truth.Truth.assertThat
 import dev.antomanc.tameki.core.data.exchange.FakeExchangeRates
 import dev.antomanc.tameki.core.model.CurrencyCode
@@ -25,6 +26,7 @@ import java.time.ZoneOffset
 import java.util.Locale
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -54,6 +56,7 @@ class ActivityViewModelTest {
         clock: Clock = this.clock,
         rates: FakeExchangeRates = FakeExchangeRates(),
         accounts: List<Account> = emptyList(),
+        savedState: SavedStateHandle = SavedStateHandle(),
     ): ActivityViewModel =
         ActivityViewModel(
             transactions = transactions,
@@ -63,7 +66,55 @@ class ActivityViewModelTest {
             settings = FakeSettingsRepository(eur),
             exchangeRates = rates,
             clock = clock,
+            savedState = savedState,
         )
+
+    @Test
+    fun `cleared statement filters stay cleared after recreation`() = runTest {
+        val savedState = SavedStateHandle()
+        val repo = FakeTransactionRepository()
+        val vm = viewModel(repo, savedState = savedState)
+        vm.restoreStatementWindow(1L, today)
+        assertThat(vm.pagingKeys.first().filter.accountId).isEqualTo(1L)
+        assertThat(vm.pagingKeys.first().filter.from).isEqualTo(today.minusDays(29))
+
+        vm.applyFilters(ActivityFilters(period = ActivityPeriod.THIS_YEAR))
+        val snapshot = savedState.keys().associateWith { savedState.get<Any?>(it) }
+        val restored = viewModel(repo, savedState = SavedStateHandle(snapshot))
+        restored.restoreStatementWindow(1L, today)
+
+        val restoredFilter = restored.pagingKeys.first().filter
+        assertThat(restoredFilter.accountId).isNull()
+        assertThat(restoredFilter.from).isEqualTo(today.withDayOfYear(1))
+        assertThat(restoredFilter.to).isEqualTo(today)
+    }
+
+    @Test
+    fun `a filtered transfer identifies both accounts and direction`() = runTest {
+        val cash = Account(id = 1, name = "Cash", currency = eur, type = AccountType.CASH, archived = true)
+        val bank = Account(id = 2, name = "Bank", currency = eur, type = AccountType.BANK)
+        val transfer = Transaction(
+            kind = TransactionKind.TRANSFER,
+            amount = Money(20_000, eur),
+            accountId = cash.id,
+            toAccountId = bank.id,
+            occurredAt = today.atTime(12, 0),
+        )
+        suspend fun row(accountId: Long?) = ActivityViewModel.buildItems(
+            transactions = listOf(transfer),
+            categories = emptyList(),
+            accounts = listOf(bank),
+            totals = emptyList(),
+            today = today,
+            base = eur,
+            rates = FakeExchangeRates(),
+            ledger = listOf(cash, bank),
+            accountId = accountId,
+        ).filterIsInstance<ActivityListItem.Row>().single()
+        assertThat(row(bank.id).accountTransfer).isEqualTo(AccountTransfer(cash, bank, incoming = true))
+        assertThat(row(cash.id).accountTransfer).isEqualTo(AccountTransfer(cash, bank, incoming = false))
+        assertThat(row(null).accountTransfer).isNull()
+    }
 
     /** A clock the test moves by hand: the midnight rollover is a fact about time, not the device. */
     private class MutableClock(var local: LocalDateTime) : Clock() {

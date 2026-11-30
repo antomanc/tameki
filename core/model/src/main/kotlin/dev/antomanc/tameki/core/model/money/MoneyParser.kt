@@ -26,6 +26,20 @@ object MoneyParser {
     fun decimalSeparator(locale: Locale = Locale.getDefault()): Char =
         DecimalFormatSymbols.getInstance(locale).decimalSeparator
 
+    /** Normalizes minus glyphs and removes direction marks used around localized signs. */
+    fun normalizeMinus(text: String): String {
+        val localeMinus = DecimalFormatSymbols.getInstance().minusSign
+        return buildString {
+            for (char in text) {
+                when (char) {
+                    '\u061C', '\u200E', '\u200F', in '\u202A'..'\u202E', in '\u2066'..'\u2069' -> Unit
+                    localeMinus, '\u2212', in '\u2012'..'\u2015', '\uFE63', '\uFF0D' -> append('-')
+                    else -> append(char)
+                }
+            }
+        }
+    }
+
     /**
      * @param decimalSeparator the locale's decimal mark. It decides whether a lone three-digit tail
      *   is a decimal ("12,500" → 12.50 in Italian) or a thousands group ("12,500" → 12500 in
@@ -36,7 +50,7 @@ object MoneyParser {
         currency: CurrencyCode,
         decimalSeparator: Char = decimalSeparator(),
     ): Money? {
-        val trimmed = text.trim()
+        val trimmed = normalizeMinus(text).trim()
         if (trimmed.isEmpty()) return null
 
         var working = trimmed
@@ -86,7 +100,7 @@ object MoneyParser {
         text: String,
         decimalSeparator: Char = decimalSeparator(),
     ): BigDecimal? {
-        var working = text.trim()
+        var working = normalizeMinus(text).trim()
         if (working.isEmpty()) return null
         val negative = working.startsWith('-')
         if (negative || working.startsWith('+')) {

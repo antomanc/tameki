@@ -4,22 +4,24 @@ import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.entity.Account
 import dev.antomanc.tameki.core.model.entity.Transaction
 import dev.antomanc.tameki.core.model.entity.TransactionKind
+import java.math.BigInteger
 import java.time.LocalDate
 
-/** Current computed balance for one account in its native currency. */
+/** Current balance in the account currency. The balance is null if it exceeds Money’s range. */
 data class AccountBalance(
     val account: Account,
-    val balance: Money,
+    val balance: Money?,
     val movementCount: Int,
 )
 
 data class BalanceAtDate(
-    val balance: Money,
+    val balance: Money?,
     val excludesOtherCurrencies: Boolean,
+    val recordedMovements: Int = 0,
 ) {
-    /** Statement balance minus the ledger balance. Null when the difference exceeds Money's range. */
+    /** Statement balance minus the ledger balance. Null if either result exceeds Money’s range. */
     fun difference(actual: Money): Money? = try {
-        actual - balance
+        balance?.let { actual - it }
     } catch (_: ArithmeticException) {
         null
     }
@@ -40,6 +42,7 @@ object AccountBalanceCalculator {
                 (tx.accountId == account.id || (tx.kind == TransactionKind.TRANSFER && tx.toAccountId == account.id))
         }
         return BalanceAtDate(
+            recordedMovements = movements.size,
             balance = compute(listOf(account.copy(archived = false)), movements).single().balance,
             excludesOtherCurrencies = movements.any { it.amount.currency != account.currency },
         )
@@ -51,22 +54,25 @@ object AccountBalanceCalculator {
     fun compute(
         accounts: List<Account>,
         transactions: List<Transaction>,
+        through: LocalDate = LocalDate.MAX,
     ): List<AccountBalance> {
         val active = accounts.filterNot { it.archived }.sortedBy { it.sortOrder }
         if (active.isEmpty()) return emptyList()
 
-        val minorTotals = active.associate { it.id to 0L }.toMutableMap()
+        val minorTotals = active.associate { it.id to BigInteger.ZERO }.toMutableMap()
         val counts = active.associate { it.id to 0 }.toMutableMap()
         val currencyById = active.associate { it.id to it.currency }
 
         for (tx in transactions) {
+            if (tx.occurredAt.toLocalDate() > through) continue
+            val amount = BigInteger.valueOf(tx.amount.minor)
             val fromCurrency = currencyById[tx.accountId]
             if (fromCurrency != null && tx.amount.currency == fromCurrency) {
                 val delta = when (tx.kind) {
-                    TransactionKind.INCOME -> tx.amount.minor
-                    TransactionKind.EXPENSE, TransactionKind.TRANSFER -> -tx.amount.minor
+                    TransactionKind.INCOME -> amount
+                    TransactionKind.EXPENSE, TransactionKind.TRANSFER -> amount.negate()
                 }
-                minorTotals[tx.accountId] = (minorTotals[tx.accountId] ?: 0L) + delta
+                minorTotals[tx.accountId] = minorTotals.getValue(tx.accountId) + delta
                 counts[tx.accountId] = (counts[tx.accountId] ?: 0) + 1
             }
 
@@ -74,7 +80,7 @@ object AccountBalanceCalculator {
                 val toId = tx.toAccountId
                 val toCurrency = toId?.let { currencyById[it] }
                 if (toId != null && toCurrency != null && tx.amount.currency == toCurrency) {
-                    minorTotals[toId] = (minorTotals[toId] ?: 0L) + tx.amount.minor
+                    minorTotals[toId] = minorTotals.getValue(toId) + amount
                     counts[toId] = (counts[toId] ?: 0) + 1
                 }
             }
@@ -83,7 +89,8 @@ object AccountBalanceCalculator {
         return active.map { account ->
             AccountBalance(
                 account = account,
-                balance = Money(minorTotals[account.id] ?: 0L, account.currency),
+                balance = minorTotals.getValue(account.id).takeIf { it.bitLength() <= 63 }
+                    ?.let { Money(it.toLong(), account.currency) },
                 movementCount = counts[account.id] ?: 0,
             )
         }

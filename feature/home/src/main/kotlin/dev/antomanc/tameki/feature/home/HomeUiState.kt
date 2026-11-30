@@ -13,7 +13,7 @@ import dev.antomanc.tameki.core.ui.components.RecurringFlag
 
 data class HomeAccountBalance(
     val account: Account,
-    val balance: Money,
+    val balance: Money?,
 )
 
 data class HomeRenewal(

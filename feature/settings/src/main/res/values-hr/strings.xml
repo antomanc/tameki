@@ -211,7 +211,10 @@
     <string name="settings_balance_currency_excluded">Transakcije u drugim valutama nisu uračunate.</string>
     <string name="settings_balance_movements">Pogledaj transakcije</string>
     <string name="settings_balance_failed">Učitavanje stanja nije uspjelo.</string>
-    <string name="settings_balance_no_accounts">Nema aktivnih računa.</string>
+    <string name="settings_balance_no_accounts">Nema računa.</string>
     <string name="settings_balance_retry">Pokušaj ponovno</string>
     <string name="settings_balance_date_set">Postavi datum</string>
+    <string name="settings_balance_archived_account">%1$s (arhiviran)</string>
+    <string name="settings_balance_no_history">Do tog datuma nema zabilježenih transakcija.</string>
+    <string name="settings_balance_overflow">Iznos stanja je prevelik za prikaz.</string>
 </resources>

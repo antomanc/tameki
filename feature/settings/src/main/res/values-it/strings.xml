@@ -208,7 +208,10 @@
     <string name="settings_balance_currency_excluded">I movimenti in altre valute sono esclusi.</string>
     <string name="settings_balance_movements">Vedi movimenti</string>
     <string name="settings_balance_failed">Impossibile caricare il saldo.</string>
-    <string name="settings_balance_no_accounts">Nessun conto attivo.</string>
+    <string name="settings_balance_no_accounts">Nessun conto.</string>
     <string name="settings_balance_retry">Riprova</string>
     <string name="settings_balance_date_set">Imposta data</string>
+    <string name="settings_balance_archived_account">%1$s (archiviato)</string>
+    <string name="settings_balance_no_history">Nessun movimento registrato fino a questa data.</string>
+    <string name="settings_balance_overflow">Saldo troppo grande da mostrare.</string>
 </resources>

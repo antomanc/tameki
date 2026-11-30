@@ -129,6 +129,8 @@ internal fun activityEmptyKind(
     else -> ActivityEmptyKind.BASE
 }
 
+data class AccountTransfer(val from: Account?, val to: Account?, val incoming: Boolean)
+
 sealed interface ActivityListItem {
     data class Header(
         val date: LocalDate,
@@ -149,6 +151,7 @@ sealed interface ActivityListItem {
         val transferProblem: TransferProblem? = null,
         /** A linked refund: the row reads «Refund · Zalando», not plain income. */
         val refund: RefundBadge? = null,
+        val accountTransfer: AccountTransfer? = null,
     ) : ActivityListItem
 }
 

@@ -504,6 +504,8 @@ private fun AccountBalanceCard(
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
+            } else if (item.balance == null) {
+                Text(stringResource(R.string.home_account_balance_overflow), style = MaterialTheme.typography.bodySmall)
             } else {
                 AmountText(
                     amount = item.balance,

@@ -208,7 +208,10 @@
     <string name="settings_balance_currency_excluded">Movements in other currencies are excluded.</string>
     <string name="settings_balance_movements">View movements</string>
     <string name="settings_balance_failed">Couldn’t load the balance.</string>
-    <string name="settings_balance_no_accounts">No active accounts.</string>
+    <string name="settings_balance_no_accounts">No accounts.</string>
     <string name="settings_balance_retry">Retry</string>
     <string name="settings_balance_date_set">Set date</string>
+    <string name="settings_balance_archived_account">%1$s (archived)</string>
+    <string name="settings_balance_no_history">No movements recorded through this date.</string>
+    <string name="settings_balance_overflow">Balance is too large to display.</string>
 </resources>

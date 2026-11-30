@@ -210,7 +210,7 @@ class HomeViewModel(
             )
         }
         val accountBalances = AccountBalanceCalculator
-            .compute(accountList, recentTx)
+            .compute(accountList, recentTx, through = day)
             .map { HomeAccountBalance(account = it.account, balance = it.balance) }
         HomeUiState(
             loading = false,

@@ -111,7 +111,7 @@ class AccountBalanceCalculatorTest {
         assertThat(result.balance).isEqualTo(Money(-5_000, eur))
         assertThat(result.excludesOtherCurrencies).isTrue()
         assertThat(result.difference(Money(-5_500, eur))).isEqualTo(Money(-500, eur))
-        assertThat(result.difference(result.balance)).isEqualTo(Money.zero(eur))
+        assertThat(result.difference(Money(-5_000, eur))).isEqualTo(Money.zero(eur))
         assertThat(result.difference(Money(Long.MAX_VALUE, eur))).isNull()
     }
 
@@ -127,6 +127,31 @@ class AccountBalanceCalculatorTest {
         val before = now.toLocalDate().minusDays(1)
         val result = AccountBalanceCalculator.atDate(cash, listOf(foreign, foreign.copy(accountId = 2)), before)
         assertThat(result).isEqualTo(BalanceAtDate(Money.zero(eur), false))
+    }
+
+    @Test
+    fun ledgerReportsOverflowAndKeepsRepresentableTotalsAfterOffsettingMovements() {
+        val cash = Account(id = 1, name = "Cash", currency = eur, type = AccountType.CASH, archived = true)
+        val income = Transaction(
+            kind = TransactionKind.INCOME,
+            amount = Money(Long.MAX_VALUE, eur),
+            accountId = cash.id,
+            occurredAt = now,
+        )
+        val extra = income.copy(amount = Money(1L, eur))
+        val date = now.toLocalDate()
+        val result = AccountBalanceCalculator.atDate(cash, listOf(income, extra), date)
+        assertThat(result.balance).isNull()
+        assertThat(result.difference(extra.amount)).isNull()
+
+        val expense = extra.copy(kind = TransactionKind.EXPENSE)
+        assertThat(AccountBalanceCalculator.atDate(cash, listOf(income, extra, expense), date).balance)
+            .isEqualTo(income.amount)
+        val largeExpense = income.copy(kind = TransactionKind.EXPENSE)
+        assertThat(AccountBalanceCalculator.atDate(cash, listOf(largeExpense, expense), date).balance)
+            .isEqualTo(Money(Long.MIN_VALUE, eur))
+        assertThat(AccountBalanceCalculator.atDate(cash, listOf(largeExpense, expense, expense), date).balance)
+            .isNull()
     }
 
     @Test

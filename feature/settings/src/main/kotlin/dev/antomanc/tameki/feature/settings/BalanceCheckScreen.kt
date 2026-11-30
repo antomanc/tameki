@@ -41,11 +41,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.antomanc.tameki.core.model.Money
+import dev.antomanc.tameki.core.model.entity.Account
 import dev.antomanc.tameki.core.ui.components.AmountText
 import dev.antomanc.tameki.core.ui.components.MoneyField
 import dev.antomanc.tameki.core.ui.format.MoneySign
@@ -76,7 +78,7 @@ internal fun BalanceCheckContent(
     onBack: () -> Unit,
     onAccount: (Long) -> Unit,
     onDate: (LocalDate) -> Unit,
-    onAmount: (Long, Money?) -> Unit,
+    onAmount: (Long, LocalDate, Money?) -> Unit,
     onViewMovements: (ActivityRoute) -> Unit,
     onRetry: () -> Unit,
 ) {
@@ -109,16 +111,21 @@ internal fun BalanceCheckContent(
         ) {
             state.account?.let { account ->
                 Column {
-                    BalanceLabel(stringResource(R.string.settings_balance_account))
+                    val label = stringResource(R.string.settings_balance_account)
+                    val name = account.balancePickerName()
+                    BalanceLabel(label)
                     Box {
-                        OutlinedButton(onClick = { pickingAccount = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text(account.displayName(), modifier = Modifier.weight(1f))
+                        OutlinedButton(
+                            onClick = { pickingAccount = true },
+                            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "$label, $name" },
+                        ) {
+                            Text(name, modifier = Modifier.weight(1f))
                             Icon(Icons.Default.ArrowDropDown, contentDescription = null)
                         }
                         DropdownMenu(expanded = pickingAccount, onDismissRequest = { pickingAccount = false }) {
                             state.accounts.forEach { option ->
                                 DropdownMenuItem(
-                                    text = { Text(option.displayName()) },
+                                    text = { Text(option.balancePickerName()) },
                                     onClick = {
                                         pickingAccount = false
                                         if (option.id != account.id) onAccount(option.id)
@@ -129,15 +136,20 @@ internal fun BalanceCheckContent(
                     }
                 }
                 Column {
-                    BalanceLabel(stringResource(R.string.settings_balance_date))
-                    OutlinedButton(onClick = { pickingDate = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(state.date.format(dateFormatter), modifier = Modifier.fillMaxWidth())
+                    val label = stringResource(R.string.settings_balance_date)
+                    val selectedDate = state.date.format(dateFormatter)
+                    BalanceLabel(label)
+                    OutlinedButton(
+                        onClick = { pickingDate = true },
+                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "$label, $selectedDate" },
+                    ) {
+                        Text(selectedDate, modifier = Modifier.fillMaxWidth())
                     }
                 }
-                key(account.id, account.currency) {
+                key(account.id, account.currency, state.date) {
                     MoneyField(
                         value = state.actual,
-                        onValueChange = { onAmount(account.id, it) },
+                        onValueChange = { onAmount(account.id, state.date, it) },
                         currency = account.currency,
                         label = stringResource(R.string.settings_balance_statement, account.currency.value),
                         changeSignLabel = stringResource(R.string.settings_balance_sign),
@@ -156,7 +168,12 @@ internal fun BalanceCheckContent(
                 HorizontalDivider()
                 Column {
                     BalanceLabel(stringResource(R.string.settings_balance_computed))
-                    AmountText(result.balance, style = MaterialTheme.typography.headlineMedium)
+                    val balance = result.balance
+                    when {
+                        result.recordedMovements == 0 -> BalanceLabel(stringResource(R.string.settings_balance_no_history))
+                        balance == null -> BalanceLabel(stringResource(R.string.settings_balance_overflow))
+                        else -> AmountText(balance, style = MaterialTheme.typography.headlineMedium)
+                    }
                 }
                 state.difference?.let { difference ->
                     Column {
@@ -164,7 +181,7 @@ internal fun BalanceCheckContent(
                         AmountText(difference, style = MaterialTheme.typography.headlineSmall, sign = MoneySign.EXPLICIT)
                     }
                 }
-                if (state.actual != null && state.difference == null) {
+                if (result.recordedMovements > 0 && result.balance != null && state.actual != null && state.difference == null) {
                     Text(stringResource(R.string.settings_balance_difference_overflow))
                 }
                 if (result.excludesOtherCurrencies) {
@@ -182,6 +199,12 @@ internal fun BalanceCheckContent(
     if (pickingDate) {
         StatementDatePicker(state.date, state.today, { pickingDate = false }, onDate)
     }
+}
+
+@Composable
+private fun Account.balancePickerName(): String {
+    val name = displayName()
+    return if (archived) stringResource(R.string.settings_balance_archived_account, name) else name
 }
 
 @Composable

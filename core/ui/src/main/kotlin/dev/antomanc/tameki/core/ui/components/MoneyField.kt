@@ -78,7 +78,7 @@ fun MoneyField(
                     enabled = enabled,
                     modifier = Modifier.semantics { contentDescription = description },
                     onClick = {
-                        val current = text.trim()
+                        val current = MoneyParser.normalizeMinus(text).trim()
                         text = when {
                             current.startsWith('-') -> current.drop(1)
                             current.startsWith('(') && current.endsWith(')') -> current.drop(1).dropLast(1)

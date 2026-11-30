@@ -78,8 +78,12 @@ class HomeViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun privacyViewModel(hideOnOpen: Boolean, reveal: BalanceReveal) = HomeViewModel(
-        transactions = FakeTransactions(MutableStateFlow(emptyList())),
+    private fun privacyViewModel(
+        hideOnOpen: Boolean,
+        reveal: BalanceReveal,
+        transactions: List<Transaction> = emptyList(),
+    ) = HomeViewModel(
+        transactions = FakeTransactions(MutableStateFlow(transactions)),
         recurrings = FakeRecurrings(),
         budgets = FakeBudgets(MutableStateFlow(emptyList())),
         categories = FakeCategories(),
@@ -91,6 +95,25 @@ class HomeViewModelTest {
         clock = clock,
         balanceReveal = reveal,
     )
+
+    @Test
+    fun `account balances close at the end of the clocks day`() = runTest {
+        val day = LocalDate.now(clock)
+        val evening = Transaction(
+            id = 1,
+            kind = TransactionKind.INCOME,
+            amount = Money(2_000, eur),
+            accountId = 1,
+            occurredAt = day.atTime(23, 59, 59),
+        )
+        val tomorrow = evening.copy(id = 2, occurredAt = day.plusDays(1).atStartOfDay())
+        val vm = privacyViewModel(false, BalanceReveal(), listOf(evening, tomorrow))
+        vm.uiState.test {
+            dispatcher.scheduler.advanceUntilIdle()
+            assertThat(expectMostRecentItem().accountBalances.single().balance).isEqualTo(evening.amount)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 
     @Test
     fun `balances stay visible when the option is off`() = runTest {

@@ -10,6 +10,15 @@ class MoneyParserTest {
     private val jpy = CurrencyCode("JPY")
 
     @Test
+    fun parsesTypographicMinusAndLocalizedDirectionMarks() {
+        val currency = CurrencyCode("EUR")
+        for (minus in listOf('\u2212', '\u2012', '\u2013', '\u2014', '\u2015', '\uFE63', '\uFF0D')) {
+            assertThat(MoneyParser.parse("${minus}125,00", currency, ',')).isEqualTo(Money(-12_500, currency))
+        }
+        assertThat(MoneyParser.parse("\u061C-125,00", currency, ',')).isEqualTo(Money(-12_500, currency))
+    }
+
+    @Test
     fun parsesCommaDecimal() {
         assertThat(MoneyParser.parse("12,50", eur)).isEqualTo(Money(1250, eur))
     }

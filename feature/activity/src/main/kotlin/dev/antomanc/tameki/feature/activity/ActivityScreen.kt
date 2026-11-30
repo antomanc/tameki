@@ -136,7 +136,7 @@ fun ActivityRoute(
     // coming back to the tab (which restores the entry with its old arguments) never re-applies a
     // category filter the user has since cleared, nor scrolls to the inbox again.
     var argsConsumed by rememberSaveable { mutableStateOf(false) }
-    // The ViewModel is recreated after process death. Restore the statement request with it.
+    // The ViewModel restores the current filters or applies the statement shortcut on first open.
     LaunchedEffect(viewModel) {
         if (accountId != null && statementEpochDay != null) {
             viewModel.restoreStatementWindow(accountId, LocalDate.ofEpochDay(statementEpochDay))
@@ -628,20 +628,34 @@ private fun SwipeRow(
             enableDismissFromStartToEnd = false,
             enableDismissFromEndToStart = true,
         ) {
+            val transfer = item.accountTransfer
+            val amount = item.transaction.amount
             TransactionRow(
                 title = item.title,
-                amount = item.transaction.amount,
+                amount = if (transfer?.incoming == false) amount.negate() else amount,
                 categoryKey = item.categoryKey,
-                converted = item.converted,
+                converted = if (transfer?.incoming == false) item.converted?.negate() else item.converted,
                 modifier = Modifier.fillMaxWidth(),
                 containerColor = MaterialTheme.colorScheme.background,
                 meta = refundMeta(item.refund, item.meta),
                 // A broken transfer says what is wrong on its own amber line, the same one the edit
                 // sheet shows under the accounts; tapping the row opens that sheet.
-                supporting = item.transferProblem?.let { problem ->
-                    { TransferProblemLine(problem = problem) }
+                supporting = {
+                    if (transfer != null) {
+                        val unknown = stringResource(R.string.activity_transfer_unknown_account)
+                        Text(
+                            stringResource(
+                                R.string.activity_transfer_endpoints,
+                                transfer.from?.displayName() ?: unknown,
+                                transfer.to?.displayName() ?: unknown,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    item.transferProblem?.let { TransferProblemLine(problem = it) }
                 },
-                income = item.income,
+                income = item.income || transfer?.incoming == true,
                 onClick = { onEdit(item.transaction.id) },
                 // TalkBack cannot swipe: the destructive action lives on the row's own merged
                 // semantics, so it is reachable from the node that is actually focused.

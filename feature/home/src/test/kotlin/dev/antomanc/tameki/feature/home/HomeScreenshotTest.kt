@@ -7,7 +7,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -51,6 +53,25 @@ class HomeScreenshotTest {
     @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
     @Test
     fun hiddenFontScale200() = capture("home_hidden_font200", dark = false, fontScale = 2f, state = hiddenState())
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun balanceOverflowLight() = captureBalanceOverflow("light", false, 1f)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun balanceOverflowDark() = captureBalanceOverflow("dark", true, 1f)
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun balanceOverflowFont200() = captureBalanceOverflow("font200", false, 2f)
+
+    private fun captureBalanceOverflow(suffix: String, dark: Boolean, fontScale: Float) {
+        val account = sampleHomeState().accountBalances.first().copy(balance = null)
+        val state = HomeUiState(loading = false, accountBalances = listOf(account))
+        capture("home_balance_overflow_$suffix", dark, fontScale, state)
+        compose.onNodeWithText("Saldo troppo grande da mostrare.").assertIsDisplayed()
+    }
 
     @Test
     fun refundsLight() = capture("home_refunds_light", dark = false, fontScale = 1f, state = refundState())

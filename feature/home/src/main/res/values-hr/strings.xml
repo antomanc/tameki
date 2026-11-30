@@ -66,4 +66,5 @@
     <string name="home_balances_show">Prikaži stanja</string>
     <string name="home_balances_hide">Sakrij stanja</string>
     <string name="home_hero_refunds">+%1$s povrata</string>
+    <string name="home_account_balance_overflow">Iznos stanja je prevelik za prikaz.</string>
 </resources>
