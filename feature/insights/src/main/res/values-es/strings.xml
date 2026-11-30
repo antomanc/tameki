@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Save tab -->
+    <string name="insights_title">Ahorra</string>
+    <string name="insights_hero_label">Ahorro posible al año</string>
+    <string name="insights_empty_title">Todavía no hay nada que recortar</string>
+    <string name="insights_empty_body">Añade una suscripción o un presupuesto mensual para ver dónde ahorrar.</string>
+    <string name="insights_empty_action">Define un presupuesto</string>
+    <string name="insights_action_cancel">Cancelar</string>
+    <string name="insights_action_compare">Comparar</string>
+    <string name="insights_action_plan">Ver plan</string>
+    <string name="insights_action_review">Revisar</string>
+    <string name="insights_action_decide">Decidir</string>
+    <string name="insights_action_budget">Ver presupuesto</string>
+    <string name="insights_action_activity">Ver movimientos</string>
+
+    <!-- Insight cards -->
+    <string name="insights_card_unused_rarely">%1$s casi no se usa</string>
+    <string name="insights_card_unused_never">%1$s no se usa</string>
+    <string name="insights_card_overlap">Dos suscripciones se solapan</string>
+    <string name="insights_card_overlap_body">Las dos son de %1$s.</string>
+    <string name="insights_card_annual">Pasa %1$s al plan anual</string>
+    <string name="insights_card_annual_body">El plan anual es un %1$d%% más barato.</string>
+    <string name="insights_card_price">%1$s cuesta más</string>
+    <string name="insights_card_price_body">%1$s → %2$s</string>
+    <string name="insights_card_trial">La prueba de %1$s termina hoy</string>
+    <plurals name="insights_card_trial_days">
+        <item quantity="one">La prueba de %1$s termina mañana</item>
+        <item quantity="other">La prueba de %1$s termina en %2$d días</item>
+    </plurals>
+    <string name="insights_card_spike">%1$s subió un %2$d%%</string>
+    <string name="insights_card_spike_body">%1$s este mes, %2$s en promedio.</string>
+    <string name="insights_card_frequent">%1$s: %2$d compras este mes</string>
+    <string name="insights_card_frequent_body">Unos %1$s al mes. Es un cálculo aproximado.</string>
+    <string name="insights_card_budget">%1$s va por encima del ritmo</string>
+    <string name="insights_card_budget_body">%1$s gastado, %2$s previsto.</string>
+    <plurals name="insights_card_streak">
+        <item quantity="one">%1$d día sin gastar</item>
+        <item quantity="other">%1$d días sin gastar</item>
+    </plurals>
+
+    <!-- Budgets -->
+    <string name="insights_budgets">Presupuestos</string>
+    <string name="insights_add">Añadir</string>
+    <string name="insights_budget_empty">Aún no hay presupuestos</string>
+    <string name="insights_budget_empty_body">Define un límite mensual y mira el ritmo.</string>
+    <string name="insights_budget_week">Semana</string>
+    <string name="insights_budget_month">Mes</string>
+    <string name="insights_budget_week_label">Semanal</string>
+    <string name="insights_budget_month_label">Mensual</string>
+    <string name="insights_budget_rollover">Pasar lo que no se gastó al siguiente periodo</string>
+    <string name="insights_budget_name">Nombre</string>
+    <string name="insights_budget_limit">Límite</string>
+    <string name="insights_budget_categories">Categorías</string>
+    <string name="insights_budget_all">Todos los gastos</string>
+    <string name="insights_budget_new">Nuevo presupuesto</string>
+    <string name="insights_budget_edit">Editar presupuesto</string>
+
+    <!-- Goals -->
+    <string name="insights_goals">Metas</string>
+    <string name="insights_goal_empty">Aún no hay metas</string>
+    <string name="insights_goal_empty_body">Ahorra para algo y míralo crecer.</string>
+    <string name="insights_goal_progress">%1$s de %2$s</string>
+    <string name="insights_goal_add_money">Añadir dinero</string>
+    <string name="insights_goal_new">Nueva meta</string>
+    <string name="insights_goal_edit">Editar meta</string>
+    <string name="insights_goal_name">Nombre</string>
+    <string name="insights_goal_target">Objetivo</string>
+    <string name="insights_goal_deadline">Fecha límite</string>
+    <string name="insights_goal_no_deadline">Sin fecha límite</string>
+    <string name="insights_goal_amount">Monto</string>
+    <string name="insights_goal_saved">Ahorrado</string>
+
+    <!-- Trends and common actions -->
+    <string name="insights_trends_months">Últimos 6 meses</string>
+    <string name="insights_trends_so_far">Lo que va del mes</string>
+    <string name="insights_budget_limit_amount">Límite de %1$s</string>
+    <string name="insights_trends_categories">Este mes</string>
+    <string name="insights_uncategorized">Sin categoría</string>
+    <string name="insights_save">Guardar</string>
+    <string name="insights_delete">Eliminar</string>
+    <string name="insights_deleted">Eliminado</string>
+    <string name="insights_undo">Deshacer</string>
+    <string name="insights_cancel">Cancelar</string>
+</resources>

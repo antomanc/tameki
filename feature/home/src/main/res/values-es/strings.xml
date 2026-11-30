@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_title">Hoy</string>
+    <string name="home_settings">Ajustes</string>
+    <string name="home_hero_available">Disponible para gastar</string>
+    <string name="home_hero_spent">Gastado este mes</string>
+    <string name="home_hero_of_budget">de %1$s de presupuesto</string>
+    <string name="home_hero_of_income">de %1$s de ingresos</string>
+    <string name="home_hero_breakdown">%1$s gastado · %2$s por venir</string>
+    <string name="home_set_budget">Define un presupuesto mensual</string>
+    <string name="home_upcoming">Próximos</string>
+    <string name="home_upcoming_support">Próximos 7 días</string>
+    <string name="home_see_all">Ver todo</string>
+    <string name="home_insight">Ahorra</string>
+    <string name="home_insight_support">Ahorro posible al año</string>
+    <string name="home_recent">Recientes</string>
+    <string name="home_add_movement">Añadir movimiento</string>
+    <string name="home_empty_title">Aún no hay movimientos</string>
+    <string name="home_empty_body">El primero te toma tres segundos.</string>
+    <string name="home_insight_fallback_subscription">Suscripción</string>
+    <string name="home_insight_fallback_category">Categoría</string>
+    <string name="home_insight_marked_unused">Marcada sin usar</string>
+    <string name="home_insight_rarely_used">Poco usada</string>
+    <string name="home_insight_low_value">Poco valor</string>
+    <string name="home_insight_overlap">Solapadas en %1$s</string>
+    <plurals name="home_insight_active_count">
+        <item quantity="one">%d activa</item>
+        <item quantity="other">%d activas</item>
+    </plurals>
+    <string name="home_insight_yearly_plan">%1$s anual</string>
+    <string name="home_insight_cheaper_monthly">Más barato que el mensual</string>
+    <string name="home_insight_price_up">%1$s subió de precio</string>
+    <string name="home_insight_compared_previous">Comparado con el precio anterior</string>
+    <string name="home_insight_trial_ends">Termina la prueba de %1$s</string>
+    <string name="home_insight_ends_on">Termina el %1$s</string>
+    <string name="home_insight_category_above">%1$s por encima del promedio</string>
+    <string name="home_insight_vs_three_months">Este mes frente a los 3 anteriores</string>
+    <plurals name="home_insight_purchases">
+        <item quantity="one">%d× este mes</item>
+        <item quantity="other">%d× este mes</item>
+    </plurals>
+    <string name="home_insight_budget_risk">Presupuesto en riesgo</string>
+    <string name="home_insight_ahead_pace">Por encima del ritmo</string>
+    <plurals name="home_insight_streak">
+        <item quantity="one">Racha de %d día</item>
+        <item quantity="other">Racha de %d días</item>
+    </plurals>
+    <string name="home_insight_no_spending">Sin gastos</string>
+    <string name="home_action_review">Revisar</string>
+    <string name="home_action_see_plan">Ver plan</string>
+    <string name="home_action_decide">Decidir</string>
+    <string name="home_action_see_activity">Ver movimientos</string>
+    <string name="home_action_see_budget">Ver presupuesto</string>
+    <string name="home_action_keep_going">Sigue así</string>
+    <plurals name="home_inbox_pending">
+        <item quantity="one">%d pago por confirmar</item>
+        <item quantity="other">%d pagos por confirmar</item>
+    </plurals>
+    <string name="home_insight_uncategorized">Sin categoría</string>
+    <string name="home_accounts">Cuentas</string>
+</resources>

@@ -17,7 +17,7 @@ android {
     }
 
     androidResources {
-        localeFilters += listOf("en", "it", "sr", "hr")
+        localeFilters += listOf("en", "it", "sr", "hr", "es")
     }
 
     signingConfigs {

@@ -288,6 +288,7 @@ private fun LanguagePicker(selectedTag: String?, onSelect: (String?) -> Unit) {
         "en" to R.string.settings_lang_en,
         "sr" to R.string.settings_lang_sr,
         "hr" to R.string.settings_lang_hr,
+        "es" to R.string.settings_lang_es,
     )
     val selectedLabel = languages[selectedTag] ?: R.string.settings_lang_system
 
