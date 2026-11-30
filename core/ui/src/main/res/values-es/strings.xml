@@ -72,4 +72,16 @@
     <string name="ui_seed_account_card">Tarjeta</string>
     <string name="ui_unconverted_amount">+ %1$s sin convertir</string>
     <string name="ui_amount_converted">≈ %1$s</string>
+    <string name="ui_insight_yearly_increase">+%1$s/año</string>
+    <string name="ui_refresh_rates">Actualizar tasas</string>
+    <plurals name="ui_partial_total">
+        <item quantity="one">Total parcial: %1$s sin incluir, aún no hay tasa de cambio</item>
+        <item quantity="other">Total parcial: %1$s sin incluir, aún no hay tasa de cambio</item>
+        <item quantity="many">Total parcial: %1$s sin incluir, aún no hay tasa de cambio</item>
+    </plurals>
+    <string name="ui_refund_of">Reembolso · %1$s</string>
+    <string name="ui_refund">Reembolso</string>
+    <string name="ui_money_change_sign_symbol">±</string>
+    <string name="ui_amount_charged">Cobrado %1$s</string>
+    <string name="ui_amount_credited">Abonado %1$s</string>
 </resources>

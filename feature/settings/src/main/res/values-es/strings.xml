@@ -186,4 +186,39 @@
     <string name="settings_capture_test_no_merchant">No se detectó el comercio</string>
     <string name="settings_capture_test_ignored">Ignorada (código OTP o formato no reconocido)</string>
     <string name="settings_capture_test_done">Listo</string>
+    <string name="settings_hide_balances">Ocultar los saldos al abrir Tameki</string>
+    <string name="settings_csv_field_to_account">Cuenta de destino</string>
+    <string name="settings_csv_problem_transfer_no_destination">Transferencia sin cuenta de destino</string>
+    <string name="settings_csv_problem_transfer_unknown_destination">Cuenta de destino desconocida: %1$s</string>
+    <string name="settings_csv_problem_transfer_same_account">Transferencia a la misma cuenta</string>
+    <string name="settings_csv_problem_transfer_currency">Transferencia entre monedas distintas: %1$s</string>
+    <string name="settings_csv_problem_refund_link">Reembolso del gasto con id %1$s sin vincular: se importa como ingreso</string>
+    <plurals name="settings_csv_imported_unlinked">
+        <item quantity="one">CSV importado. %1$d reembolso no se pudo vincular a su gasto: queda como un ingreso</item>
+        <item quantity="other">CSV importado. %1$d reembolsos no se pudieron vincular a su gasto: quedan como ingresos</item>
+        <item quantity="many">CSV importado. %1$d reembolsos no se pudieron vincular a su gasto: quedan como ingresos</item>
+    </plurals>
+    <string name="settings_balance_check">Verificar saldo</string>
+    <string name="settings_balance_account">Cuenta</string>
+    <string name="settings_balance_date">Fecha del extracto</string>
+    <string name="settings_balance_statement">Saldo del extracto (%1$s)</string>
+    <string name="settings_balance_sign">Cambiar el signo del saldo</string>
+    <string name="settings_balance_computed">Saldo en Tameki</string>
+    <string name="settings_balance_difference">Diferencia (extracto − Tameki)</string>
+    <string name="settings_balance_difference_overflow">La diferencia es demasiado grande para mostrarla.</string>
+    <string name="settings_balance_currency_excluded">Se excluyen los movimientos en otras monedas sin una tasa conocida.</string>
+    <plurals name="settings_balance_estimated">
+        <item quantity="one">%1$d movimiento en otra moneda es estimado: la diferencia puede depender de él.</item>
+        <item quantity="other">%1$d movimientos en otras monedas son estimados: la diferencia puede depender de ellos.</item>
+        <item quantity="many">%1$d movimientos en otras monedas son estimados: la diferencia puede depender de ellos.</item>
+    </plurals>
+    <string name="settings_balance_movements">Ver movimientos</string>
+    <string name="settings_balance_failed">No se pudo cargar el saldo.</string>
+    <string name="settings_balance_no_accounts">No hay cuentas.</string>
+    <string name="settings_balance_retry">Reintentar</string>
+    <string name="settings_balance_date_set">Elegir fecha</string>
+    <string name="settings_balance_archived_account">%1$s (archivada)</string>
+    <string name="settings_balance_no_history">No hay movimientos registrados hasta esta fecha.</string>
+    <string name="settings_balance_overflow">El saldo es demasiado grande para mostrarlo.</string>
+    <string name="settings_csv_problem_charged_amount">Monto real ignorado</string>
 </resources>

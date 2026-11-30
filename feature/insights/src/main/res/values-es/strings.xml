@@ -82,4 +82,21 @@
     <string name="insights_deleted">Eliminado</string>
     <string name="insights_undo">Deshacer</string>
     <string name="insights_cancel">Cancelar</string>
+    <string name="insights_breakdown_open">Mostrar el detalle</string>
+    <string name="insights_breakdown_not_counted">No contabilizados</string>
+    <string name="insights_breakdown_cancel">Cancelar %1$s</string>
+    <string name="insights_breakdown_trial">Termina la prueba de %1$s</string>
+    <string name="insights_breakdown_annual">Pasa %1$s al plan anual</string>
+    <string name="insights_breakdown_overlap">Quita la que se solapa: %1$s</string>
+    <string name="insights_breakdown_overlap_unnamed">Quita una suscripción que se solapa</string>
+    <string name="insights_breakdown_habit">Menos compras pequeñas: %1$s</string>
+    <string name="insights_breakdown_increase">+%1$s</string>
+    <string name="insights_breakdown_estimate">%1$s · estimado</string>
+    <string name="insights_breakdown_reason_larger">«%1$s» ahorra más en la misma suscripción</string>
+    <string name="insights_breakdown_reason_same">Misma suscripción que «%1$s», cuenta una sola vez</string>
+    <string name="insights_breakdown_reason_ended">«%1$s» ya resuelve este solapamiento</string>
+    <string name="insights_breakdown_reason_warning">Una advertencia, no un ahorro: cuenta si cancelas o cambias de plan</string>
+    <string name="insights_breakdown_reason_rate">Aún no hay tasa de cambio</string>
+    <string name="insights_calc_habit">12 × %1$s × %2$d%%</string>
+    <string name="insights_budget_refunds">+%1$s de reembolsos</string>
 </resources>

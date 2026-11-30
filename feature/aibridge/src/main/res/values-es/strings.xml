@@ -44,4 +44,13 @@
     <string name="ai_problem_unknown_category">Categoría desconocida: %1$s · elige una</string>
     <string name="ai_problem_unknown_account">Cuenta desconocida: %1$s</string>
     <string name="ai_problem_no_account">Sin cuenta</string>
+    <string name="ai_problem_amount_too_precise">Demasiados decimales para esta moneda: %1$s</string>
+    <string name="ai_problem_amount_too_large">Monto demasiado grande: %1$s</string>
+    <string name="ai_problem_transfer_no_destination">Transferencia sin cuenta de destino</string>
+    <string name="ai_problem_transfer_unknown_destination">Cuenta de destino desconocida: %1$s</string>
+    <string name="ai_problem_transfer_same_account">Transferencia a la misma cuenta</string>
+    <string name="ai_problem_transfer_currency">Transferencia entre monedas distintas: %1$s</string>
+    <string name="ai_problem_refund_link">Reembolso de «%1$s» sin vincular: se importa como ingreso</string>
+    <string name="ai_import_failed">No se importó nada: inténtalo de nuevo</string>
+    <string name="ai_problem_charged_amount">Monto real ignorado</string>
 </resources>

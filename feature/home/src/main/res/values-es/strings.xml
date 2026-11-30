@@ -58,4 +58,9 @@
     </plurals>
     <string name="home_insight_uncategorized">Sin categoría</string>
     <string name="home_accounts">Cuentas</string>
+    <string name="home_balance_hidden">Saldo oculto</string>
+    <string name="home_balances_show">Mostrar saldos</string>
+    <string name="home_balances_hide">Ocultar saldos</string>
+    <string name="home_hero_refunds">+%1$s de reembolsos</string>
+    <string name="home_account_balance_overflow">El saldo es demasiado grande para mostrarlo.</string>
 </resources>

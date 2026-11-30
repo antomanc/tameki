@@ -64,4 +64,42 @@
         <item quantity="other">Dividido en %1$d categorías · al cambiar el monto se ajustan</item>
     </plurals>
     <string name="activity_receipt_engine_heuristic">Reglas de texto</string>
+    <string name="activity_transfer_no_destination">Falta la cuenta de destino</string>
+    <string name="activity_transfer_same_account">El origen y el destino son la misma cuenta</string>
+    <string name="activity_transfer_currencies_differ">Las cuentas usan monedas distintas: %1$s y %2$s</string>
+    <string name="activity_transfer_amount_currency">El monto está en %1$s, las cuentas usan %2$s</string>
+    <string name="activity_transfers_review">Revisar</string>
+    <string name="activity_filter_transfers_to_fix">Transferencias por corregir</string>
+    <plurals name="activity_transfers_to_fix">
+        <item quantity="one">%1$d transferencia por corregir</item>
+        <item quantity="other">%1$d transferencias por corregir</item>
+        <item quantity="many">%1$d transferencias por corregir</item>
+    </plurals>
+    <string name="activity_transfer_archived_destination">La cuenta de destino está archivada</string>
+    <string name="activity_transfer_no_source">Falta la cuenta de origen</string>
+    <string name="activity_duplicate_title">¿Es el mismo pago?</string>
+    <string name="activity_duplicate_captured">Notificación</string>
+    <string name="activity_duplicate_recorded">Registrado</string>
+    <string name="activity_duplicate_already">Ya registrado</string>
+    <string name="activity_duplicate_record_anyway">Registrar de todos modos</string>
+    <string name="activity_inbox_already_handled">Este pago ya se gestionó</string>
+    <string name="activity_refund_chip">Reembolso de…</string>
+    <string name="activity_refund_chip_linked">Reembolso · %1$s</string>
+    <string name="activity_refund_picker_empty">No hay gastos recientes en %1$s para vincular</string>
+    <string name="activity_refund_unlink">No es un reembolso</string>
+    <string name="activity_refund_left">quedan %1$s</string>
+    <string name="activity_refund_net_cost">%1$s · reembolsado %2$s · costo neto %3$s</string>
+    <string name="activity_refund_problem_exceeds">Supera el gasto: quedan %1$s por reembolsar</string>
+    <string name="activity_refund_problem_currency">El gasto está en %1$s: un reembolso solo se vincula en la misma moneda</string>
+    <string name="activity_refund_problem_before">Fecha anterior al gasto que reembolsa</string>
+    <string name="activity_refund_problem_missing">El gasto vinculado ya no existe</string>
+    <string name="activity_refund_problem_below">Ya se reembolsaron %1$s de este gasto: el monto no puede ser menor</string>
+    <string name="activity_refund_problem_has">Ya se reembolsaron %1$s de este gasto: sigue siendo un gasto en su moneda</string>
+    <string name="activity_refund_chip_dangling">Reembolso de un gasto eliminado</string>
+    <string name="activity_refund_problem_after">Un reembolso de este gasto tiene fecha del %1$s: el gasto no puede ser posterior</string>
+    <string name="activity_statement_period">%1$s – %2$s</string>
+    <string name="activity_transfer_endpoints">De %1$s a %2$s</string>
+    <string name="activity_transfer_unknown_account">cuenta desconocida</string>
+    <string name="activity_charged_amount">Monto real (%1$s)</string>
+    <string name="activity_charged_invalid">Escribe un monto positivo</string>
 </resources>

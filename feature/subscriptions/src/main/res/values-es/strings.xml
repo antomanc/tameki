@@ -177,4 +177,31 @@
     <string name="subs_review_empty_title">No hay nada que revisar</string>
     <string name="subs_review_empty_body">Todas las suscripciones ya tienen valoración.</string>
     <string name="subs_reactivate">Reactivar</string>
+    <string name="subs_cancel_confirm_title">¿Cancelaste %1$s?</string>
+    <string name="subs_cancel_final_charge">Queda un último cobro</string>
+    <string name="subs_cancel_final_charge_on">Último cobro el</string>
+    <string name="subs_cancel_confirm">Marcar como cancelada</string>
+    <string name="subs_cancel_not_yet">Todavía no</string>
+    <string name="subs_cancel_closes_after">Termina después del %1$s</string>
+    <string name="subs_cancel_closes_now">Termina hoy</string>
+    <string name="subs_state_final_charge">Último cobro %1$s</string>
+    <string name="subs_final_charge_on">Último cobro el %1$s</string>
+    <string name="subs_final_charge">Último cobro</string>
+    <plurals name="subs_state_final_charge_late">
+        <item quantity="one">Último cobro con %d día de retraso</item>
+        <item quantity="other">Último cobro con %d días de retraso</item>
+        <item quantity="many">Último cobro con %d días de retraso</item>
+    </plurals>
+    <string name="subs_suggestions_title">Posibles pagos recurrentes</string>
+    <string name="subs_suggestion_add">Añadir</string>
+    <string name="subs_suggestion_dismiss">Ignorar</string>
+    <string name="subs_suggestion_dismissed">Sugerencia oculta</string>
+    <string name="subs_suggestion_undo">Deshacer</string>
+    <string name="subs_suggestion_monthly">%1$s al mes</string>
+    <string name="subs_suggestion_latest">Últimos tres cobros · %1$s</string>
+    <string name="subs_suggestion_add_target">Añadir %1$s</string>
+    <string name="subs_suggestion_dismiss_target">Ignorar %1$s</string>
+    <string name="subs_suggestion_unavailable">Esta sugerencia ya no está disponible.</string>
+    <string name="subs_cancel_below_refunds">Este cobro ya tiene %1$s en reembolsos. El monto no puede ser menor.</string>
+    <string name="subs_suggestion_target_account">%1$s · %2$s</string>
 </resources>
