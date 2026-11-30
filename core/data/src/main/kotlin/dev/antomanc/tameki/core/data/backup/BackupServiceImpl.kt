@@ -1,6 +1,7 @@
 package dev.antomanc.tameki.core.data.backup
 
 import android.content.Context
+import android.util.Log
 import androidx.room.withTransaction
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
@@ -24,7 +25,11 @@ import dev.antomanc.tameki.core.data.db.entity.TransactionSplitEntity
 import dev.antomanc.tameki.core.data.db.entity.TransactionTagEntity
 import dev.antomanc.tameki.core.data.settings.SettingsRepositoryImpl
 import dev.antomanc.tameki.core.model.coroutines.runCatchingCancellable
+import dev.antomanc.tameki.core.model.CurrencyCode
+import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.entity.Category
+import dev.antomanc.tameki.core.model.entity.TransactionKind
+import dev.antomanc.tameki.core.model.entity.validChargeFor
 import dev.antomanc.tameki.core.model.recurring.RecurrenceCalculator
 import dev.antomanc.tameki.core.model.repository.BackupPasswordStore
 import dev.antomanc.tameki.core.model.repository.BackupService
@@ -58,6 +63,7 @@ class BackupServiceImpl(
     private companion object {
         const val PRE_RESTORE_DIR = "pre-restore"
         const val PRE_RESTORE_KEEP = 3
+        const val LOG_TAG = "BackupService"
     }
 
     private val json = Json {
@@ -423,6 +429,23 @@ class BackupServiceImpl(
         }
     }
 
+    private fun restoredCharge(tx: TransactionDto, accountCurrency: String?): Money? {
+        val minor = tx.chargedAmountMinor
+        val currency = tx.chargedCurrency
+        if (minor == null && currency == null) return null
+        val charge = if (minor != null && currency != null) {
+            CurrencyCode.parse(currency)?.let { Money(minor, it) }
+        } else {
+            null
+        }
+        val kind = TransactionKind.entries.firstOrNull { it.name == tx.kind }
+        val original = CurrencyCode.parse(tx.currency)
+        val valid = charge != null && kind != null && original != null &&
+            charge.validChargeFor(kind, original, accountCurrency?.let(CurrencyCode::parse))
+        if (!valid) Log.w(LOG_TAG, "Dropped an invalid actual charge on restored movement ${tx.id}")
+        return charge.takeIf { valid }
+    }
+
     private suspend fun applyEnvelope(envelope: BackupEnvelope, stagedImages: Map<Long, File>) {
         val receiptsDir = File(context.filesDir, "receipts").also { it.mkdirs() }
         for (account in envelope.accounts) {
@@ -462,7 +485,12 @@ class BackupServiceImpl(
                 },
             )
         }
+        val accountCurrencies = envelope.accounts.associate { it.id to it.currency }
         for (tx in envelope.transactions) {
+            // An actual charge must be in the currency of the account it was restored with. A
+            // pair that is not (an edited file, a currency changed before the backup) is dropped
+            // with a note in the log: the movement comes back at its estimate, the restore goes on.
+            val charge = restoredCharge(tx, accountCurrencies[tx.accountId])
             db.transactionDao().upsert(
                 TransactionEntity(
                     id = tx.id,
@@ -479,8 +507,8 @@ class BackupServiceImpl(
                     recurringId = tx.recurringId,
                     source = tx.source,
                     refundOf = tx.refundOf,
-                    chargedAmountMinor = tx.chargedAmountMinor,
-                    chargedCurrency = tx.chargedCurrency,
+                    chargedAmountMinor = charge?.minor,
+                    chargedCurrency = charge?.currency?.value,
                 ),
             )
             db.transactionDao().upsertSplits(

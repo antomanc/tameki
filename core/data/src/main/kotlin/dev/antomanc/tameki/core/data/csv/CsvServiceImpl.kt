@@ -392,7 +392,8 @@ class CsvServiceImpl(
                 ref = cell(CsvColumns.ID),
                 refundOf = cell(CsvColumns.REFUND_OF),
                 chargedAmount = cell(CsvColumns.CHARGED_CURRENCY)?.let(CurrencyCode::parse)?.let { code ->
-                    cell(CsvColumns.CHARGED_AMOUNT)?.let { MoneyParser.parse(it, code) }
+                    // The whole cell must be an amount: "9-30" is a malformed charge, never 930.
+                    cell(CsvColumns.CHARGED_AMOUNT)?.let { MoneyParser.parseStrict(it, code) }
                 }?.takeIf { charge ->
                     val resolvedKind = amount?.let { resolveKind(kindRaw, it, options.signConvention) }
                     val from = if (account == null) accountList.firstOrNull()

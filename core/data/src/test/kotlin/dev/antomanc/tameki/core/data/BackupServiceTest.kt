@@ -6,6 +6,7 @@ import dev.antomanc.tameki.core.data.backup.BackupCrypto
 import dev.antomanc.tameki.core.data.backup.BackupServiceImpl
 import dev.antomanc.tameki.core.data.backup.InMemoryBackupPasswordStore
 import dev.antomanc.tameki.core.data.db.entity.ReceiptEntity
+import dev.antomanc.tameki.core.data.db.entity.TransactionEntity
 import dev.antomanc.tameki.core.data.settings.SettingsRepositoryImpl
 import dev.antomanc.tameki.core.model.CurrencyCode
 import dev.antomanc.tameki.core.model.Money
@@ -138,6 +139,36 @@ class BackupServiceTest : DbTestRule() {
         transactions.delete(id)
         backup.import(file, password)
         assertThat(transactions.get(id)).isEqualTo(original.copy(id = id))
+    }
+
+    @Test
+    fun aRestoredChargeInTheWrongCurrencyIsDroppedAndTheRestoreGoesOn() = runTest {
+        val card = accounts.upsert(Account(name = "Card", currency = eur, type = AccountType.CARD))
+        val usd = CurrencyCode("USD")
+        fun row(chargedMinor: Long, chargedCurrency: String, merchant: String) = TransactionEntity(
+            kind = TransactionKind.EXPENSE.name,
+            amountMinor = 1_000,
+            currency = usd.value,
+            accountId = card,
+            merchant = merchant,
+            occurredAt = LocalDateTime.of(2026, 11, 18, 12, 0),
+            chargedAmountMinor = chargedMinor,
+            chargedCurrency = chargedCurrency,
+        )
+        // Written straight to storage: an edited file or an older build could carry these pairs.
+        val good = db.transactionDao().upsert(row(930, "EUR", "Good"))
+        val wrongCurrency = db.transactionDao().upsert(row(810, "GBP", "Wrong currency"))
+        val sameAsOriginal = db.transactionDao().upsert(row(930, "USD", "Same as original"))
+        val file = File(context.cacheDir, "bad-charge.tameki")
+        backup.export(file, password)
+        db.transactionDao().deleteAll()
+        backup.import(file, password)
+
+        assertThat(transactions.get(good)?.chargedAmount).isEqualTo(Money(930, eur))
+        assertThat(transactions.get(wrongCurrency)?.chargedAmount).isNull()
+        assertThat(transactions.get(wrongCurrency)?.amount).isEqualTo(Money(1_000, usd))
+        assertThat(transactions.get(sameAsOriginal)?.chargedAmount).isNull()
+        assertThat(transactions.observe().first()).hasSize(3)
     }
 
     @Test

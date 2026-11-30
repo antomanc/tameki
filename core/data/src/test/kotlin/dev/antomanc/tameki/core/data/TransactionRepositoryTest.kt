@@ -188,4 +188,34 @@ class TransactionRepositoryTest : DbTestRule() {
             cancelAndIgnoreRemainingEvents()
         }
     }
+    @Test
+    fun theWriteKeepsAnActualChargeOnlyInTheCurrentAccountCurrency() = runTest {
+        val usd = CurrencyCode("USD")
+        val gbp = CurrencyCode("GBP")
+        val account = Account(name = "Card", currency = eur, type = AccountType.CARD)
+        val accountId = accounts.upsert(account)
+        fun purchase(charge: Money?, kind: TransactionKind = TransactionKind.EXPENSE) = Transaction(
+            kind = kind,
+            amount = Money(1_000, usd),
+            chargedAmount = charge,
+            accountId = accountId,
+            occurredAt = LocalDateTime.of(2026, 11, 18, 12, 0),
+        )
+
+        val kept = transactions.upsert(purchase(Money(930, eur)))
+        assertThat(transactions.get(kept)?.chargedAmount).isEqualTo(Money(930, eur))
+
+        // A charge in another currency than the account's is never stored, whoever asks.
+        val foreign = transactions.upsert(purchase(Money(810, gbp)))
+        assertThat(transactions.get(foreign)?.chargedAmount).isNull()
+        assertThat(transactions.get(foreign)?.amount).isEqualTo(Money(1_000, usd))
+        val same = transactions.upsert(purchase(Money(930, usd)))
+        assertThat(transactions.get(same)?.chargedAmount).isNull()
+
+        // The sheet saw a EUR account; the account became GBP before the write landed.
+        accounts.upsert(account.copy(id = accountId, currency = gbp))
+        val stale = transactions.upsert(purchase(Money(930, eur)))
+        assertThat(transactions.get(stale)?.chargedAmount).isNull()
+        assertThat(transactions.get(stale)?.amount).isEqualTo(Money(1_000, usd))
+    }
 }

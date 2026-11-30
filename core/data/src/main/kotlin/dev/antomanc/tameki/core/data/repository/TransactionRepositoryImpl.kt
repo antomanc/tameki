@@ -16,6 +16,7 @@ import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.entity.SplitAllocator
 import dev.antomanc.tameki.core.model.entity.Transaction
 import dev.antomanc.tameki.core.model.entity.TransactionKind
+import dev.antomanc.tameki.core.model.entity.validChargeFor
 import dev.antomanc.tameki.core.model.repository.CategoryRepository
 import dev.antomanc.tameki.core.model.repository.CheckedWrite
 import dev.antomanc.tameki.core.model.repository.DayTotal
@@ -123,7 +124,8 @@ class TransactionRepositoryImpl(
 
     override suspend fun upsert(transaction: Transaction): Long {
         return db.withTransaction {
-            val id = dao.upsert(transaction.toEntity())
+            val stored = withValidCharge(transaction)
+            val id = dao.upsert(stored.toEntity())
             dao.deleteSplits(id)
             dao.deleteTags(id)
             if (transaction.splits.isNotEmpty()) {
@@ -153,6 +155,23 @@ class TransactionRepositoryImpl(
                 categoryRepository.rememberMerchantCategory(merchant, categoryId)
             }
             id
+        }
+    }
+
+    /**
+     * The charge invariant, checked against the account as stored now (inside the write
+     * transaction, so an account whose currency changed since the sheet opened cannot slip a stale
+     * charge in): an actual charge is kept only on a foreign, non-transfer movement whose account
+     * holds the charge's currency. Otherwise the movement is written without it and counts at the
+     * estimate, like any foreign movement with no charge.
+     */
+    private suspend fun withValidCharge(transaction: Transaction): Transaction {
+        val charge = transaction.chargedAmount ?: return transaction
+        val accountCurrency = db.accountDao().get(transaction.accountId)?.currency?.let(::CurrencyCode)
+        return if (charge.validChargeFor(transaction.kind, transaction.amount.currency, accountCurrency)) {
+            transaction
+        } else {
+            transaction.copy(chargedAmount = null)
         }
     }
 

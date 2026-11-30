@@ -64,6 +64,9 @@ object MoneyParser {
             working = working.substring(1, working.length - 1).trim()
         }
 
+        // A sign belongs at the front. One anywhere else ("9-30", "12-", "€-5") would be dropped by
+        // the filter below and read as another amount (930), so the text is refused instead.
+        if (working.any { it == '-' || it == '+' }) return null
         working = working.filter { ch ->
             ch.isDigit() || ch == '.' || ch == ',' || ch in currencySymbols
         }
@@ -90,6 +93,32 @@ object MoneyParser {
         val signed = if (negative) -minor else minor
         return Money(signed, currency)
     }
+
+    /**
+     * [parse] for text a person typed or a file carries in one field, where every character must
+     * belong to the amount: an optional sign or accounting parentheses, an optional currency
+     * symbol or code before or after the number, and digits with `.`/`,` marks (spaces and
+     * apostrophes only between digit groups). "9-30", "9x30", "1 2 3" or "12 euros please" are
+     * null rather than another amount, because [parse] alone drops what it does not know.
+     */
+    fun parseStrict(
+        text: String,
+        currency: CurrencyCode,
+        decimalSeparator: Char = decimalSeparator(),
+    ): Money? {
+        var body = normalizeMinus(text).trim()
+        if (body.startsWith('(') && body.endsWith(')')) body = body.substring(1, body.length - 1).trim()
+        if (body.startsWith('-') || body.startsWith('+')) body = body.drop(1).trim()
+        repeat(2) { body = wrappedInMarks.replace(body, "").trim() }
+        if (spacedGroups.matches(body)) body = body.filter { it.isDigit() || it == '.' || it == ',' }
+        if (!plainNumber.matches(body)) return null
+        return parse(text, currency, decimalSeparator)
+    }
+
+    private val wrappedInMarks = Regex("""^(?:[€$£¥]|[A-Za-z]{3})\s*|\s*(?:[€$£¥]|[A-Za-z]{3})$""")
+    private val spacedGroups = Regex("""\d{1,3}(?:[ '’  ]\d{3})+(?:[.,]\d+)?""")
+    // Digits with marks inside; at most one mark may trail ("9,") or lead (",5") while typing.
+    private val plainNumber = Regex("""(?:\d|\d[\d.,]*\d|\d+[.,]|[.,]\d+)""")
 
     /**
      * Parses an exchange rate or other plain decimal: locale-aware, positive or negative, and

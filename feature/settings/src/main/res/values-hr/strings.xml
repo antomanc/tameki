@@ -208,7 +208,12 @@
     <string name="settings_balance_computed">Stanje u aplikaciji Tameki</string>
     <string name="settings_balance_difference">Razlika (izvod − Tameki)</string>
     <string name="settings_balance_difference_overflow">Razlika je prevelika za prikaz.</string>
-    <string name="settings_balance_currency_excluded">Transakcije u drugim valutama nisu uračunate.</string>
+    <string name="settings_balance_currency_excluded">Transakcije u drugim valutama bez poznatog tečaja nisu uračunate.</string>
+    <plurals name="settings_balance_estimated">
+        <item quantity="one">%1$d transakcija u drugoj valuti je procijenjena: razlika može ovisiti o njoj.</item>
+        <item quantity="few">%1$d transakcije u drugim valutama procijenjene su: razlika može ovisiti o njima.</item>
+        <item quantity="other">%1$d transakcija u drugim valutama procijenjeno je: razlika može ovisiti o njima.</item>
+    </plurals>
     <string name="settings_balance_movements">Pogledaj transakcije</string>
     <string name="settings_balance_failed">Učitavanje stanja nije uspjelo.</string>
     <string name="settings_balance_no_accounts">Nema računa.</string>

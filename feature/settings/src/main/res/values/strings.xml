@@ -205,7 +205,11 @@
     <string name="settings_balance_computed">Balance in Tameki</string>
     <string name="settings_balance_difference">Difference (statement − Tameki)</string>
     <string name="settings_balance_difference_overflow">Difference is too large to display.</string>
-    <string name="settings_balance_currency_excluded">Movements in other currencies are excluded.</string>
+    <string name="settings_balance_currency_excluded">Movements in other currencies without a known rate are excluded.</string>
+    <plurals name="settings_balance_estimated">
+        <item quantity="one">%1$d movement in another currency is estimated: the difference may depend on it.</item>
+        <item quantity="other">%1$d movements in other currencies are estimated: the difference may depend on them.</item>
+    </plurals>
     <string name="settings_balance_movements">View movements</string>
     <string name="settings_balance_failed">Couldn’t load the balance.</string>
     <string name="settings_balance_no_accounts">No accounts.</string>

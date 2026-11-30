@@ -6,6 +6,7 @@ import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.account.AccountBalanceCalculator
 import dev.antomanc.tameki.core.model.account.BalanceAtDate
 import dev.antomanc.tameki.core.model.entity.Account
+import dev.antomanc.tameki.core.model.money.ExchangeRates
 import dev.antomanc.tameki.core.model.repository.AccountRepository
 import dev.antomanc.tameki.core.model.repository.TransactionFilter
 import dev.antomanc.tameki.core.model.repository.TransactionRepository
@@ -45,6 +46,7 @@ class BalanceCheckViewModel(
     accounts: AccountRepository,
     transactions: TransactionRepository,
     clock: Clock,
+    rates: ExchangeRates,
 ) : ViewModel() {
     private data class Selection(val date: LocalDate, val accountId: Long? = null)
     private data class Entry(val accountId: Long, val date: LocalDate, val amount: Money)
@@ -67,10 +69,11 @@ class BalanceCheckViewModel(
             if (account == null) {
                 flowOf(state.copy(loading = false))
             } else {
-                transactions.observe(TransactionFilter(to = state.date, accountId = account.id))
+                // Rates arriving re-run the check: a movement waiting for its rate joins the balance.
+                combine(transactions.observe(TransactionFilter(to = state.date, accountId = account.id)), rates.updates) { movements, _ -> movements }
                     .map { movements ->
                         state.copy(
-                            calculated = AccountBalanceCalculator.atDate(account, movements, state.date),
+                            calculated = AccountBalanceCalculator.atDate(account, movements, state.date, rates),
                             loading = false,
                             movements = ActivityRoute(accountId = account.id, statementEpochDay = state.date.toEpochDay()),
                         )

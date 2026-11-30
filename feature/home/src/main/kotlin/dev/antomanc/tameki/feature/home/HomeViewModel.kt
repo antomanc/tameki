@@ -29,6 +29,7 @@ import dev.antomanc.tameki.core.model.refund.RefundLedger
 import dev.antomanc.tameki.core.model.money.ExchangeRates
 import dev.antomanc.tameki.core.model.money.sumConvertingDated
 import dev.antomanc.tameki.core.model.money.recurringToBase
+import dev.antomanc.tameki.core.model.money.postedOnAccount
 import dev.antomanc.tameki.core.model.money.toBaseOrNull
 import dev.antomanc.tameki.core.model.money.transactionToBaseOrNull
 import dev.antomanc.tameki.core.model.privacy.BalanceReveal
@@ -213,9 +214,7 @@ class HomeViewModel(
         }
         val accountPostings = recentTx.mapNotNull { tx ->
             if (tx.occurredAt.toLocalDate() > day) return@mapNotNull null
-            val currency = accountCurrencies[tx.accountId]
-            if (tx.kind == TransactionKind.TRANSFER || currency == null) tx
-            else exchangeRates.transactionToBaseOrNull(tx, currency)
+            exchangeRates.postedOnAccount(tx, accountCurrencies[tx.accountId])
         }
         val accountBalances = AccountBalanceCalculator
             .compute(accountList, accountPostings, through = day)

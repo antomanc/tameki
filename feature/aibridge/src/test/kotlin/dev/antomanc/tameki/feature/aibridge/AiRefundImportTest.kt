@@ -6,6 +6,9 @@ import dev.antomanc.tameki.core.model.CurrencyCode
 import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.entity.Account
 import dev.antomanc.tameki.core.model.entity.AccountType
+import dev.antomanc.tameki.core.model.entity.Category
+import dev.antomanc.tameki.core.model.entity.CategoryKind
+import dev.antomanc.tameki.core.model.entity.Split
 import dev.antomanc.tameki.core.model.entity.Transaction
 import dev.antomanc.tameki.core.model.entity.TransactionDraft
 import dev.antomanc.tameki.core.model.entity.TransactionKind
@@ -125,5 +128,57 @@ class AiRefundImportTest {
         assertThat(summary.totalRefunds).isEqualTo(Money(7_200, eur))
         assertThat(summary.totalExpenses).isEqualTo(Money(900, eur))
         assertThat(summary.totalIncome).isEqualTo(Money(0, eur))
+    }
+    @Test
+    fun theMonthReviewSplitsAChargedPurchaseAcrossItsCategories() = runTest {
+        // $10 charged €9,30, split 25/75: the total and the categories both read the €9,30.
+        val purchase = Transaction(
+            id = 1,
+            kind = TransactionKind.EXPENSE,
+            amount = Money(1_000, usd),
+            chargedAmount = Money(930, eur),
+            accountId = 1,
+            categoryId = 1,
+            splits = listOf(Split(1, Money(250, usd)), Split(2, Money(750, usd))),
+            occurredAt = LocalDateTime.of(2026, 11, 5, 12, 0),
+        )
+        val today = LocalDate.of(2026, 11, 20)
+        val input = MonthReviewInput.load(Repo(listOf(purchase)), FakeExchangeRates(), eur, today)
+        val summary = MonthSummaryBuilder.build(
+            month = YearMonth.from(today),
+            base = eur,
+            transactions = input.transactions,
+            categories = listOf(
+                Category(1, "Books", CategoryKind.EXPENSE, "books", 1),
+                Category(2, "Gifts", CategoryKind.EXPENSE, "gifts", 2),
+            ),
+            recurrings = emptyList(),
+            refunds = input.refunds,
+        )
+        assertThat(summary.totalExpenses).isEqualTo(Money(930, eur))
+        assertThat(summary.byCategory).containsExactly("Gifts" to Money(697, eur), "Books" to Money(233, eur)).inOrder()
+    }
+
+    @Test
+    fun aSplitPurchaseWithoutAHeadlineCategoryStillReachesItsCategories() {
+        val purchase = Transaction(
+            id = 1,
+            kind = TransactionKind.EXPENSE,
+            amount = Money(1_000, eur),
+            accountId = 1,
+            splits = listOf(Split(1, Money(400, eur)), Split(2, Money(600, eur))),
+            occurredAt = LocalDateTime.of(2026, 11, 5, 12, 0),
+        )
+        val summary = MonthSummaryBuilder.build(
+            month = YearMonth.of(2026, 11),
+            base = eur,
+            transactions = listOf(purchase),
+            categories = listOf(
+                Category(1, "Books", CategoryKind.EXPENSE, "books", 1),
+                Category(2, "Gifts", CategoryKind.EXPENSE, "gifts", 2),
+            ),
+            recurrings = emptyList(),
+        )
+        assertThat(summary.byCategory).containsExactly("Gifts" to Money(600, eur), "Books" to Money(400, eur)).inOrder()
     }
 }

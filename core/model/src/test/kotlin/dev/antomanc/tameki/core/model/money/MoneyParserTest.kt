@@ -118,6 +118,34 @@ class MoneyParserTest {
     }
 
     @Test
+    fun aSignInTheMiddleOfTheNumberIsRefusedNotDropped() {
+        // "9-30" used to lose the dash and save 930 euros.
+        for (text in listOf("9-30", "12-", "€-5", "1+2", "9\u221230")) {
+            assertThat(MoneyParser.parse(text, eur, ',')).isNull()
+        }
+        assertThat(MoneyParser.parse("-9,30", eur, ',')).isEqualTo(Money(-930, eur))
+        assertThat(MoneyParser.parse("+9,30", eur, ',')).isEqualTo(Money(930, eur))
+    }
+
+    @Test
+    fun strictParsingAcceptsOnlyAmountsWrittenWhole() {
+        assertThat(MoneyParser.parseStrict("9,30", eur, ',')).isEqualTo(Money(930, eur))
+        assertThat(MoneyParser.parseStrict("€ 9,30", eur, ',')).isEqualTo(Money(930, eur))
+        assertThat(MoneyParser.parseStrict("9,30 EUR", eur, ',')).isEqualTo(Money(930, eur))
+        assertThat(MoneyParser.parseStrict("1.234,56", eur, ',')).isEqualTo(Money(123_456, eur))
+        assertThat(MoneyParser.parseStrict("1 234,56", eur, ',')).isEqualTo(Money(123_456, eur))
+        assertThat(MoneyParser.parseStrict("-9,30", eur, ',')).isEqualTo(Money(-930, eur))
+        assertThat(MoneyParser.parseStrict("(9,30)", eur, ',')).isEqualTo(Money(-930, eur))
+        assertThat(MoneyParser.parseStrict("0", eur, ',')).isEqualTo(Money(0, eur))
+        // While typing: one trailing or leading mark is still an amount.
+        assertThat(MoneyParser.parseStrict("9,", eur, ',')).isEqualTo(Money(900, eur))
+        assertThat(MoneyParser.parseStrict(",5", eur, ',')).isEqualTo(Money(50, eur))
+        for (text in listOf("9-30", "9x30", "9 30", "1 2 3", "9,30 euros", "9,30,", "1,234,", "abc", "", "€", "9,3a")) {
+            assertThat(MoneyParser.parseStrict(text, eur, ',')).isNull()
+        }
+    }
+
+    @Test
     fun fractionDigitsFromJavaCurrency() {
         assertThat(Currencies.fractionDigits(eur)).isEqualTo(2)
         assertThat(Currencies.fractionDigits(jpy)).isEqualTo(0)

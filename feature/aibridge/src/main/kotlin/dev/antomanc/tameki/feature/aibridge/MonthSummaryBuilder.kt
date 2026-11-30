@@ -54,8 +54,11 @@ object MonthSummaryBuilder {
             when (tx.kind) {
                 TransactionKind.EXPENSE -> {
                     expenses += tx.amount
-                    val id = tx.categoryId ?: continue
-                    byCat[id] = (byCat[id] ?: Money.zero(base)) + tx.amount
+                    // A split purchase counts for each of its categories, not its headline one.
+                    for ((id, share) in RefundLedger.spendingShares(tx)) {
+                        if (id == null || share.currency != base) continue
+                        byCat[id] = (byCat[id] ?: Money.zero(base)) + share
+                    }
                 }
                 TransactionKind.INCOME -> if (tx.countsAsIncome()) income += tx.amount
                 TransactionKind.TRANSFER -> Unit

@@ -63,6 +63,27 @@ suspend fun ExchangeRates.transactionToBaseOrNull(
 }
 
 /**
+ * [tx] as it posts on an account whose currency is [accountCurrency]: its actual charge when it
+ * has one, else the estimate converted on its own day ([transactionToBaseOrNull]). Today's account
+ * balances and the Balance Check read through this one rule. A transfer, or an account whose
+ * currency is unknown, posts as it is; null when [tx] is foreign and no rate is known.
+ */
+suspend fun ExchangeRates.postedOnAccount(
+    tx: dev.antomanc.tameki.core.model.entity.Transaction,
+    accountCurrency: CurrencyCode?,
+): dev.antomanc.tameki.core.model.entity.Transaction? =
+    if (tx.kind == dev.antomanc.tameki.core.model.entity.TransactionKind.TRANSFER || accountCurrency == null) {
+        tx
+    } else {
+        transactionToBaseOrNull(tx, accountCurrency)
+    }
+
+/** True when [this] posts on an account in [accountCurrency] by estimate: foreign, with no actual charge. */
+fun dev.antomanc.tameki.core.model.entity.Transaction.isEstimatedOn(accountCurrency: CurrencyCode?): Boolean =
+    kind != dev.antomanc.tameki.core.model.entity.TransactionKind.TRANSFER &&
+        accountCurrency != null && accountingAmount.currency != accountCurrency
+
+/**
  * [this] with [converted] as its amount and its splits rescaled to it in the same proportions
  * ([dev.antomanc.tameki.core.model.entity.SplitAllocator]), so they still add up to the amount.
  */

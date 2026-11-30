@@ -47,6 +47,12 @@ data class RefundCandidate(
     val refundable: Money,
     /** Same merchant as the refund: listed first. */
     val sameMerchant: Boolean,
+    /**
+     * The credit the purchase was charged as, when the refund was typed in that currency and the
+     * purchase is in another one (a $10 purchase charged €9,30 found by a €9,10 credit). Null for
+     * a purchase in the refund's own currency.
+     */
+    val charged: Money? = null,
 )
 
 /**
@@ -156,6 +162,11 @@ object RefundRules {
      * The expenses a refund of [currency] on [on] can be linked to: expenses in that currency, from
      * [CANDIDATE_DAYS] before [on] up to [on], with something left to refund ([keepId], the current
      * link, always stays). Same merchant first, then the most recent.
+     *
+     * With [creditCurrency] set (the refund's account holds that currency, as a bank statement
+     * shows the credit), a purchase in another currency whose actual charge was in [currency] is
+     * offered too: the credit on the statement is the money it was charged in. Its refundable
+     * amount stays in the purchase's own currency.
      */
     fun candidates(
         transactions: List<Transaction>,
@@ -165,6 +176,7 @@ object RefundRules {
         refundId: Long?,
         keepId: Long? = null,
         limit: Int = CANDIDATE_LIMIT,
+        creditCurrency: CurrencyCode? = null,
     ): List<RefundCandidate> {
         val from = on.minusDays(CANDIDATE_DAYS)
         val linked = mutableMapOf<Long, Long>()
@@ -176,17 +188,19 @@ object RefundRules {
         }
         return transactions
             .asSequence()
-            .filter { it.kind == TransactionKind.EXPENSE && it.amount.currency == currency }
+            .filter { it.kind == TransactionKind.EXPENSE }
+            .filter { it.amount.currency == currency || chargedIn(it, currency, creditCurrency) != null }
             .filter {
                 val day = it.occurredAt.toLocalDate()
                 !day.isBefore(from) && !day.isAfter(on)
             }
             .map { expense ->
-                val refundable = refundable(expense, Money(linked[expense.id] ?: 0L, currency))
+                val refundable = refundable(expense, Money(linked[expense.id] ?: 0L, expense.amount.currency))
                 RefundCandidate(
                     expense = expense,
                     refundable = refundable,
                     sameMerchant = !merchant.isNullOrBlank() && DuplicateMatcher.merchantsMatch(merchant, expense.merchant),
+                    charged = chargedIn(expense, currency, creditCurrency).takeIf { expense.amount.currency != currency },
                 )
             }
             .filter { it.refundable.minor > 0L || it.expense.id == keepId }
@@ -197,5 +211,28 @@ object RefundRules {
             )
             .take(limit)
             .toList()
+    }
+
+    private fun chargedIn(expense: Transaction, currency: CurrencyCode, creditCurrency: CurrencyCode?): Money? =
+        expense.chargedAmount?.takeIf { creditCurrency == currency && it.currency == currency }
+
+    /**
+     * The refunded part of [expense] in its own currency, estimated from a [credit] in the
+     * currency it was charged in: the whole of it when the credit covers the charge, else the
+     * same share of the purchase as the credit is of the charge (a €9,10 credit on a $10 purchase
+     * charged €9,30 gives $9,78), never above [refundable]. Null when [expense] has no charge in
+     * the credit's currency. Only a prefill: the user states the real original amount.
+     */
+    fun originalOf(credit: Money, expense: Transaction, refundable: Money): Money? {
+        val charge = expense.chargedAmount?.takeIf { it.currency == credit.currency && it.minor > 0L } ?: return null
+        if (credit.minor <= 0L) return null
+        val share = if (credit.minor >= charge.minor) {
+            refundable.minor
+        } else {
+            java.math.BigDecimal(credit.minor).multiply(java.math.BigDecimal(expense.amount.minor))
+                .divide(java.math.BigDecimal(charge.minor), 0, java.math.RoundingMode.HALF_EVEN)
+                .toLong()
+        }
+        return Money(minOf(share, refundable.minor), expense.amount.currency)
     }
 }

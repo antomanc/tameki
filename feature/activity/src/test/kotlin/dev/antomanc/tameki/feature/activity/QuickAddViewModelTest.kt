@@ -97,6 +97,129 @@ class QuickAddViewModelTest {
         assertThat(repository.get(transaction.id)?.chargedAmount).isNull()
     }
 
+    private val usd = CurrencyCode("USD")
+    private val gbp = CurrencyCode("GBP")
+    private val wallet = Account(3, "Wallet", gbp, AccountType.CARD)
+
+    private fun chargedPurchase() = storedTransaction().copy(amount = Money(1000, usd), chargedAmount = Money(930, eur))
+
+    @Test
+    fun aMalformedChargeIsRefusedAndNeverReadAsAnotherAmount() = runTest {
+        val transaction = chargedPurchase()
+        val repository = FakeTransactionRepository(mutableMapOf(transaction.id to transaction))
+        val vm = viewModel(transactions = repository)
+        vm.openEdit(transaction.id)
+        advanceUntilIdle()
+        // "9-30" used to lose its dash and save €930.
+        for (text in listOf("9-30", "9x30", "9 30", "12 euros", "9,30,")) {
+            vm.setChargedText(text)
+            assertThat(vm.uiState.value.invalidCharge).isTrue()
+            assertThat(vm.uiState.value.chargedAmount).isNull()
+            assertThat(vm.uiState.value.canSave).isFalse()
+        }
+        vm.setChargedText("9,30")
+        assertThat(vm.uiState.value.invalidCharge).isFalse()
+        assertThat(vm.uiState.value.chargedAmount).isEqualTo(Money(930, eur))
+        assertThat(vm.uiState.value.canSave).isTrue()
+    }
+
+    @Test
+    fun switchingAccountsAndBackKeepsTheRecordedCharge() = runTest {
+        val transaction = chargedPurchase()
+        val repository = FakeTransactionRepository(mutableMapOf(transaction.id to transaction))
+        val vm = viewModel(
+            accounts = listOf(Account(1, "Cash", eur, AccountType.CASH), Account(2, "Card", eur, AccountType.CARD), wallet),
+            transactions = repository,
+        )
+        advanceUntilIdle()
+        vm.openEdit(transaction.id)
+        advanceUntilIdle()
+
+        // A look at the pound account: the euro charge is neither shown nor read as pounds.
+        vm.setAccount(3)
+        assertThat(vm.uiState.value.chargeCurrency).isEqualTo(gbp)
+        assertThat(vm.uiState.value.shownChargedText).isEmpty()
+        assertThat(vm.uiState.value.chargedAmount).isNull()
+
+        // Back on the original account (or another one in euro), it is still there.
+        vm.setAccount(1)
+        assertThat(vm.uiState.value.chargedAmount).isEqualTo(Money(930, eur))
+        vm.save()
+        advanceUntilIdle()
+        assertThat(repository.get(transaction.id)?.chargedAmount).isEqualTo(Money(930, eur))
+        assertThat(repository.get(transaction.id)?.amount).isEqualTo(Money(1000, usd))
+    }
+
+    @Test
+    fun theKeptChargeAppliesOnlyToTheFinalSelection() = runTest {
+        val transaction = chargedPurchase()
+        val repository = FakeTransactionRepository(mutableMapOf(transaction.id to transaction))
+        val vm = viewModel(
+            accounts = listOf(Account(1, "Cash", eur, AccountType.CASH), wallet),
+            transactions = repository,
+        )
+        advanceUntilIdle()
+        vm.openEdit(transaction.id)
+        advanceUntilIdle()
+        vm.setAccount(3)
+        vm.save()
+        advanceUntilIdle()
+        // Saved on the pound account: no euro charge on a pound account.
+        assertThat(repository.get(transaction.id)?.accountId).isEqualTo(3L)
+        assertThat(repository.get(transaction.id)?.chargedAmount).isNull()
+    }
+
+    @Test
+    fun aCreditFromTheStatementFindsTheForeignPurchaseAndSavesItsOwnPair() = runTest {
+        val bookshop = Transaction(
+            id = 60,
+            kind = TransactionKind.EXPENSE,
+            amount = Money(1000, usd),
+            chargedAmount = Money(930, eur),
+            accountId = 2,
+            merchant = "Bookshop",
+            occurredAt = today.minusDays(1).atTime(12, 0),
+        )
+        val transactions = FakeTransactionRepository(mutableMapOf(60L to bookshop, 4L to typedByHand))
+        val vm = viewModel(transactions = transactions)
+        advanceUntilIdle()
+        vm.openNew()
+        advanceUntilIdle()
+        vm.selectKind(dev.antomanc.tameki.core.ui.components.TransactionKind.INCOME)
+        vm.setAccount(2)
+        // The statement shows €9,10 credited.
+        vm.digit('9'); vm.decimal(); vm.digit('1'); vm.digit('0')
+        vm.openRefundPicker()
+        advanceUntilIdle()
+        val candidates = vm.uiState.value.refundCandidates.orEmpty()
+        assertThat(candidates.map { it.id }).containsExactly(60L, 4L)
+        assertThat(candidates.first { it.id == 60L }.charged).isEqualTo(Money(930, eur))
+        assertThat(candidates.first { it.id == 60L }.refundable).isEqualTo(Money(1000, usd))
+
+        vm.selectRefundTarget(60)
+        advanceUntilIdle()
+        // The refund becomes the purchase's own pair: $9,78 original (a prefill) and the €9,10 credit.
+        assertThat(vm.uiState.value.money()).isEqualTo(Money(978, usd))
+        assertThat(vm.uiState.value.chargedAmount).isEqualTo(Money(910, eur))
+        assertThat(vm.uiState.value.refundProblem).isNull()
+        assertThat(vm.uiState.value.canSave).isTrue()
+
+        // The limit stays the purchase's $10, whatever was credited.
+        vm.clearAmount()
+        vm.digit('1'); vm.digit('0'); vm.decimal(); vm.digit('0'); vm.digit('1')
+        assertThat(vm.uiState.value.refundProblem).isEqualTo(RefundProblem.ExceedsExpense(Money(1000, usd)))
+        assertThat(vm.uiState.value.canSave).isFalse()
+        vm.clearAmount()
+        vm.digit('9'); vm.decimal(); vm.digit('7'); vm.digit('0')
+        vm.save()
+        advanceUntilIdle()
+        val refund = transactions.get(61)
+        assertThat(refund?.kind).isEqualTo(TransactionKind.INCOME)
+        assertThat(refund?.refundOf).isEqualTo(60L)
+        assertThat(refund?.amount).isEqualTo(Money(970, usd))
+        assertThat(refund?.chargedAmount).isEqualTo(Money(910, eur))
+    }
+
     private fun storedTransaction(id: Long = 7L) = Transaction(
         id = id,
         kind = TransactionKind.EXPENSE,

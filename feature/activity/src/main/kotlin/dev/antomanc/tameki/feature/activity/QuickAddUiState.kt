@@ -73,6 +73,8 @@ data class RefundCandidateUi(
     val amount: Money,
     /** What is still refundable; below [amount] when other refunds are linked already. */
     val refundable: Money,
+    /** A purchase in another currency found through its actual charge: what the account was charged. */
+    val charged: Money? = null,
 )
 
 /** How a saved edit treated the splits it could not show. */
@@ -140,18 +142,32 @@ data class QuickAddUiState(
      */
     val danglingRefundOf: Long? = null,
     val chargedText: String = "",
+    /**
+     * The currency [chargedText] was written in (the account's at that moment). Switching accounts
+     * keeps the text aside instead of clearing it: it applies again when an account in that
+     * currency is selected, and never reads as another currency. Null while nothing was typed.
+     */
+    val chargedCurrency: CurrencyCode? = null,
 ) {
     fun money(): Money = amount.toMoney(currency)
 
-    val chargeCurrency: CurrencyCode?
+    /** The currency of the selected account. */
+    val accountCurrency: CurrencyCode?
         get() = allAccounts.ifEmpty { accounts }.firstOrNull { it.id == accountId }?.currency
-            ?.takeIf { kind != TransactionKind.TRANSFER && it != currency }
 
+    val chargeCurrency: CurrencyCode?
+        get() = accountCurrency?.takeIf { kind != TransactionKind.TRANSFER && it != currency }
+
+    /** The charge text for the account selected now; text kept for another currency is not shown or read. */
+    val shownChargedText: String
+        get() = chargedText.takeIf { chargedCurrency == null || chargedCurrency == chargeCurrency }.orEmpty()
+
+    /** The whole text must be an amount: "9-30" is refused, never read as 930. */
     val chargedAmount: Money?
-        get() = chargeCurrency?.let { MoneyParser.parse(chargedText, it) }?.takeIf { it.minor > 0 }
+        get() = chargeCurrency?.let { MoneyParser.parseStrict(shownChargedText, it) }?.takeIf { it.minor > 0 }
 
     val invalidCharge: Boolean
-        get() = chargeCurrency != null && chargedText.isNotBlank() && chargedAmount == null
+        get() = chargeCurrency != null && shownChargedText.isNotBlank() && chargedAmount == null
 
     val visible: Boolean get() = phase != SheetPhase.Hidden
 

@@ -4,6 +4,9 @@ import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.entity.Account
 import dev.antomanc.tameki.core.model.entity.Transaction
 import dev.antomanc.tameki.core.model.entity.TransactionKind
+import dev.antomanc.tameki.core.model.money.ExchangeRates
+import dev.antomanc.tameki.core.model.money.isEstimatedOn
+import dev.antomanc.tameki.core.model.money.postedOnAccount
 import java.math.BigInteger
 import java.time.LocalDate
 
@@ -16,8 +19,11 @@ data class AccountBalance(
 
 data class BalanceAtDate(
     val balance: Money?,
+    /** A movement in another currency could not be converted (no rate) and is left out. */
     val excludesOtherCurrencies: Boolean,
     val recordedMovements: Int = 0,
+    /** Movements in another currency counted at an estimate (converted, no actual charge). */
+    val estimatedMovements: Int = 0,
 ) {
     /** Statement balance minus the ledger balance. Null if either result exceeds Money’s range. */
     fun difference(actual: Money): Money? = try {
@@ -35,12 +41,33 @@ data class BalanceAtDate(
  * `accountId` and credit `toAccountId` when both share the currency.
  */
 object AccountBalanceCalculator {
-    /** Uses the same posting rules as Today, through the end of [date] in journal time. */
-    fun atDate(account: Account, transactions: List<Transaction>, date: LocalDate): BalanceAtDate {
-        val movements = transactions.filter { tx ->
-            tx.occurredAt.toLocalDate() <= date &&
-                (tx.accountId == account.id || (tx.kind == TransactionKind.TRANSFER && tx.toAccountId == account.id))
+    /**
+     * Uses the same posting rules as Today, through the end of [date] in journal time: a foreign
+     * movement counts at its actual charge, else at the estimate [rates] gives on its own day
+     * ([estimatedMovements] counts them). One with neither is left out and says so.
+     */
+    suspend fun atDate(
+        account: Account,
+        transactions: List<Transaction>,
+        date: LocalDate,
+        rates: ExchangeRates,
+    ): BalanceAtDate {
+        var estimated = 0
+        val posted = transactions.filter { inWindow(account, it, date) }.map { tx ->
+            val posting = rates.postedOnAccount(tx, account.currency)
+            if (posting != null && tx.isEstimatedOn(account.currency)) estimated += 1
+            posting ?: tx
         }
+        return atDate(account, posted, date).copy(estimatedMovements = estimated)
+    }
+
+    private fun inWindow(account: Account, tx: Transaction, date: LocalDate): Boolean =
+        tx.occurredAt.toLocalDate() <= date &&
+            (tx.accountId == account.id || (tx.kind == TransactionKind.TRANSFER && tx.toAccountId == account.id))
+
+    /** The same, for movements already posted in the account currency (no rates involved). */
+    internal fun atDate(account: Account, transactions: List<Transaction>, date: LocalDate): BalanceAtDate {
+        val movements = transactions.filter { inWindow(account, it, date) }
         return BalanceAtDate(
             recordedMovements = movements.size,
             balance = compute(listOf(account.copy(archived = false)), movements).single().balance,

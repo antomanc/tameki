@@ -229,6 +229,7 @@ class QuickAddViewModel(
                     amount = AmountDraft.fromMoney(tx.amount),
                     currency = tx.amount.currency,
                     chargedText = tx.chargedAmount.toEntryText(),
+                    chargedCurrency = tx.chargedAmount?.currency,
                     selectedCategoryId = tx.categoryId,
                     accountId = tx.accountId,
                     toAccountId = tx.toAccountId,
@@ -292,6 +293,7 @@ class QuickAddViewModel(
                     currency = money?.currency ?: account?.currency ?: base,
                     chargedText = draft.chargedAmount
                         ?.takeIf { it.currency == account?.currency }.toEntryText(),
+                    chargedCurrency = draft.chargedAmount?.currency?.takeIf { it == account?.currency },
                     accountId = account?.id,
                     toAccountId = toAccount?.id,
                     flagMissingDestination = draft.kind == ModelKind.TRANSFER,
@@ -422,11 +424,10 @@ class QuickAddViewModel(
             val typedTransfer = s.kind == TransactionKind.TRANSFER && s.money().minor != 0L
             val followAccount = next != null && !typedTransfer &&
                 (previous == null || s.currency == previous.currency)
-            s.copy(
-                accountId = id,
-                currency = if (followAccount) next.currency else s.currency,
-                chargedText = s.chargedText.takeIf { id == s.accountId }.orEmpty(),
-            )
+            // The typed charge stays with the currency it was written in (see chargedCurrency):
+            // a tap on another account and back must not lose it, and it only applies while the
+            // selected account holds that currency.
+            s.copy(accountId = id, currency = if (followAccount) next.currency else s.currency)
                 .withTransferCurrency()
         }
     }
@@ -440,7 +441,7 @@ class QuickAddViewModel(
     }
 
     fun setChargedText(text: String) {
-        _state.update { it.copy(chargedText = text) }
+        _state.update { it.copy(chargedText = text, chargedCurrency = it.chargeCurrency) }
     }
 
     private fun Money?.toEntryText(): String {
@@ -718,6 +719,7 @@ class QuickAddViewModel(
         savedState[KEY_AMOUNT] = s.money().minor
         savedState[KEY_CURRENCY] = s.currency.value
         savedState[KEY_CHARGED_TEXT] = s.chargedText
+        savedState[KEY_CHARGED_CURRENCY] = s.chargedCurrency?.value
         savedState[KEY_ACCOUNT] = s.accountId
         savedState[KEY_TO_ACCOUNT] = s.toAccountId
         savedState[KEY_CATEGORY] = s.selectedCategoryId
@@ -756,6 +758,7 @@ class QuickAddViewModel(
                 amount = AmountDraft.fromMoney(Money(minor, currency)),
                 currency = currency,
                 chargedText = savedState.get<String>(KEY_CHARGED_TEXT).orEmpty(),
+                chargedCurrency = savedState.get<String>(KEY_CHARGED_CURRENCY)?.let(CurrencyCode::parse),
                 accountId = savedState.get<Long>(KEY_ACCOUNT),
                 toAccountId = savedState.get<Long>(KEY_TO_ACCOUNT),
                 flagMissingDestination = kind == TransactionKind.TRANSFER,
@@ -826,9 +829,15 @@ class QuickAddViewModel(
         viewModelScope.launch {
             val s = _state.value
             val day = s.date ?: LocalDate.now(clock)
+            // A credit typed in the account's own currency also finds a purchase in another
+            // currency that was charged in it (the bank shows the credit as €9,10, the purchase as $10).
+            val creditCurrency = s.accountCurrency?.takeIf { it == s.currency }
             val window = transactions.observe(
                 TransactionFilter(from = day.minusDays(RefundRules.CANDIDATE_DAYS), to = day),
-            ).first().filter { it.kind == ModelKind.EXPENSE && it.amount.currency == s.currency }
+            ).first().filter {
+                it.kind == ModelKind.EXPENSE &&
+                    (it.amount.currency == s.currency || (creditCurrency != null && it.chargedAmount?.currency == creditCurrency))
+            }
             val linked = transactions.refundsOf(window.map { it.id })
             val categoryList = categories.observeAll().first()
             val candidates = RefundRules.candidates(
@@ -838,6 +847,7 @@ class QuickAddViewModel(
                 on = day,
                 refundId = s.editingId,
                 keepId = s.refundTarget?.expense?.id,
+                creditCurrency = creditCurrency,
             ).map { c ->
                 RefundCandidateUi(
                     id = c.expense.id,
@@ -845,6 +855,7 @@ class QuickAddViewModel(
                     date = c.expense.occurredAt.toLocalDate(),
                     amount = c.expense.amount,
                     refundable = c.refundable,
+                    charged = c.charged,
                 )
             }
             _state.update { it.copy(refundCandidates = candidates) }
@@ -864,15 +875,36 @@ class QuickAddViewModel(
             val expense = transactions.get(expenseId)?.takeIf { it.kind == ModelKind.EXPENSE } ?: return@launch
             val target = refundTarget(expense, refundId = _state.value.editingId)
             _state.update { s ->
-                val fill = s.money().minor == 0L && expense.amount.currency == s.currency
                 val refundable = RefundRules.refundable(expense, target.othersLinked)
-                s.copy(
-                    refundTarget = target,
-                    danglingRefundOf = null,
-                    refundCandidates = null,
-                    amount = if (fill) AmountDraft.fromMoney(refundable) else s.amount,
-                    merchant = s.merchant ?: expense.merchant,
-                )
+                val creditCurrency = s.accountCurrency?.takeIf { it == s.currency }
+                val viaCharge = expense.amount.currency != s.currency && creditCurrency != null &&
+                    expense.chargedAmount?.currency == creditCurrency
+                if (viaCharge) {
+                    // The credit is what the bank shows, in the account's currency. The refund
+                    // becomes the purchase's own pair: its original amount (prefilled in proportion
+                    // to the charge, the user states the real one) with the credit as its charge.
+                    val credit = s.money()
+                    val original = RefundRules.originalOf(credit, expense, refundable) ?: refundable
+                    s.copy(
+                        refundTarget = target,
+                        danglingRefundOf = null,
+                        refundCandidates = null,
+                        currency = expense.amount.currency,
+                        amount = AmountDraft.fromMoney(original),
+                        chargedText = if (credit.minor > 0L) credit.toEntryText() else "",
+                        chargedCurrency = credit.currency.takeIf { credit.minor > 0L },
+                        merchant = s.merchant ?: expense.merchant,
+                    )
+                } else {
+                    val fill = s.money().minor == 0L && expense.amount.currency == s.currency
+                    s.copy(
+                        refundTarget = target,
+                        danglingRefundOf = null,
+                        refundCandidates = null,
+                        amount = if (fill) AmountDraft.fromMoney(refundable) else s.amount,
+                        merchant = s.merchant ?: expense.merchant,
+                    )
+                }
             }
         }
     }
@@ -1055,6 +1087,7 @@ class QuickAddViewModel(
         const val KEY_KIND = "quickAdd.question.kind"
         const val KEY_AMOUNT = "quickAdd.question.amountMinor"
         const val KEY_CHARGED_TEXT = "quickAdd.question.chargedText"
+        const val KEY_CHARGED_CURRENCY = "quickAdd.question.chargedCurrency"
         const val KEY_CURRENCY = "quickAdd.question.currency"
         const val KEY_ACCOUNT = "quickAdd.question.accountId"
         const val KEY_TO_ACCOUNT = "quickAdd.question.toAccountId"
@@ -1064,7 +1097,7 @@ class QuickAddViewModel(
         const val KEY_DATE = "quickAdd.question.date"
         const val KEY_CAPTURED = "quickAdd.question.capturedAt"
         val QUESTION_KEYS = listOf(
-            KEY_INBOX, KEY_KIND, KEY_AMOUNT, KEY_CURRENCY, KEY_CHARGED_TEXT, KEY_ACCOUNT, KEY_TO_ACCOUNT,
+            KEY_INBOX, KEY_KIND, KEY_AMOUNT, KEY_CURRENCY, KEY_CHARGED_TEXT, KEY_CHARGED_CURRENCY, KEY_ACCOUNT, KEY_TO_ACCOUNT,
             KEY_CATEGORY, KEY_MERCHANT, KEY_NOTE, KEY_DATE, KEY_CAPTURED,
         )
     }

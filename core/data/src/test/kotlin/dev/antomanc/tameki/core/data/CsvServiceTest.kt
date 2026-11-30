@@ -59,6 +59,27 @@ class CsvServiceTest : DbTestRule() {
     }
 
     @Test
+    fun aMalformedChargeIsReportedAndNeverSavedAsAnotherAmount() = runTest {
+        accounts.upsert(Account(name = "Card", currency = eur, type = AccountType.CARD))
+        val file = File(context.cacheDir, "bad-charge.csv")
+        file.writeText(
+            """
+            date,amount,currency,account,charged_amount,charged_currency
+            2026-11-18,10.00,USD,Card,9-30,EUR
+            2026-11-18,10.00,USD,Card,9x30,EUR
+            2026-11-18,10.00,USD,Card,"9,30",EUR
+            """.trimIndent(),
+        )
+        val mapping = listOf(CsvColumns.DATE, CsvColumns.AMOUNT, CsvColumns.CURRENCY, CsvColumns.ACCOUNT)
+            .associateWith { it }
+        val preview = csv.previewImport(file, mapping)
+        assertThat(preview.rows.map { it.chargedAmount })
+            .containsExactly(null, null, Money(930, eur)).inOrder()
+        assertThat(preview.problems.filter { it.kind == CsvProblemKind.CHARGED_AMOUNT_IGNORED }.map { it.lineNumber })
+            .containsExactly(2, 3)
+    }
+
+    @Test
     fun importsItalianBankExport() = runTest {
         accounts.upsert(Account(name = "Carta", currency = eur, type = AccountType.CARD))
         categories.upsert(

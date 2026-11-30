@@ -15,6 +15,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import dev.antomanc.tameki.core.model.refund.NetCost
 import dev.antomanc.tameki.core.model.refund.RefundProblem
+import dev.antomanc.tameki.core.ui.R as UiR
 import dev.antomanc.tameki.core.ui.format.rememberMoneyFormatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -502,7 +503,7 @@ fun QuickAddContent(
             }
             state.chargeCurrency?.let { currency ->
                 OutlinedTextField(
-                    value = state.chargedText,
+                    value = state.shownChargedText,
                     onValueChange = onSetChargedText,
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.activity_charged_amount, currency.value)) },
@@ -814,14 +815,18 @@ internal fun RefundPickerDialog(
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
-                                    text = if (partial) {
-                                        dates.format(c.date) + " · " + stringResource(
-                                            R.string.activity_refund_left,
-                                            formatter.format(c.refundable, omitZeroFraction = true),
-                                        )
-                                    } else {
-                                        dates.format(c.date)
-                                    },
+                                    text = listOfNotNull(
+                                        dates.format(c.date),
+                                        c.charged?.let { stringResource(UiR.string.ui_amount_charged, formatter.format(it)) },
+                                        if (partial) {
+                                            stringResource(
+                                                R.string.activity_refund_left,
+                                                formatter.format(c.refundable, omitZeroFraction = true),
+                                            )
+                                        } else {
+                                            null
+                                        },
+                                    ).joinToString(" · "),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -1273,6 +1278,17 @@ internal fun sampleRefundCandidates(): List<RefundCandidateUi> = listOf(
     RefundCandidateUi(41, "Zalando", LocalDate.of(2026, 10, 5), Money(8000, CurrencyCode("EUR")), Money(5000, CurrencyCode("EUR"))),
     RefundCandidateUi(40, "Esselunga", LocalDate.of(2026, 11, 16), Money(4320, CurrencyCode("EUR")), Money(4320, CurrencyCode("EUR"))),
     RefundCandidateUi(39, "Amazon", LocalDate.of(2026, 11, 2), Money(2999, CurrencyCode("EUR")), Money(2999, CurrencyCode("EUR"))),
+)
+
+/** A credit in euro finding a dollar purchase through its actual charge. */
+internal fun sampleForeignRefundCandidates(): List<RefundCandidateUi> = listOf(
+    RefundCandidateUi(
+        42, "Bookshop", LocalDate.of(2026, 11, 18), Money(1000, CurrencyCode("USD")), Money(1000, CurrencyCode("USD")),
+        charged = Money(930, CurrencyCode("EUR")),
+    ),
+    RefundCandidateUi(
+        41, "Zalando", LocalDate.of(2026, 10, 5), Money(8000, CurrencyCode("EUR")), Money(5000, CurrencyCode("EUR")),
+    ),
 )
 
 internal fun sampleQuickAddTransfer(): QuickAddUiState = sampleQuickAddEmpty().copy(

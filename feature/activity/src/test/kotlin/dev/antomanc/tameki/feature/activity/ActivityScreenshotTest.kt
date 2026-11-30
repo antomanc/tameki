@@ -333,6 +333,21 @@ class ActivityScreenshotTest {
 
     @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
     @Test
+    fun refundPickerForeignLight() =
+        captureRefundPicker("quickadd_refund_picker_foreign_light", false, 1f, sampleForeignRefundCandidates())
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun refundPickerForeignDark() =
+        captureRefundPicker("quickadd_refund_picker_foreign_dark", true, 1f, sampleForeignRefundCandidates())
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
+    fun refundPickerForeignFont200() =
+        captureRefundPicker("quickadd_refund_picker_foreign_font200", false, 2f, sampleForeignRefundCandidates())
+
+    @Config(qualifiers = "it-rIT-w411dp-h891dp-xxhdpi")
+    @Test
     fun activityRefundRowLight() =
         captureActivity("activity_refund_row_light", dark = false, fontScale = 1f, items = sampleActivityRefundItems())
 
@@ -378,7 +393,12 @@ class ActivityScreenshotTest {
 
     /** The picker is a dialog window: captured as a screen, with the system font scaled like the duplicate one. */
     @OptIn(ExperimentalRoborazziApi::class)
-    private fun captureRefundPicker(name: String, dark: Boolean, fontScale: Float) {
+    private fun captureRefundPicker(
+        name: String,
+        dark: Boolean,
+        fontScale: Float,
+        candidates: List<RefundCandidateUi> = sampleRefundCandidates(),
+    ) {
         RuntimeEnvironment.setFontScale(fontScale)
         compose.setContent {
             TamekiTheme(darkTheme = dark, dynamicColor = false, motionEnabled = false) {
@@ -388,7 +408,7 @@ class ActivityScreenshotTest {
                         .background(MaterialTheme.colorScheme.background),
                 ) {
                     RefundPickerDialog(
-                        candidates = sampleRefundCandidates(),
+                        candidates = candidates,
                         currency = CurrencyCode("EUR"),
                         selectedId = 41,
                         onSelect = {},

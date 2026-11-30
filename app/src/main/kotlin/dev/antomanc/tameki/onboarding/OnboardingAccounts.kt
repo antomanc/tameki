@@ -5,6 +5,7 @@ import dev.antomanc.tameki.core.model.entity.Account
 import dev.antomanc.tameki.core.model.entity.AccountType
 import dev.antomanc.tameki.core.model.entity.DefaultAccounts
 import dev.antomanc.tameki.core.model.repository.AccountRepository
+import dev.antomanc.tameki.core.model.repository.TransactionFilter
 import dev.antomanc.tameki.core.model.repository.TransactionRepository
 import dev.antomanc.tameki.opening.openingBalanceTransaction
 import java.time.Clock
@@ -42,11 +43,14 @@ internal suspend fun applyOnboardingAccounts(
             name.equals("Cash", true) || name.equals("Contanti", true) ||
                 name.equals("Card", true) || name.equals("Carta", true)
             )
+        // An account with movements keeps its currency: relabelling it would turn every amount and
+        // actual charge on it into another currency.
+        val accountCurrency = match?.takeIf { it.hasHistory(transactions) }?.currency ?: currency
         val id = accounts.upsert(
             Account(
                 id = match?.id ?: 0L,
                 name = name,
-                currency = currency,
+                currency = accountCurrency,
                 type = match?.type ?: type,
                 sortOrder = match?.sortOrder ?: index,
                 seedKey = seedKey ?: match?.seedKey,
@@ -58,7 +62,7 @@ internal suspend fun applyOnboardingAccounts(
         if (balance != null && balance.minor > 0L) {
             transactions.upsert(
                 openingBalanceTransaction(
-                    amount = balance.copy(currency = currency),
+                    amount = balance.copy(currency = accountCurrency),
                     accountId = id,
                     occurredAt = LocalDateTime.now(clock),
                     note = openingBalanceNote,
@@ -67,8 +71,12 @@ internal suspend fun applyOnboardingAccounts(
         }
     }
     existing.filter { it.seedKey != null && it.id !in touched }.forEach { account ->
-        if (account.currency != currency) {
+        if (account.currency != currency && !account.hasHistory(transactions)) {
             accounts.upsert(account.copy(currency = currency))
         }
     }
 }
+
+/** True when any movement was booked on or into [this]: its currency is part of that history. */
+private suspend fun Account.hasHistory(transactions: TransactionRepository): Boolean =
+    transactions.observe(TransactionFilter(accountId = id)).first().isNotEmpty()

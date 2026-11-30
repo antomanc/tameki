@@ -172,6 +172,14 @@ object RefundLedger {
         return scaled.takeIf { list -> list.all { it.amount.currency == expense.amount.currency } }
     }
 
+    /**
+     * What an expense spent in each category, in its own currency: its usable splits (scaled to
+     * the amount when they do not add up) or the whole amount under its headline category. Null
+     * is an uncategorised expense. The one reading every per-category total of spending uses.
+     */
+    fun spendingShares(expense: Transaction): List<Pair<Long?, Money>> =
+        usableSplits(expense)?.map { it.categoryId to it.amount } ?: listOf(expense.categoryId to expense.amount)
+
     /** How much of each expense its refunds give back, after the cap. Expenses with none are absent. */
     fun refundedByExpense(transactions: List<Transaction>): Map<Long, Money> =
         credits(transactions)

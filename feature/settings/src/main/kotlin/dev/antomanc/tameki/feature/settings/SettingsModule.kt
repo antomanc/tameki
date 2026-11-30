@@ -4,7 +4,7 @@ import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
 val settingsModule = module {
-    viewModel { BalanceCheckViewModel(get(), get(), get()) }
+    viewModel { BalanceCheckViewModel(get(), get(), get(), get()) }
     viewModel {
         val config = get<SettingsConfig>()
         SettingsViewModel(

@@ -76,6 +76,23 @@ class BalanceCheckScreenshotTest {
         compose.runOnIdle { assertThat(entered).isEqualTo(Money(12_500, eur)) }
     }
 
+    @Test fun estimatedLight() = captureEstimated("light", false, 1f)
+    @Test fun estimatedDark() = captureEstimated("dark", true, 1f)
+    @Test fun estimatedFont200() = captureEstimated("font200", false, 2f)
+
+    private fun captureEstimated(suffix: String, dark: Boolean, fontScale: Float) {
+        val estimated = state.copy(
+            calculated = BalanceAtDate(
+                Money(-33_045, eur), excludesOtherCurrencies = false, recordedMovements = 3, estimatedMovements = 2,
+            ),
+        )
+        render(dark, fontScale, uiState = estimated)
+        compose.onNodeWithText(
+            "2 movimenti in altre valute sono stimati: la differenza può dipendere da questi.",
+        ).assertExists()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/settings_balance_estimated_$suffix.png")
+    }
+
     @Test fun noHistoryLight() = captureNoHistory("light", false, 1f)
     @Test fun noHistoryDark() = captureNoHistory("dark", true, 1f)
     @Test fun noHistoryFont200() = captureNoHistory("font200", false, 2f)

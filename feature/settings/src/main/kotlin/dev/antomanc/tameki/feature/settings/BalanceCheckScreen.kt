@@ -40,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -183,6 +184,13 @@ internal fun BalanceCheckContent(
                 }
                 if (result.recordedMovements > 0 && result.balance != null && state.actual != null && state.difference == null) {
                     Text(stringResource(R.string.settings_balance_difference_overflow))
+                }
+                if (result.estimatedMovements > 0) {
+                    BalanceLabel(
+                        pluralStringResource(
+                            R.plurals.settings_balance_estimated, result.estimatedMovements, result.estimatedMovements,
+                        ),
+                    )
                 }
                 if (result.excludesOtherCurrencies) {
                     BalanceLabel(stringResource(R.string.settings_balance_currency_excluded))
