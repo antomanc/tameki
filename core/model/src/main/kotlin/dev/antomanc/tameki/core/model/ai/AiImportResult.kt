@@ -20,6 +20,13 @@ enum class ProblemCode {
     MISSING_AMOUNT,
     AMOUNT_TYPE,
     CANNOT_PARSE_AMOUNT,
+
+    /**
+     * A lone separator with three digits after it ("1,000", "1.234"): a thousands mark in one
+     * country, a decimal mark in another. The row is refused until the amount is written
+     * unambiguously (`1000.00`); [Problem.arg] is the value as written.
+     */
+    AMBIGUOUS_AMOUNT,
     /** The amount has more decimals than its currency; [Problem.arg] is the value as written. */
     AMOUNT_TOO_PRECISE,
     /** The amount is beyond what the app stores; [Problem.arg] is the value as written. */
@@ -56,8 +63,10 @@ data class Problem(
 )
 
 data class SubscriptionDraft(
+    /** Blank when the paste gave none: the row is shown with that problem instead of vanishing. */
     val name: String,
-    val amount: Money,
+    /** Null when the paste gave no readable amount (see the problems at `subscriptions[i].amount`). */
+    val amount: Money?,
     val cycle: Cycle,
     val nextDate: LocalDate?,
     val trialEndsOn: LocalDate?,
@@ -73,4 +82,12 @@ data class AiImportResult(
     val transactions: List<TransactionDraft> = emptyList(),
     val subscriptions: List<SubscriptionDraft> = emptyList(),
     val problems: List<Problem> = emptyList(),
+    /**
+     * The position in the pasted `transactions` array of each draft in [transactions], same
+     * order. A problem's path (`transactions[2].date`) names that position, not the draft's place
+     * in the list: an entry that is not an object has no draft, and the drafts after it shift.
+     */
+    val transactionIndices: List<Int> = transactions.indices.toList(),
+    /** Like [transactionIndices], for [subscriptions]. */
+    val subscriptionIndices: List<Int> = subscriptions.indices.toList(),
 )

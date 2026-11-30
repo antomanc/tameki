@@ -47,6 +47,37 @@ class DeepLinkRequestTest {
     }
 
     @Test
+    fun readsTheAmountTheSameOnEveryPhone() {
+        // "1.234" is 1234 in Italy and 1.234 elsewhere: neither is guessed, in any default locale.
+        val saved = java.util.Locale.getDefault()
+        try {
+            for (locale in listOf(java.util.Locale.ITALY, java.util.Locale.US)) {
+                java.util.Locale.setDefault(locale)
+                val exact = DeepLinkRequest.parse("tameki://add?amount=12.50&currency=EUR&save=1").getOrThrow()
+                assertThat(exact.draft.amount?.minor).isEqualTo(1250L)
+                assertThat(exact.save).isTrue()
+                val grouped = DeepLinkRequest.parse("tameki://add?amount=1.234,56&currency=EUR").getOrThrow()
+                assertThat(grouped.draft.amount?.minor).isEqualTo(123_456L)
+            }
+        } finally {
+            java.util.Locale.setDefault(saved)
+        }
+    }
+
+    @Test
+    fun anAmbiguousOrInexactAmountOpensTheSheetEmptyAndNeverSavesSilently() {
+        for (amount in listOf("1.234", "1,234", "12.345", "12.5001", "99999999999999999999")) {
+            val result = DeepLinkRequest.parse("tameki://add?amount=$amount&currency=EUR&save=1").getOrThrow()
+            assertThat(result.draft.amount).isNull()
+            assertThat(result.save).isFalse()
+        }
+        // A currency without decimals reads the same text as a thousand.
+        val yen = DeepLinkRequest.parse("tameki://add?amount=1.234&currency=JPY&save=1").getOrThrow()
+        assertThat(yen.draft.amount?.minor).isEqualTo(1234L)
+        assertThat(yen.save).isTrue()
+    }
+
+    @Test
     fun defaultsCurrency() {
         val result = DeepLinkRequest.parse(
             "tameki://add?amount=3",

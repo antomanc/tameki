@@ -206,7 +206,10 @@ class AiExchangeFormatTest {
         for (amount in listOf("\"1.234\"", "\"1,234\"", "\"12.345\"")) {
             val result = amountOf(amount, "EUR")
             assertThat(result.transactions.single().amount).isNull()
-            assertThat(result.problems.single().code).isEqualTo(ProblemCode.CANNOT_PARSE_AMOUNT)
+            // Its own code, so the message can say how to write it instead of "cannot read".
+            val problem = result.problems.single()
+            assertThat(problem.code).isEqualTo(ProblemCode.AMBIGUOUS_AMOUNT)
+            assertThat(problem.arg).isEqualTo(amount.trim('"'))
         }
         assertThat(minorOf("\"1.234\"", "JPY")).isEqualTo(1234L)
     }
@@ -244,7 +247,53 @@ class AiExchangeFormatTest {
         )
         assertThat(result.transactions.single().items.map { it.amount.minor }).containsExactly(1999L)
         assertThat(result.problems.map { it.code }).containsExactly(ProblemCode.AMOUNT_TOO_PRECISE)
-        assertThat(result.subscriptions.single().amount.minor).isEqualTo(123_456L)
+        assertThat(result.subscriptions.single().amount?.minor).isEqualTo(123_456L)
+    }
+
+    private fun subscriptionsOf(array: String): AiImportResult =
+        AiExchangeFormat.parse("""{"tameki":1,"subscriptions":$array}""", clock = clock)
+
+    @Test
+    fun aRejectedSubscriptionAmountKeepsItsRowAndItsProblem() {
+        val result = subscriptionsOf(
+            """[{"name":"Netflix","amount":"1.234","cycle":"1 month"},
+                {"name":"Spotify","amount":"9.99","cycle":"1 month"}]""",
+        )
+        assertThat(result.subscriptions.map { it.name }).containsExactly("Netflix", "Spotify").inOrder()
+        assertThat(result.subscriptions.map { it.amount?.minor }).containsExactly(null, 999L).inOrder()
+        assertThat(result.subscriptionIndices).containsExactly(0, 1).inOrder()
+        val problem = result.problems.single()
+        assertThat(problem.code).isEqualTo(ProblemCode.AMBIGUOUS_AMOUNT)
+        assertThat(problem.path).isEqualTo("subscriptions[0].amount")
+    }
+
+    @Test
+    fun aSubscriptionWithoutAnAmountOrANameStaysARow() {
+        val result = subscriptionsOf(
+            """[{"name":"Netflix","cycle":"1 month"},{"amount":"5.00","cycle":"1 month"},{"name":"Spotify","amount":"9.99","cycle":"1 month"}]""",
+        )
+        assertThat(result.subscriptions.map { it.name }).containsExactly("Netflix", "", "Spotify").inOrder()
+        assertThat(result.subscriptions.map { it.amount?.minor }).containsExactly(null, 500L, 999L).inOrder()
+        assertThat(result.problems.map { it.path to it.code }).containsExactly(
+            "subscriptions[0].amount" to ProblemCode.MISSING_AMOUNT,
+            "subscriptions[1].name" to ProblemCode.MISSING_NAME,
+        )
+    }
+
+    @Test
+    fun draftsKeepTheirPositionInThePastedArraysWhenAnEntryIsNotAnObject() {
+        val result = AiExchangeFormat.parse(
+            """{"tameki":1,"transactions":["oops",{"amount":"5.00"}],
+              "subscriptions":[7,{"name":"Spotify","amount":"1.5.5","cycle":"1 month"}]}""",
+            clock = clock,
+        )
+        assertThat(result.transactionIndices).containsExactly(1)
+        assertThat(result.subscriptionIndices).containsExactly(1)
+        assertThat(result.problems.map { it.path }).containsExactly(
+            "transactions[0]",
+            "subscriptions[0]",
+            "subscriptions[1].amount",
+        )
     }
 
     private fun chargeOf(charged: String): AiImportResult = AiExchangeFormat.parse(

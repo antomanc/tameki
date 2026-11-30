@@ -164,7 +164,8 @@ object AiDraftMapper {
         if (draft.name.isBlank()) {
             problems += Problem(path, "Missing name", ProblemCode.MISSING_NAME)
         }
-        if (draft.amount.minor <= 0) {
+        val amount = draft.amount
+        if (amount == null || amount.minor <= 0) {
             problems += Problem(path, "Missing amount", ProblemCode.MISSING_AMOUNT)
         }
         val categoryId = draft.categoryHint?.let { CategoryMatcher.match(it, categories, emptyMap(), null) }
@@ -251,13 +252,14 @@ object AiDraftMapper {
         defaultRemindDays: Int = 2,
     ): Recurring? {
         if (resolved.problems.any { it.code.blocking }) return null
-        if (resolved.draft.name.isBlank() || resolved.draft.amount.minor <= 0) return null
+        val amount = resolved.draft.amount ?: return null
+        if (resolved.draft.name.isBlank() || amount.minor <= 0) return null
         val today = LocalDate.now(clock)
         val next = resolved.draft.nextDate ?: today.plusMonths(1)
         val draft = Recurring(
             type = RecurringType.SUBSCRIPTION,
             name = resolved.draft.name,
-            amount = resolved.draft.amount,
+            amount = amount,
             cycle = resolved.draft.cycle,
             // The first charge is not known; today, or the next charge when the model gave one in
             // the past, so the next charge never comes before the first.
@@ -282,6 +284,7 @@ internal val ProblemCode.blocking: Boolean
     get() = when (this) {
         ProblemCode.MISSING_AMOUNT,
         ProblemCode.CANNOT_PARSE_AMOUNT,
+        ProblemCode.AMBIGUOUS_AMOUNT,
         ProblemCode.AMOUNT_TOO_PRECISE,
         ProblemCode.AMOUNT_TOO_LARGE,
         ProblemCode.AMOUNT_TYPE,

@@ -8,7 +8,6 @@ import dev.antomanc.tameki.core.model.capture.DeepLinkRequest
 import dev.antomanc.tameki.core.model.coroutines.runCatchingCancellable
 import dev.antomanc.tameki.core.model.entity.TransactionDraft
 import dev.antomanc.tameki.core.model.entity.TransactionKind
-import dev.antomanc.tameki.core.model.money.MoneyParser
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -54,13 +53,9 @@ object AutomationIntents {
 
     private fun parseExtras(intent: Intent, defaultCurrency: CurrencyCode): Result<DeepLinkParseResult> {
         val currency = intent.getStringExtra(EXTRA_CURRENCY)?.let { CurrencyCode.parse(it) } ?: defaultCurrency
-        val amountRaw = intent.getStringExtra(EXTRA_AMOUNT)
-        val amount = if (amountRaw != null) {
-            MoneyParser.parse(amountRaw, currency)
-                ?: return Result.failure(IllegalArgumentException("Invalid amount"))
-        } else {
-            null
-        }
+        val read = DeepLinkRequest.readAmount(intent.getStringExtra(EXTRA_AMOUNT), currency)
+            .getOrElse { return Result.failure(it) }
+        val amount = read.money
         val kind = when (intent.getStringExtra(EXTRA_KIND)?.lowercase()) {
             null, "expense" -> TransactionKind.EXPENSE
             "income" -> TransactionKind.INCOME
@@ -72,11 +67,13 @@ object AutomationIntents {
                 return Result.failure(IllegalArgumentException("Invalid date"))
             }
         }
-        val save = when (intent.getStringExtra(EXTRA_SAVE)?.lowercase()) {
+        val requestedSave = when (intent.getStringExtra(EXTRA_SAVE)?.lowercase()) {
             null, "0", "false", "no" -> intent.getBooleanExtra(EXTRA_SAVE, false)
             "1", "true", "yes" -> true
             else -> return Result.failure(IllegalArgumentException("Invalid save flag"))
         }
+        // A refused amount is never saved on a guess: the sheet opens and the person types it.
+        val save = requestedSave && !read.rejected
         val tags = intent.getStringExtra(EXTRA_TAGS)
             ?.split(',')
             ?.map { it.trim() }

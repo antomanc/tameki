@@ -118,18 +118,32 @@ class AiBridgeViewModel(
             val cats = categories.observeAll().first()
             val accs = accounts.observeAll().first()
             val memory = categories.observeMerchantCategoryMemory().first()
-            // Problems the parser found inside an item (a bad date, an unknown cycle) belong to
-            // that item's row, so the user sees them before importing a defaulted value.
+            // Problems the parser found inside an item (a bad date, an unknown cycle, an amount it
+            // refused) belong to that item's row, found by the item's position in the pasted array,
+            // never by its place among the rows that survived: a skipped entry must not hand its
+            // problem to the next one.
             fun itemProblems(prefix: String) = result.problems.filter {
                 it.path == prefix || it.path.startsWith("$prefix.") || it.path.startsWith("$prefix[")
             }
+            // The parser already said why the amount is unusable; the mapper's "missing amount" on
+            // top of it would only repeat that.
+            fun merged(resolved: List<Problem>, prefix: String): List<Problem> {
+                val parsed = itemProblems(prefix)
+                val amountSaid = parsed.any { it.path == "$prefix.amount" && it.code in AMOUNT_CODES }
+                val own = if (amountSaid) resolved.filterNot { it.code == ProblemCode.MISSING_AMOUNT } else resolved
+                return (own + parsed).distinct()
+            }
             resolvedTx = result.transactions.mapIndexed { index, draft ->
-                val resolved = AiDraftMapper.resolveTransaction(draft, cats, accs, memory, "transactions[$index]")
-                resolved.copy(problems = (resolved.problems + itemProblems("transactions[$index]")).distinct())
+                val at = result.transactionIndices.getOrElse(index) { index }
+                val path = "transactions[$at]"
+                val resolved = AiDraftMapper.resolveTransaction(draft, cats, accs, memory, path)
+                resolved.copy(problems = merged(resolved.problems, path))
             }
             resolvedSubs = result.subscriptions.mapIndexed { index, draft ->
-                val resolved = AiDraftMapper.resolveSubscription(draft, cats, "subscriptions[$index]")
-                resolved.copy(problems = (resolved.problems + itemProblems("subscriptions[$index]")).distinct())
+                val at = result.subscriptionIndices.getOrElse(index) { index }
+                val path = "subscriptions[$at]"
+                val resolved = AiDraftMapper.resolveSubscription(draft, cats, path)
+                resolved.copy(problems = merged(resolved.problems, path))
             }
             globalProblems = result.problems.filter { problem ->
                 problem.path == "$" || problem.path == "tameki" ||
@@ -354,5 +368,13 @@ class AiBridgeViewModel(
 
     private companion object {
         const val PARSE_DEBOUNCE_MS = 300L
+        val AMOUNT_CODES = setOf(
+            ProblemCode.MISSING_AMOUNT,
+            ProblemCode.AMOUNT_TYPE,
+            ProblemCode.CANNOT_PARSE_AMOUNT,
+            ProblemCode.AMBIGUOUS_AMOUNT,
+            ProblemCode.AMOUNT_TOO_PRECISE,
+            ProblemCode.AMOUNT_TOO_LARGE,
+        )
     }
 }

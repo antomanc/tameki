@@ -35,6 +35,7 @@
     <string name="ai_problem_missing_amount">Недостаје износ</string>
     <string name="ai_problem_amount_type">Износ мора бити број</string>
     <string name="ai_problem_cannot_parse_amount">Није могуће прочитати износ: %1$s</string>
+    <string name="ai_problem_ambiguous_amount">Двосмислен износ: %1$s. Напиши га овако: 1000.00</string>
     <string name="ai_problem_amount_too_precise">Превише децимала за ову валуту: %1$s</string>
     <string name="ai_problem_amount_too_large">Износ је превелик: %1$s</string>
     <string name="ai_problem_missing_name">Недостаје назив</string>

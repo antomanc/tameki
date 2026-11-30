@@ -27,6 +27,39 @@ class PaymentNotificationParserTest {
     }
 
     @Test
+    fun readsLocalizedAmountsExactlyWhateverTheDeviceLocale() {
+        val saved = java.util.Locale.getDefault()
+        try {
+            for (locale in listOf(java.util.Locale.ITALY, java.util.Locale.US)) {
+                java.util.Locale.setDefault(locale)
+                val draft = PaymentNotificationParser.parse(
+                    "com.intesasanpaolo.mobile",
+                    "Pagamento",
+                    "Pagamento di 1.234,56 EUR presso Esselunga",
+                    posted,
+                    zone,
+                )
+                assertThat(draft?.amount).isEqualTo(Money(123_456, CurrencyCode("EUR")))
+            }
+        } finally {
+            java.util.Locale.setDefault(saved)
+        }
+    }
+
+    @Test
+    fun anAmbiguousAmountIsNotGuessed() {
+        // "1.234" is 1234 in one country and 1.234 in another: no draft rather than a wrong one.
+        val draft = PaymentNotificationParser.parse(
+            "com.intesasanpaolo.mobile",
+            "Pagamento",
+            "Pagamento di 1.234 EUR presso Esselunga",
+            posted,
+            zone,
+        )
+        assertThat(draft).isNull()
+    }
+
+    @Test
     fun parsesHaiPagato() {
         val draft = PaymentNotificationParser.parse(
             "com.revolut.revolut",

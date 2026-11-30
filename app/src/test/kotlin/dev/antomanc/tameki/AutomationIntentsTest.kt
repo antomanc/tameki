@@ -37,6 +37,24 @@ class AutomationIntentsTest {
     }
 
     @Test
+    fun anAmbiguousExtraAmountOpensTheSheetEmptyAndNeverSavesSilently() {
+        for (amount in listOf("1.234", "12,345")) {
+            val intent = Intent(AutomationIntents.ACTION_ADD_TRANSACTION)
+                .putExtra(AutomationIntents.EXTRA_AMOUNT, amount)
+                .putExtra(AutomationIntents.EXTRA_SAVE, "1")
+            val result = AutomationIntents.parseAddIntent(intent, eur).getOrThrow()
+            assertThat(result.draft.amount).isNull()
+            assertThat(result.save).isFalse()
+        }
+    }
+
+    @Test
+    fun anUnreadableExtraAmountIsRefused() {
+        val intent = Intent(AutomationIntents.ACTION_ADD_TRANSACTION).putExtra(AutomationIntents.EXTRA_AMOUNT, "nope")
+        assertThat(AutomationIntents.parseAddIntent(intent, eur).isFailure).isTrue()
+    }
+
+    @Test
     fun detectsImportHost() {
         assertThat(
             AutomationIntents.isImportDeepLink(android.net.Uri.parse("tameki://import")),

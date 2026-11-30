@@ -3,7 +3,7 @@ package dev.antomanc.tameki.core.model.capture
 import dev.antomanc.tameki.core.model.CurrencyCode
 import dev.antomanc.tameki.core.model.entity.TransactionDraft
 import dev.antomanc.tameki.core.model.entity.TransactionKind
-import dev.antomanc.tameki.core.model.money.MoneyParser
+import dev.antomanc.tameki.core.model.money.ImportedAmount
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -174,7 +174,7 @@ object PaymentNotificationParser {
                 val currencyRaw = leadingCurrency?.takeIf { it.isNotEmpty() }
                     ?: trailingCurrency?.takeIf { it.isNotEmpty() }
                 val currency = resolveCurrency(currencyRaw, rule.defaultCurrency) ?: continue
-                val amount = MoneyParser.parse(amountRaw, currency) ?: continue
+                val amount = (ImportedAmount.parseText(amountRaw, currency) as? ImportedAmount.Result.Success)?.money ?: continue
                 val absolute = if (amount.minor < 0) amount.negate() else amount
                 val merchant = rule.merchantGroup
                     ?.let { match.groupValues.getOrNull(it) }
@@ -198,7 +198,7 @@ object PaymentNotificationParser {
                 val rawCur = match.groupValues[1].ifBlank { match.groupValues[4] }
                 val rawAmount = match.groupValues[2].ifBlank { match.groupValues[3] }
                 val currency = resolveCurrency(rawCur, "EUR") ?: continue
-                val amount = MoneyParser.parse(rawAmount, currency) ?: continue
+                val amount = (ImportedAmount.parseText(rawAmount, currency) as? ImportedAmount.Result.Success)?.money ?: continue
                 if (amount.minor == 0L) continue
                 return TransactionDraft(
                     kind = TransactionKind.INCOME,

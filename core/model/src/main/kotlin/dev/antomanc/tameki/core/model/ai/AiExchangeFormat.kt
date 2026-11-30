@@ -104,6 +104,7 @@ object AiExchangeFormat {
         }
 
         val subscriptions = mutableListOf<SubscriptionDraft>()
+        val subIndices = mutableListOf<Int>()
         val subArray = root["subscriptions"]?.asArrayOrNull()
         if (subArray != null) {
             subArray.forEachIndexed { index, el ->
@@ -112,7 +113,8 @@ object AiExchangeFormat {
                     problems += Problem("subscriptions[$index]", "Expected object", ProblemCode.EXPECTED_OBJECT)
                 } else {
                     val parsed = parseSubscription(obj, "subscriptions[$index]", baseCurrency, problems)
-                    if (parsed != null) subscriptions += parsed
+                    subscriptions += parsed
+                    subIndices += index
                 }
             }
         }
@@ -121,6 +123,8 @@ object AiExchangeFormat {
             transactions = transactions,
             subscriptions = subscriptions,
             problems = problems,
+            transactionIndices = txIndices,
+            subscriptionIndices = subIndices,
         )
     }
 
@@ -208,24 +212,26 @@ object AiExchangeFormat {
         path: String,
         baseCurrency: CurrencyCode,
         problems: MutableList<Problem>,
-    ): SubscriptionDraft? {
+    ): SubscriptionDraft {
+        // A subscription without a name or a readable amount is still a row, like a transaction
+        // without an amount: it carries its blocking problem until the user removes it.
         val name = obj.string("name")
         if (name.isNullOrBlank()) {
             problems += Problem("$path.name", "Missing name", ProblemCode.MISSING_NAME)
-            return null
         }
         val currency = obj.string("currency")?.let { CurrencyCode.parse(it) } ?: baseCurrency
         val amountEl = obj["amount"]
-        if (amountEl == null) {
+        val amount = if (amountEl == null || amountEl is JsonNull) {
             problems += Problem("$path.amount", "Missing amount", ProblemCode.MISSING_AMOUNT)
-            return null
+            null
+        } else {
+            parseAmount(amountEl, currency, "$path.amount", problems)
         }
-        val amount = parseAmount(amountEl, currency, "$path.amount", problems) ?: return null
         val cycle = parseCycle(obj.string("cycle"), "$path.cycle", problems) ?: Cycle(1, CycleUnit.MONTH)
         val nextDate = obj.string("next_date")?.let { parseDate(it, "$path.next_date", problems) }
         val trial = obj.string("trial_ends_on")?.let { parseDate(it, "$path.trial_ends_on", problems) }
         return SubscriptionDraft(
-            name = name,
+            name = name.orEmpty(),
             amount = amount,
             cycle = cycle,
             nextDate = nextDate,
@@ -250,7 +256,7 @@ object AiExchangeFormat {
             is ImportedAmount.Result.Failure -> {
                 val (code, what) = when (parsed.reason) {
                     ImportedAmount.Reason.UNREADABLE -> ProblemCode.CANNOT_PARSE_AMOUNT to "Cannot parse amount"
-                    ImportedAmount.Reason.AMBIGUOUS -> ProblemCode.CANNOT_PARSE_AMOUNT to "Ambiguous amount"
+                    ImportedAmount.Reason.AMBIGUOUS -> ProblemCode.AMBIGUOUS_AMOUNT to "Ambiguous amount"
                     ImportedAmount.Reason.TOO_MANY_DECIMALS ->
                         ProblemCode.AMOUNT_TOO_PRECISE to "Too many decimals for ${currency.value}"
                     ImportedAmount.Reason.TOO_LARGE -> ProblemCode.AMOUNT_TOO_LARGE to "Amount too large"

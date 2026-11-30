@@ -35,6 +35,7 @@
     <string name="ai_problem_missing_amount">Nedostaje iznos</string>
     <string name="ai_problem_amount_type">Iznos mora biti broj</string>
     <string name="ai_problem_cannot_parse_amount">Nije moguće očitati iznos: %1$s</string>
+    <string name="ai_problem_ambiguous_amount">Dvosmislen iznos: %1$s. Napiši ga ovako: 1000.00</string>
     <string name="ai_problem_amount_too_precise">Previše decimala za ovu valutu: %1$s</string>
     <string name="ai_problem_amount_too_large">Iznos je prevelik: %1$s</string>
     <string name="ai_problem_missing_name">Nedostaje naziv</string>
