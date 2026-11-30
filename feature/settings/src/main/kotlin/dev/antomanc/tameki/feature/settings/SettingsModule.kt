@@ -21,6 +21,7 @@ val settingsModule = module {
             clock = get(),
             versionName = config.versionName,
             isDebug = config.isDebug,
+            suggestionScans = get(),
         )
     }
 }

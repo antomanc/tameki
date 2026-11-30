@@ -218,6 +218,16 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions ORDER BY occurredAt DESC, id DESC")
     suspend fun getAll(): List<TransactionEntity>
 
+    /** What recurring detection reads: merchant expenses since [from], none a plan logged. */
+    @Query(
+        "SELECT * FROM transactions WHERE kind = 'EXPENSE' AND toAccountId IS NULL AND refundOf IS NULL " +
+            "AND recurringId IS NULL AND merchant IS NOT NULL AND occurredAt >= :from ORDER BY occurredAt, id",
+    )
+    suspend fun merchantExpensesSince(from: LocalDateTime): List<TransactionEntity>
+
+    @Query("SELECT COALESCE(MAX(id), 0) FROM transactions")
+    suspend fun latestId(): Long
+
     /** The refunds linked to [expenseIds], through the `refundOf` index. */
     @Transaction
     @Query("SELECT * FROM transactions WHERE kind = 'INCOME' AND refundOf IN (:expenseIds)")

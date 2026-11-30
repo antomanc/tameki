@@ -77,9 +77,10 @@ fun RecurringEditRoute(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: RecurringEditViewModel = koinViewModel(),
+    fromSuggestion: String? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    LaunchedEffect(id) { viewModel.prepare(id) }
+    LaunchedEffect(id) { viewModel.prepare(id, fromSuggestion) }
     LaunchedEffect(state.saved) { if (state.saved) onDone() }
     RecurringEditScreen(
         state = state,

@@ -191,4 +191,14 @@
         <item quantity="one">Ultimo addebito in ritardo di %d giorno</item>
         <item quantity="other">Ultimo addebito in ritardo di %d giorni</item>
     </plurals>
+    <string name="subs_suggestions_title">Possibili ricorrenti</string>
+    <string name="subs_suggestion_add">Aggiungi</string>
+    <string name="subs_suggestion_dismiss">Ignora</string>
+    <string name="subs_suggestion_dismissed">Suggerimento nascosto</string>
+    <string name="subs_suggestion_undo">Annulla</string>
+    <string name="subs_suggestion_monthly">%1$s al mese</string>
+    <plurals name="subs_suggestion_charges">
+        <item quantity="one">%1$d addebito: %2$s</item>
+        <item quantity="other">%1$d addebiti: %2$s</item>
+    </plurals>
 </resources>

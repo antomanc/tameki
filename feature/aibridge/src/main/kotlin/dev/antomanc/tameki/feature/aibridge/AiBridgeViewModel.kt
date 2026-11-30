@@ -1,5 +1,6 @@
 package dev.antomanc.tameki.feature.aibridge
 
+import dev.antomanc.tameki.core.model.recurring.RecurringSuggestionScans
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import android.content.Context
@@ -41,6 +42,7 @@ class AiBridgeViewModel(
     private val exchangeRates: ExchangeRates,
     private val clock: Clock,
     private val appContext: Context,
+    private val suggestionScans: RecurringSuggestionScans,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(AiBridgeUiState())
@@ -227,6 +229,8 @@ class AiBridgeViewModel(
                 recurrings.upsert(recurring)
                 count++
             }
+            // New movements may complete a monthly pattern: Recurring shows it without waiting a week.
+            if (saved.isNotEmpty()) suggestionScans.onJournalImported()
             resolvedTx = emptyList()
             resolvedSubs = emptyList()
             globalProblems = emptyList()

@@ -1,5 +1,6 @@
 package dev.antomanc.tameki.feature.settings
 
+import dev.antomanc.tameki.core.model.recurring.RecurringSuggestionScans
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -52,6 +53,7 @@ class SettingsViewModel(
     private val clock: Clock,
     private val versionName: String,
     private val isDebug: Boolean,
+    private val suggestionScans: RecurringSuggestionScans,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
@@ -426,6 +428,8 @@ class SettingsViewModel(
             return@launch
         }
         csvSource = null
+        // New movements may complete a monthly pattern: Recurring shows it without waiting a week.
+        suggestionScans.onJournalImported()
         val unlinked = result.getOrNull()?.unlinkedRefunds ?: 0
         _state.update {
             it.copy(

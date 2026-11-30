@@ -692,6 +692,8 @@ private fun TamekiRoot(
                     onOpenSubscription = { id -> navController.navigate(RecurringDetailRoute(id)) },
                     onAddRecurring = { navController.navigate(EditRecurringRoute()) },
                     onReviewSubscriptions = { navController.navigate(SubscriptionsReviewRoute) },
+                    onCreateFromSuggestion = { key -> navController.navigate(EditRecurringRoute(fromSuggestion = key)) },
+                    snackbarHostState = snackbarHost,
                 )
             }
             composable<RecurringDetailRoute> { entry ->
@@ -712,6 +714,7 @@ private fun TamekiRoot(
                     id = route.id,
                     onDone = { navController.popBackStack() },
                     onBack = { navController.popBackStack() },
+                    fromSuggestion = route.fromSuggestion,
                 )
             }
             composable<SubscriptionsReviewRoute> {

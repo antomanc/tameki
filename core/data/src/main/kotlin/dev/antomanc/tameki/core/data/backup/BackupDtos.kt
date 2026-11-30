@@ -17,6 +17,14 @@ data class BackupEnvelope(
     val goals: List<GoalDto> = emptyList(),
     val inbox: List<InboxDto> = emptyList(),
     val exchangeRates: List<ExchangeRateDto> = emptyList(),
+    /** Recurring payment patterns the user dismissed or created a plan from. Older files have none. */
+    val suggestionDismissals: List<SuggestionDismissalDto> = emptyList(),
+)
+
+@Serializable
+data class SuggestionDismissalDto(
+    val key: String,
+    val dismissedOn: String,
 )
 
 @Serializable

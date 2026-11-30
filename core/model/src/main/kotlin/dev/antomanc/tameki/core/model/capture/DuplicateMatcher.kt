@@ -98,6 +98,9 @@ object DuplicateMatcher {
     /** [name] reduced to the words that identify the shop. */
     fun normalizeMerchant(name: String): String = merchantTokens(name).joinToString(" ")
 
+    /** True when [name] is strong enough evidence to compare: not missing, one letter or digits only. */
+    fun identifies(name: String?): Boolean = name != null && identifying(merchantTokens(name))
+
     private fun identifying(tokens: List<String>): Boolean {
         val joined = tokens.joinToString("")
         return joined.length >= MIN_NAME_LENGTH && joined.any(Char::isLetter)

@@ -215,3 +215,51 @@ internal fun recurring(
     accountId = accountId,
     anchorDay = anchorDay,
 )
+
+/** Suggestions in memory: the last scan and the dismissed keys, with a record of each dismissal. */
+class FakeSuggestionRepository(
+    scan: dev.antomanc.tameki.core.model.recurring.SuggestionScan? = null,
+) : dev.antomanc.tameki.core.model.repository.RecurringSuggestionRepository {
+    val scan = MutableStateFlow(scan)
+    val dismissed = MutableStateFlow<Set<String>>(emptySet())
+
+    override fun observeScan(): Flow<dev.antomanc.tameki.core.model.recurring.SuggestionScan?> = scan
+    override suspend fun saveScan(scan: dev.antomanc.tameki.core.model.recurring.SuggestionScan) {
+        this.scan.value = scan
+    }
+    override suspend fun clearScan() {
+        scan.value = null
+    }
+    override fun observeDismissed(): Flow<Set<String>> = dismissed
+    override suspend fun dismiss(key: String, on: LocalDate) = dismissed.update { it + key }
+    override suspend fun undismiss(key: String) = dismissed.update { it - key }
+}
+
+/** Counts the scans a screen asked for; it never scans. */
+class FakeSuggestionScans : dev.antomanc.tameki.core.model.recurring.RecurringSuggestionScans {
+    var opened = 0
+    var imported = 0
+    override fun onRecurringOpened() {
+        opened++
+    }
+    override fun onJournalImported() {
+        imported++
+    }
+}
+
+/** A suggestion as the scanner stores it: three monthly charges at a gym, anchored on [anchorDay]. */
+internal fun gymCandidate(
+    nextDate: LocalDate,
+    anchorDay: Int = nextDate.dayOfMonth,
+    key: String = "palestra fitlab|1|3900|EUR",
+    charges: List<LocalDate> = listOf(1L, 2L, 3L).map { nextDate.minusMonths(4 - it) },
+) = dev.antomanc.tameki.core.model.recurring.RecurringCandidate(
+    key = key,
+    name = "Palestra FitLab",
+    amount = dev.antomanc.tameki.core.model.Money(3900, CurrencyCode("EUR")),
+    accountId = 1,
+    categoryId = 7,
+    charges = charges.mapIndexed { i, d -> dev.antomanc.tameki.core.model.recurring.CandidateCharge(i + 1L, d) },
+    nextDate = nextDate,
+    anchorDay = anchorDay,
+)

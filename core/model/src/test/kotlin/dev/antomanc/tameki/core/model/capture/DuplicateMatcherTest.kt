@@ -219,4 +219,14 @@ class DuplicateMatcherTest {
         assertThat(days.start).isEqualTo(LocalDate.of(2026, 11, 16))
         assertThat(days.endInclusive).isEqualTo(LocalDate.of(2026, 11, 20))
     }
+
+    @Test
+    fun identifiesOnlyNamesStrongEnoughToCompare() {
+        assertThat(DuplicateMatcher.identifies("Netflix")).isTrue()
+        assertThat(DuplicateMatcher.identifies("Studio 54")).isTrue()
+        assertThat(DuplicateMatcher.identifies(null)).isFalse()
+        assertThat(DuplicateMatcher.identifies("x")).isFalse()
+        assertThat(DuplicateMatcher.identifies("1234")).isFalse()
+        assertThat(DuplicateMatcher.identifies("S.r.l.")).isFalse()
+    }
 }

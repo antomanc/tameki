@@ -29,14 +29,21 @@ class RecurringEditViewModelTest {
         listOf(Brand("netflix", "Netflix", "#E50914", "streaming", cancelUrl = "https://netflix.example/cancel")),
     )
 
-    private fun viewModel(repository: FakeRecurringRepository, reminders: FakeReminderScheduler = FakeReminderScheduler()) =
+    private fun viewModel(
+        repository: FakeRecurringRepository,
+        reminders: FakeReminderScheduler = FakeReminderScheduler(),
+        suggestions: FakeSuggestionRepository = FakeSuggestionRepository(),
+        accounts: FakeAccountRepository = FakeAccountRepository(),
+        categories: FakeCategoryRepository = FakeCategoryRepository(),
+    ) =
         RecurringEditViewModel(
             recurrings = repository,
-            accounts = FakeAccountRepository(),
-            categories = FakeCategoryRepository(),
+            accounts = accounts,
+            categories = categories,
             settings = FakeSettingsRepository(),
             reminders = reminders,
             catalog = catalog,
+            suggestions = suggestions,
             clock = clock,
         )
 
@@ -395,6 +402,94 @@ class RecurringEditViewModelTest {
         assertThat(stored.nextDate).isEqualTo(finalDay)
         assertThat(stored.finalAmount?.minor).isEqualTo(1_599)
         assertThat(stored.amount.minor).isEqualTo(1_399)
+    }
+
+    @Test
+    fun `a suggestion prefills a new monthly plan and nothing is saved before Save`() = runTest {
+        val repository = FakeRecurringRepository()
+        val candidate = gymCandidate(nextDate = LocalDate.of(2026, 12, 5))
+        val suggestions = FakeSuggestionRepository(
+            dev.antomanc.tameki.core.model.recurring.SuggestionScan(today, 3, listOf(candidate)),
+        )
+        val vm = viewModel(
+            repository,
+            suggestions = suggestions,
+            accounts = FakeAccountRepository(
+                listOf(dev.antomanc.tameki.core.model.entity.Account(1, "Carta", CurrencyCode("EUR"), dev.antomanc.tameki.core.model.entity.AccountType.CARD)),
+            ),
+            categories = FakeCategoryRepository(
+                listOf(dev.antomanc.tameki.core.model.entity.Category(7, "Sport", dev.antomanc.tameki.core.model.entity.CategoryKind.EXPENSE, "sport", 0xFF2E7D4F)),
+            ),
+        )
+
+        vm.prepare(null, fromSuggestion = candidate.key)
+        vm.uiState.test {
+            val form = awaitUntil { !it.loading }
+            assertThat(form.isNew).isTrue()
+            assertThat(form.name).isEqualTo("Palestra FitLab")
+            assertThat(form.amount).isEqualTo(Money(3900, CurrencyCode("EUR")))
+            assertThat(form.cycleEvery).isEqualTo(1)
+            assertThat(form.cycleUnit).isEqualTo(CycleUnit.MONTH)
+            assertThat(form.nextDate).isEqualTo(LocalDate.of(2026, 12, 5))
+            assertThat(form.startDate).isEqualTo(candidate.charges.first().date)
+            assertThat(form.accountId).isEqualTo(1)
+            assertThat(form.categoryId).isEqualTo(7)
+            assertThat(form.anchorDay).isEqualTo(5)
+            assertThat(repository.items.value).isEmpty()
+            assertThat(suggestions.dismissed.value).isEmpty()
+
+            vm.save()
+            awaitUntil { it.saved }
+            cancelAndIgnoreRemainingEvents()
+        }
+        val stored = repository.items.value.single()
+        assertThat(stored.name).isEqualTo("Palestra FitLab")
+        assertThat(stored.anchorDay).isEqualTo(5)
+        // Answered: the card does not offer it again, whatever the plan is called later.
+        assertThat(suggestions.dismissed.value).containsExactly(candidate.key)
+    }
+
+    @Test
+    fun `a month-end suggestion keeps its anchor on the 31st`() = runTest {
+        val repository = FakeRecurringRepository()
+        val candidate = gymCandidate(
+            nextDate = LocalDate.of(2027, 2, 28),
+            anchorDay = 31,
+            charges = listOf(LocalDate.of(2026, 10, 31), LocalDate.of(2026, 11, 30), LocalDate.of(2026, 12, 31)),
+        )
+        val vm = viewModel(
+            repository,
+            suggestions = FakeSuggestionRepository(
+                dev.antomanc.tameki.core.model.recurring.SuggestionScan(today, 3, listOf(candidate)),
+            ),
+        )
+
+        vm.prepare(null, fromSuggestion = candidate.key)
+        vm.uiState.test {
+            awaitUntil { !it.loading }
+            vm.save()
+            awaitUntil { it.saved }
+            cancelAndIgnoreRemainingEvents()
+        }
+        val stored = repository.items.value.single()
+        assertThat(stored.nextDate).isEqualTo(LocalDate.of(2027, 2, 28))
+        assertThat(stored.anchorDay).isEqualTo(31)
+        // Unknown account and category ids are not carried into the form.
+        assertThat(stored.accountId).isNull()
+        assertThat(stored.categoryId).isNull()
+    }
+
+    @Test
+    fun `a suggestion no longer in the scan opens an empty new form`() = runTest {
+        val vm = viewModel(FakeRecurringRepository())
+
+        vm.prepare(null, fromSuggestion = "gone|1|100|EUR")
+        vm.uiState.test {
+            val form = awaitUntil { !it.loading }
+            assertThat(form.name).isEmpty()
+            assertThat(form.nextDate).isEqualTo(today)
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     private suspend fun app.cash.turbine.ReceiveTurbine<RecurringEditUiState>.awaitUntil(

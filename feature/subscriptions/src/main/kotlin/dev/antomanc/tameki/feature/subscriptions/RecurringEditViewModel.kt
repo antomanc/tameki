@@ -16,7 +16,11 @@ import dev.antomanc.tameki.core.model.entity.RecurringStatus
 import dev.antomanc.tameki.core.model.entity.RecurringType
 import dev.antomanc.tameki.core.model.repository.AccountRepository
 import dev.antomanc.tameki.core.model.repository.CategoryRepository
+import dev.antomanc.tameki.core.model.coroutines.runCatchingCancellable
+import dev.antomanc.tameki.core.model.recurring.RecurrenceCalculator
 import dev.antomanc.tameki.core.model.repository.RecurringRepository
+import dev.antomanc.tameki.core.model.repository.RecurringSuggestionRepository
+import dev.antomanc.tameki.core.model.repository.candidate
 import dev.antomanc.tameki.core.model.repository.ReminderScheduler
 import dev.antomanc.tameki.core.model.repository.SettingsRepository
 import java.time.Clock
@@ -77,6 +81,11 @@ data class RecurringEditUiState(
     val categories: List<CategoryOption> = emptyList(),
     val suggestions: List<BrandSuggestion> = emptyList(),
     val today: LocalDate = LocalDate.of(1970, 1, 1),
+    /**
+     * The day of month a new plan is anchored on, when the form knows it better than the next
+     * date does (a suggestion whose charges fall on the 31st, next due on 28 Feb). Null otherwise.
+     */
+    val anchorDay: Int? = null,
 ) {
     val loading: Boolean get() = phase == EditPhase.Loading
     val saved: Boolean get() = phase == EditPhase.Saved
@@ -100,6 +109,7 @@ class RecurringEditViewModel(
     private val settings: SettingsRepository,
     private val reminders: ReminderScheduler,
     private val catalog: BrandCatalog,
+    private val suggestions: RecurringSuggestionRepository,
     private val clock: Clock,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(RecurringEditUiState())
@@ -111,8 +121,14 @@ class RecurringEditViewModel(
     private var shownNext: LocalDate? = null
     private var prepared = false
 
-    /** Loads the form once for [id] (null = new recurring). Safe to call on every composition. */
-    fun prepare(id: Long?) {
+    /** The suggestion this new plan comes from; saving records it so the card does not offer it again. */
+    private var suggestionKey: String? = null
+
+    /**
+     * Loads the form once for [id] (null = new recurring), prefilled from the suggestion
+     * [fromSuggestion] when one is given. Safe to call on every composition.
+     */
+    fun prepare(id: Long?, fromSuggestion: String? = null) {
         if (prepared) return
         prepared = true
         viewModelScope.launch {
@@ -129,7 +145,38 @@ class RecurringEditViewModel(
                 .map { CategoryOption(it.id, it.resolvedName(), it.icon) }
             existing = recurring
             shownNext = recurring?.let { RecurringLifecycle.settle(it, today).nextDate }
-            _uiState.value = if (recurring == null) {
+            val candidate = if (recurring == null && fromSuggestion != null) {
+                runCatchingCancellable { suggestions.candidate(fromSuggestion) }.getOrNull()
+            } else {
+                null
+            }
+            suggestionKey = candidate?.key
+            _uiState.value = if (recurring == null && candidate != null) {
+                // Nothing is written until Save: the form only starts where the journal points.
+                var next = candidate.nextDate
+                while (next.isBefore(today)) next = RecurrenceCalculator.next(next, candidate.cycle, candidate.anchorDay)
+                RecurringEditUiState(
+                    isNew = true,
+                    phase = EditPhase.Editing,
+                    name = candidate.name,
+                    amount = candidate.amount,
+                    cycleEvery = candidate.cycle.every,
+                    cycleUnit = candidate.cycle.unit,
+                    startDate = candidate.charges.first().date,
+                    nextDate = next,
+                    accountId = candidate.accountId.takeIf { id -> accountList.any { it.id == id } },
+                    categoryId = candidate.categoryId?.takeIf { id -> categoryList.any { it.id == id } },
+                    reminderDays = defaultRemindDays,
+                    currency = candidate.amount.currency,
+                    accounts = accountList,
+                    categories = categoryList,
+                    suggestions = catalog.suggest(candidate.name).map {
+                        BrandSuggestion(it.key, it.name, it.accent, it.category)
+                    },
+                    today = today,
+                    anchorDay = candidate.anchorDay,
+                )
+            } else if (recurring == null) {
                 RecurringEditUiState(
                     isNew = true,
                     phase = EditPhase.Editing,
@@ -278,6 +325,9 @@ class RecurringEditViewModel(
                 // and a save that does not pick a new date keeps it (RecurringLifecycle.edit).
                 endsOn = previous?.endsOn,
                 finalAmount = previous?.finalAmount,
+                // A new plan keeps the anchor its suggestion found; edit() drops it when the user
+                // moved the next date off that day.
+                anchorDay = if (previous == null) state.anchorDay else null,
             )
             // The schedule re-anchors on the next date (10th → 25th moves every later renewal),
             // and a running plan's status follows its trial; paused and cancelled plans keep theirs.
@@ -301,6 +351,8 @@ class RecurringEditViewModel(
             }
             val trialEnd = plan.trialEnding
             if (trialEnd != null) reminders.scheduleTrialEnding(id, trialEnd) else reminders.cancelTrialEnding(id)
+            // The plan answers the suggestion, even under a name the matcher would not recognise.
+            suggestionKey?.let { key -> runCatchingCancellable { suggestions.dismiss(key, today) } }
             _uiState.update { it.copy(phase = EditPhase.Saved) }
         }
     }

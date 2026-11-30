@@ -39,7 +39,7 @@ class SubscriptionsViewModelTest {
                 recurring(3, "Stipendio", 215000, today.plusDays(5), type = RecurringType.INCOME),
             ),
         )
-        val viewModel = SubscriptionsViewModel(repository, FakeSettingsRepository(), FakeExchangeRates(), clock)
+        val viewModel = SubscriptionsViewModel(repository, FakeSettingsRepository(), FakeExchangeRates(), FakeSuggestionRepository(), FakeSuggestionScans(), clock)
 
         viewModel.uiState.test {
             val state = loaded()
@@ -61,7 +61,7 @@ class SubscriptionsViewModelTest {
                 recurring(2, "DAZN", 3499, finalDay, worth = Worth.UNUSED).copy(endsOn = finalDay),
             ),
         )
-        val viewModel = SubscriptionsViewModel(repository, FakeSettingsRepository(), FakeExchangeRates(), clock)
+        val viewModel = SubscriptionsViewModel(repository, FakeSettingsRepository(), FakeExchangeRates(), FakeSuggestionRepository(), FakeSuggestionScans(), clock)
 
         viewModel.uiState.test {
             val state = loaded()
@@ -85,7 +85,7 @@ class SubscriptionsViewModelTest {
                 recurring(2, "Netflix", 1399, today.plusDays(1)),
             ),
         )
-        val viewModel = SubscriptionsViewModel(repository, FakeSettingsRepository(), FakeExchangeRates(), clock)
+        val viewModel = SubscriptionsViewModel(repository, FakeSettingsRepository(), FakeExchangeRates(), FakeSuggestionRepository(), FakeSuggestionScans(), clock)
 
         viewModel.uiState.test {
             val state = loaded()
@@ -105,7 +105,7 @@ class SubscriptionsViewModelTest {
                 recurring(2, "Palestra", 3900, today.plusDays(12)),
             ),
         )
-        val viewModel = SubscriptionsViewModel(repository, FakeSettingsRepository(), FakeExchangeRates(), clock)
+        val viewModel = SubscriptionsViewModel(repository, FakeSettingsRepository(), FakeExchangeRates(), FakeSuggestionRepository(), FakeSuggestionScans(), clock)
 
         viewModel.uiState.test {
             loaded()
@@ -128,7 +128,7 @@ class SubscriptionsViewModelTest {
                 recurring(2, "Palestra", 3900, today.plusDays(12)),
             ),
         )
-        val viewModel = SubscriptionsViewModel(repository, FakeSettingsRepository(), FakeExchangeRates(), clock)
+        val viewModel = SubscriptionsViewModel(repository, FakeSettingsRepository(), FakeExchangeRates(), FakeSuggestionRepository(), FakeSuggestionScans(), clock)
 
         viewModel.uiState.test {
             loaded()
@@ -148,7 +148,7 @@ class SubscriptionsViewModelTest {
     @Test
     fun `the yearly toggle swaps the hero total`() = runTest {
         val repository = FakeRecurringRepository(listOf(recurring(1, "Netflix", 1399, today.plusDays(1))))
-        val viewModel = SubscriptionsViewModel(repository, FakeSettingsRepository(), FakeExchangeRates(), clock)
+        val viewModel = SubscriptionsViewModel(repository, FakeSettingsRepository(), FakeExchangeRates(), FakeSuggestionRepository(), FakeSuggestionScans(), clock)
 
         viewModel.uiState.test {
             val monthly = loaded()
@@ -169,7 +169,7 @@ class SubscriptionsViewModelTest {
                 recurring(2, "Palestra", 3900, today.plusDays(4), status = RecurringStatus.PAUSED),
             ),
         )
-        val viewModel = SubscriptionsViewModel(repository, FakeSettingsRepository(), FakeExchangeRates(), clock)
+        val viewModel = SubscriptionsViewModel(repository, FakeSettingsRepository(), FakeExchangeRates(), FakeSuggestionRepository(), FakeSuggestionScans(), clock)
 
         viewModel.uiState.test {
             assertThat(loaded().rows.map { it.name }).containsExactly("Netflix")
@@ -184,7 +184,7 @@ class SubscriptionsViewModelTest {
         val repository = FakeRecurringRepository(
             listOf(recurring(1, "Famiglia", 1999, today.plusDays(1), sharedWith = 2)),
         )
-        val viewModel = SubscriptionsViewModel(repository, FakeSettingsRepository(), FakeExchangeRates(), clock)
+        val viewModel = SubscriptionsViewModel(repository, FakeSettingsRepository(), FakeExchangeRates(), FakeSuggestionRepository(), FakeSuggestionScans(), clock)
 
         viewModel.uiState.test {
             assertThat(loaded().totalMonthly.minor).isEqualTo(1000)
@@ -214,7 +214,7 @@ class SubscriptionsViewModelTest {
                 ),
             ),
         )
-        val viewModel = SubscriptionsViewModel(repository, FakeSettingsRepository(), FakeExchangeRates(), clock)
+        val viewModel = SubscriptionsViewModel(repository, FakeSettingsRepository(), FakeExchangeRates(), FakeSuggestionRepository(), FakeSuggestionScans(), clock)
 
         viewModel.uiState.test {
             assertThat(loaded().canReview).isFalse()
@@ -244,7 +244,7 @@ class SubscriptionsViewModelTest {
                 ),
             ),
         )
-        val viewModel = SubscriptionsViewModel(repository, FakeSettingsRepository(), FakeExchangeRates(), clock)
+        val viewModel = SubscriptionsViewModel(repository, FakeSettingsRepository(), FakeExchangeRates(), FakeSuggestionRepository(), FakeSuggestionScans(), clock)
 
         viewModel.uiState.test {
             assertThat(loaded().canReview).isTrue()
@@ -266,7 +266,7 @@ class SubscriptionsViewModelTest {
                 ),
             ),
         )
-        val viewModel = SubscriptionsViewModel(repository, FakeSettingsRepository(), FakeExchangeRates(), clock)
+        val viewModel = SubscriptionsViewModel(repository, FakeSettingsRepository(), FakeExchangeRates(), FakeSuggestionRepository(), FakeSuggestionScans(), clock)
 
         viewModel.uiState.test {
             val state = loaded()
@@ -274,6 +274,79 @@ class SubscriptionsViewModelTest {
             assertThat(state.totalMonthly.minor).isEqualTo(899)
             assertThat(state.canReview).isTrue()
             assertThat(state.rows.single().flags).contains(RecurringFlag.TRIAL_ENDING)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    private fun scanOf(vararg candidates: dev.antomanc.tameki.core.model.recurring.RecurringCandidate) =
+        dev.antomanc.tameki.core.model.recurring.SuggestionScan(today, 3, candidates.toList())
+
+    @Test
+    fun `opening Recurring asks for a scan`() = runTest {
+        val scans = FakeSuggestionScans()
+        SubscriptionsViewModel(FakeRecurringRepository(), FakeSettingsRepository(), FakeExchangeRates(), FakeSuggestionRepository(), scans, clock)
+
+        assertThat(scans.opened).isEqualTo(1)
+        assertThat(scans.imported).isEqualTo(0)
+    }
+
+    @Test
+    fun `the last scan's candidates show with their charges`() = runTest {
+        val gym = gymCandidate(nextDate = LocalDate.of(2026, 12, 5))
+        val suggestions = FakeSuggestionRepository(scanOf(gym))
+        val viewModel = SubscriptionsViewModel(
+            FakeRecurringRepository(), FakeSettingsRepository(), FakeExchangeRates(), suggestions, FakeSuggestionScans(), clock,
+        )
+
+        viewModel.uiState.test {
+            val shown = loaded().suggestions.single()
+            assertThat(shown.key).isEqualTo(gym.key)
+            assertThat(shown.name).isEqualTo("Palestra FitLab")
+            assertThat(shown.amount.minor).isEqualTo(3900)
+            assertThat(shown.charges).isEqualTo(gym.charges.map { it.date })
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a plan saved for the merchant hides its suggestion at once`() = runTest {
+        val repository = FakeRecurringRepository()
+        val suggestions = FakeSuggestionRepository(scanOf(gymCandidate(nextDate = LocalDate.of(2026, 12, 5))))
+        val viewModel = SubscriptionsViewModel(
+            repository, FakeSettingsRepository(), FakeExchangeRates(), suggestions, FakeSuggestionScans(), clock,
+        )
+
+        viewModel.uiState.test {
+            assertThat(loaded().suggestions).hasSize(1)
+            repository.upsert(recurring(0, "PALESTRA FITLAB", 3900, LocalDate.of(2026, 12, 5)))
+            var state = awaitItem()
+            while (state.suggestions.isNotEmpty()) state = awaitItem()
+            assertThat(state.rows.map { it.name }).containsExactly("PALESTRA FITLAB")
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `ignoring a suggestion hides it and Undo brings it back`() = runTest {
+        val gym = gymCandidate(nextDate = LocalDate.of(2026, 12, 5))
+        val suggestions = FakeSuggestionRepository(scanOf(gym))
+        val viewModel = SubscriptionsViewModel(
+            FakeRecurringRepository(), FakeSettingsRepository(), FakeExchangeRates(), suggestions, FakeSuggestionScans(), clock,
+        )
+
+        viewModel.uiState.test {
+            assertThat(loaded().suggestions).hasSize(1)
+
+            viewModel.dismissSuggestion(gym.key)
+            var state = awaitItem()
+            while (state.suggestions.isNotEmpty()) state = awaitItem()
+            assertThat(suggestions.dismissed.value).containsExactly(gym.key)
+            val token = state.dismissToken
+            assertThat(token).isNotNull()
+
+            viewModel.undoDismiss(requireNotNull(token))
+            while (state.suggestions.isEmpty() || state.dismissToken != null) state = awaitItem()
+            assertThat(suggestions.dismissed.value).isEmpty()
             cancelAndIgnoreRemainingEvents()
         }
     }

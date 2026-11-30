@@ -24,7 +24,11 @@ import dev.antomanc.tameki.core.model.money.sumConverting
 import dev.antomanc.tameki.core.model.money.toBaseOrNull
 import dev.antomanc.tameki.core.model.recurring.CostNormalizer
 import dev.antomanc.tameki.core.model.recurring.SubscriptionReview
+import dev.antomanc.tameki.core.model.recurring.RecurringDetector
+import dev.antomanc.tameki.core.model.recurring.RecurringSuggestionScans
+import dev.antomanc.tameki.core.model.recurring.SuggestionScan
 import dev.antomanc.tameki.core.model.repository.RecurringRepository
+import dev.antomanc.tameki.core.model.repository.RecurringSuggestionRepository
 import dev.antomanc.tameki.core.model.repository.SettingsRepository
 import dev.antomanc.tameki.core.ui.components.RecurringFlag
 import java.time.Clock
@@ -74,6 +78,17 @@ data class RecurringRowUi(
 )
 
 /**
+ * A monthly payment the journal suggests: what the «Possible recurring» card shows. [charges] are
+ * the dates of the charges that justify it, oldest first.
+ */
+data class SuggestionUi(
+    val key: String,
+    val name: String,
+    val amount: Money,
+    val charges: List<LocalDate>,
+)
+
+/**
  * The whole Recurring tab in one immutable value: the hero total (monthly or yearly), the counts
  * per type, the 30-day strip, the filters and the rows sorted by next charge.
  */
@@ -94,6 +109,10 @@ data class SubscriptionsUiState(
     val isEmpty: Boolean = false,
     val canReview: Boolean = false,
     val unconverted: List<Money> = emptyList(),
+    /** Monthly payments found in the journal that no plan covers yet, newest first. */
+    val suggestions: List<SuggestionUi> = emptyList(),
+    /** Raised by each dismissal so its Undo snackbar shows once; null when none is pending. */
+    val dismissToken: Long? = null,
 ) {
     /** The figure the hero shows for the current [period]. */
     val total: Money get() = if (period == CostPeriod.YEAR) totalYearly else totalMonthly
@@ -109,8 +128,16 @@ class SubscriptionsViewModel(
     private val recurrings: RecurringRepository,
     settings: SettingsRepository,
     private val exchangeRates: ExchangeRates,
+    private val suggestions: RecurringSuggestionRepository,
+    suggestionScans: RecurringSuggestionScans,
     private val clock: Clock,
 ) : ViewModel() {
+    /** A dismissal the snackbar can still undo. */
+    private data class PendingDismiss(val token: Long, val key: String)
+
+    private val pendingDismiss = MutableStateFlow<PendingDismiss?>(null)
+    private var nextToken = 0L
+
     private data class Filters(
         val period: CostPeriod = CostPeriod.MONTH,
         val type: RecurringType? = null,
@@ -120,20 +147,56 @@ class SubscriptionsViewModel(
 
     private val filters = MutableStateFlow(Filters())
 
+    init {
+        // Opening Recurring is what starts detection; the scanner decides whether one is due.
+        suggestionScans.onRecurringOpened()
+    }
+
+    private val suggestionInputs = combine(
+        suggestions.observeScan(),
+        suggestions.observeDismissed(),
+        pendingDismiss,
+    ) { scan, dismissed, pending -> Triple(scan, dismissed, pending) }
+
     // Rates load in the background when a conversion needs them; the list re-runs when they land.
     val uiState: StateFlow<SubscriptionsUiState> = combine(
         recurrings.observeAll(),
         exchangeRates.baseWithRateUpdates(settings.observeBaseCurrency()),
         filters,
-    ) { all, currency, filter ->
-        Triple(all, currency, filter)
-    }.mapLatest { (all, currency, filter) ->
-        build(all, currency, filter)
+        suggestionInputs,
+    ) { all, currency, filter, (scan, dismissed, pending) ->
+        Inputs(all, currency, filter, scan, dismissed, pending)
+    }.mapLatest { input ->
+        val today = LocalDate.now(clock)
+        val found = RecurringDetector.visible(input.scan?.candidates.orEmpty(), input.all, input.dismissed, today)
+        build(input.all, input.currency, input.filter).copy(
+            suggestions = found.map { c -> SuggestionUi(c.key, c.name, c.amount, c.charges.map { it.date }) },
+            dismissToken = input.pending?.token,
+        )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = SubscriptionsUiState(),
     )
+
+    /** «Ignore» on a suggestion: hidden for good, unless the same merchant shows a new pattern. */
+    fun dismissSuggestion(key: String) {
+        val token = ++nextToken
+        pendingDismiss.value = PendingDismiss(token, key)
+        viewModelScope.launch {
+            runCatchingCancellable { suggestions.dismiss(key, LocalDate.now(clock)) }
+        }
+    }
+
+    fun undoDismiss(token: Long) {
+        val pending = pendingDismiss.value?.takeIf { it.token == token } ?: return
+        pendingDismiss.value = null
+        viewModelScope.launch { runCatchingCancellable { suggestions.undismiss(pending.key) } }
+    }
+
+    fun acknowledgeDismiss(token: Long) {
+        pendingDismiss.update { if (it?.token == token) null else it }
+    }
 
     fun togglePeriod() = filters.update {
         it.copy(period = if (it.period == CostPeriod.MONTH) CostPeriod.YEAR else CostPeriod.MONTH)
@@ -287,6 +350,15 @@ class SubscriptionsViewModel(
         val age = ChronoUnit.DAYS.between(latest.since, today)
         return age in 0..90
     }
+
+    private data class Inputs(
+        val all: List<Recurring>,
+        val currency: CurrencyCode,
+        val filter: Filters,
+        val scan: SuggestionScan?,
+        val dismissed: Set<String>,
+        val pending: PendingDismiss?,
+    )
 
     private companion object {
         const val StripDays = 30

@@ -47,9 +47,12 @@ data object NewRecurringRoute
 @Serializable
 data class RecurringDetailRoute(val id: Long)
 
-/** [id] null means create. */
+/**
+ * [id] null means create. [fromSuggestion] is a `RecurringCandidate.key` whose charges prefill a
+ * new plan (the «Possible recurring» card).
+ */
 @Serializable
-data class EditRecurringRoute(val id: Long? = null)
+data class EditRecurringRoute(val id: Long? = null, val fromSuggestion: String? = null)
 
 @Serializable
 data object SubscriptionsReviewRoute

@@ -14,6 +14,8 @@ import dev.antomanc.tameki.core.model.entity.Transaction
 import dev.antomanc.tameki.core.model.entity.TransactionKind
 import dev.antomanc.tameki.core.model.entity.TransactionSource
 import dev.antomanc.tameki.core.model.insight.InsightRules
+import dev.antomanc.tameki.core.model.recurring.RecurringCandidate
+import dev.antomanc.tameki.core.model.recurring.SuggestionScan
 import dev.antomanc.tameki.core.model.refund.RefundProblem
 import dev.antomanc.tameki.core.model.refund.RefundRules
 import java.time.Instant
@@ -67,6 +69,19 @@ data class DayTotal(
 
 interface TransactionRepository {
     fun observe(filter: TransactionFilter = TransactionFilter()): Flow<List<Transaction>>
+
+    /**
+     * Expenses on or after [from] that recurring detection reads: with a merchant, not logged by a
+     * plan, no transfer, splits and tags left out. Room selects them in SQL; the default serves
+     * test doubles.
+     */
+    suspend fun merchantExpensesSince(from: LocalDate): List<Transaction> =
+        observe(TransactionFilter(from = from)).first().filter {
+            it.kind == TransactionKind.EXPENSE && it.toAccountId == null && it.recurringId == null && it.merchant != null
+        }
+
+    /** The newest movement's id, 0 for an empty journal: how a scan tells new movements arrived. */
+    suspend fun latestId(): Long = observe().first().maxOfOrNull { it.id } ?: 0L
 
     /**
      * How many stored transfers break the transfer rule. Room counts them in SQL; the default
@@ -192,6 +207,29 @@ interface RecurringRepository {
     suspend fun upsert(recurring: Recurring): Long
     suspend fun delete(id: Long)
 }
+
+/**
+ * What recurring detection remembers: the last scan's candidates (a cache, rebuilt by the next
+ * scan) and the patterns the user dismissed or turned into a plan (user data, kept in backups).
+ */
+interface RecurringSuggestionRepository {
+    fun observeScan(): Flow<SuggestionScan?>
+    suspend fun saveScan(scan: SuggestionScan)
+
+    /** Forgets the cached scan, so the next opening of Recurring scans again (after a restore). */
+    suspend fun clearScan()
+
+    /** Keys ([RecurringCandidate.key]) the user dismissed or created a plan from. */
+    fun observeDismissed(): Flow<Set<String>>
+    suspend fun dismiss(key: String, on: LocalDate)
+
+    /** Undo of [dismiss]. */
+    suspend fun undismiss(key: String)
+}
+
+/** The candidate [key] from the last scan, or null. */
+suspend fun RecurringSuggestionRepository.candidate(key: String): RecurringCandidate? =
+    observeScan().first()?.candidates?.firstOrNull { it.key == key }
 
 interface BudgetRepository {
     fun observeAll(): Flow<List<Budget>>

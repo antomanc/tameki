@@ -102,6 +102,11 @@ class TransactionRepositoryImpl(
         }
     }
 
+    override suspend fun merchantExpensesSince(from: java.time.LocalDate): List<Transaction> =
+        dao.merchantExpensesSince(from.atStartOfDay()).map { it.toDomain() }
+
+    override suspend fun latestId(): Long = dao.latestId()
+
     override suspend fun get(id: Long): Transaction? {
         val entity = dao.get(id) ?: return null
         return entity.toDomain(dao.splitsFor(id), dao.tagsFor(id))

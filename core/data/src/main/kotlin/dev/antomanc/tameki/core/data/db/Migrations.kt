@@ -146,3 +146,16 @@ val MIGRATION_6_7 = object : Migration(6, 7) {
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_refundOf` ON `transactions` (`refundOf`)")
     }
 }
+
+/**
+ * v8 remembers the recurring payment suggestions the user dismissed or created a plan from.
+ * Nothing was dismissed before, so the table starts empty.
+ */
+val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `recurring_suggestion_dismissals` " +
+                "(`key` TEXT NOT NULL, `dismissedOn` TEXT NOT NULL, PRIMARY KEY(`key`))",
+        )
+    }
+}

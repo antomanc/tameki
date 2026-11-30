@@ -38,7 +38,14 @@ import dev.antomanc.tameki.core.model.repository.RecurringRepository
 import dev.antomanc.tameki.core.model.repository.ReminderScheduler
 import dev.antomanc.tameki.core.model.repository.SettingsRepository
 import dev.antomanc.tameki.core.model.repository.TransactionRepository
+import dev.antomanc.tameki.core.data.repository.RecurringSuggestionRepositoryImpl
+import dev.antomanc.tameki.core.model.recurring.RecurringSuggestionScanner
+import dev.antomanc.tameki.core.model.recurring.RecurringSuggestionScans
+import dev.antomanc.tameki.core.model.repository.RecurringSuggestionRepository
 import java.time.Clock
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import org.koin.android.ext.koin.androidContext
 import org.koin.androidx.workmanager.dsl.workerOf
 import org.koin.core.module.dsl.singleOf
@@ -76,11 +83,24 @@ val dataModule = module {
     single<InboxLedger> { RoomInboxLedger(get(), get()) }
     single { SettingsRepositoryImpl(androidContext()) } bind SettingsRepository::class
     single<InsightSnoozeRepository> { InsightSnoozeRepositoryImpl(androidContext()) }
+    single<RecurringSuggestionRepository> {
+        RecurringSuggestionRepositoryImpl(androidContext(), get<TamekiDatabase>().suggestionDismissalDao())
+    }
+    single {
+        RecurringSuggestionScanner(
+            transactions = get(),
+            recurrings = get(),
+            suggestions = get(),
+            clock = get(),
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            dispatcher = Dispatchers.Default,
+        )
+    } bind RecurringSuggestionScans::class
 
     single { FrankfurterExchangeRates(get(), clock = get()) } bind ExchangeRates::class
     single<BackupPasswordStore> { KeystoreBackupPasswordStore(androidContext()) }
     single<BackupService> {
-        BackupServiceImpl(androidContext(), get(), get(), get())
+        BackupServiceImpl(androidContext(), get(), get(), get(), suggestions = get())
     }
     single<CsvService> { CsvServiceImpl(get(), get(), get(), get(), get()) }
     single { ReminderSchedulerImpl(androidContext()) } bind ReminderScheduler::class

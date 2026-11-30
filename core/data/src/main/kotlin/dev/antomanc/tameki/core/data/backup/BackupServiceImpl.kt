@@ -18,6 +18,7 @@ import dev.antomanc.tameki.core.data.db.entity.PricePointEntity
 import dev.antomanc.tameki.core.data.db.entity.ReceiptEntity
 import dev.antomanc.tameki.core.data.db.entity.ReceiptItemEntity
 import dev.antomanc.tameki.core.data.db.entity.RecurringEntity
+import dev.antomanc.tameki.core.data.db.entity.SuggestionDismissalEntity
 import dev.antomanc.tameki.core.data.db.entity.TransactionEntity
 import dev.antomanc.tameki.core.data.db.entity.TransactionSplitEntity
 import dev.antomanc.tameki.core.data.db.entity.TransactionTagEntity
@@ -27,6 +28,7 @@ import dev.antomanc.tameki.core.model.entity.Category
 import dev.antomanc.tameki.core.model.recurring.RecurrenceCalculator
 import dev.antomanc.tameki.core.model.repository.BackupPasswordStore
 import dev.antomanc.tameki.core.model.repository.BackupService
+import dev.antomanc.tameki.core.model.repository.RecurringSuggestionRepository
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -50,6 +52,8 @@ class BackupServiceImpl(
     private val settings: SettingsRepositoryImpl,
     private val passwordStore: BackupPasswordStore,
     private val workManager: WorkManager = WorkManager.getInstance(context),
+    /** Its cached scan describes the journal being replaced: a restore drops it. */
+    private val suggestions: RecurringSuggestionRepository? = null,
 ) : BackupService {
     private companion object {
         const val PRE_RESTORE_DIR = "pre-restore"
@@ -92,6 +96,11 @@ class BackupServiceImpl(
             }
             commitStagedImages(stagedPaths)
             verifyRestored(envelope)
+            // The cached candidates point at movements of the old journal: the next opening of
+            // Recurring scans the restored one instead. A cache that cannot be cleared must not
+            // roll back a restore that succeeded.
+            runCatchingCancellable { suggestions?.clearScan() }
+            Unit
         } catch (t: Throwable) {
             snapshot?.let { rollbackFrom(it, password) }
             throw t
@@ -310,6 +319,9 @@ class BackupServiceImpl(
             goals = goals,
             inbox = inbox,
             exchangeRates = rates,
+            suggestionDismissals = db.suggestionDismissalDao().getAll().map {
+                SuggestionDismissalDto(it.key, it.dismissedOn.toString())
+            },
         )
     }
 
@@ -378,6 +390,7 @@ class BackupServiceImpl(
         db.categoryDao().deleteAll()
         db.accountDao().deleteAll()
         db.exchangeRateDao().deleteAll()
+        db.suggestionDismissalDao().deleteAll()
     }
 
     /**
@@ -539,6 +552,11 @@ class BackupServiceImpl(
                     item.id, item.draftJson, item.origin, item.rawText,
                     Instant.parse(item.receivedAt), item.status, item.transactionId?.takeIf { it in importedIds },
                 ),
+            )
+        }
+        for (dismissal in envelope.suggestionDismissals) {
+            db.suggestionDismissalDao().upsert(
+                SuggestionDismissalEntity(dismissal.key, LocalDate.parse(dismissal.dismissedOn)),
             )
         }
         for (rate in envelope.exchangeRates) {

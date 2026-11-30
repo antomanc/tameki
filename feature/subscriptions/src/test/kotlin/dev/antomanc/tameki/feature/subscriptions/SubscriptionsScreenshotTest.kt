@@ -47,6 +47,7 @@ class SubscriptionsScreenshotTest {
     private fun captureAll(prefix: String, dark: Boolean, fontScale: Float) {
         val screens = listOf<Pair<String, @Composable () -> Unit>>(
             "list" to { SubscriptionsScreenSample() },
+            "list_suggestions" to { SubscriptionsScreenSample(sampleSubscriptionsStateWithSuggestions()) },
             "list_status" to { SubscriptionsScreenSample(sampleSubscriptionsStatePaused()) },
             "list_partial" to {
                 SubscriptionsScreenSample(

@@ -191,4 +191,14 @@
         <item quantity="one">Final charge %d day late</item>
         <item quantity="other">Final charge %d days late</item>
     </plurals>
+    <string name="subs_suggestions_title">Possible recurring</string>
+    <string name="subs_suggestion_add">Add</string>
+    <string name="subs_suggestion_dismiss">Ignore</string>
+    <string name="subs_suggestion_dismissed">Suggestion hidden</string>
+    <string name="subs_suggestion_undo">Undo</string>
+    <string name="subs_suggestion_monthly">%1$s a month</string>
+    <plurals name="subs_suggestion_charges">
+        <item quantity="one">%1$d charge: %2$s</item>
+        <item quantity="other">%1$d charges: %2$s</item>
+    </plurals>
 </resources>

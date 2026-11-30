@@ -155,6 +155,30 @@ class MigrationTest {
         }
     }
 
+    @Test fun v7To8StartsWithNoDismissedSuggestionAndKeepsTheJournal() = runTest {
+        createFromSchema(version = 7) { db ->
+            db.execSQL(
+                "INSERT INTO transactions (id, kind, amountMinor, currency, accountId, merchant, occurredAt, source) " +
+                    "VALUES (1, 'EXPENSE', 3900, 'EUR', 1, 'Palestra', '2026-10-05T08:00', 'MANUAL')",
+            )
+        }
+
+        val db = TamekiDatabase.build(context, name = name)
+        try {
+            assertThat(db.transactionDao().getAll().map { it.id }).containsExactly(1L)
+            assertThat(db.suggestionDismissalDao().getAll()).isEmpty()
+            db.suggestionDismissalDao().upsert(
+                dev.antomanc.tameki.core.data.db.entity.SuggestionDismissalEntity(
+                    "palestra|1|3900|EUR",
+                    java.time.LocalDate.of(2026, 11, 20),
+                ),
+            )
+            assertThat(db.suggestionDismissalDao().getAll().single().key).isEqualTo("palestra|1|3900|EUR")
+        } finally {
+            db.close()
+        }
+    }
+
     private fun pricePointInsert(id: Long, since: String, minor: Long) =
         "INSERT INTO recurring_price_points (recurringId, since, amountMinor, currency) " +
             "VALUES ($id, '$since', $minor, 'EUR')"

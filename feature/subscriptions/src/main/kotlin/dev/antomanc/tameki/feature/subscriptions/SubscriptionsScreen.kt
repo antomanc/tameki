@@ -40,6 +40,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
+import dev.antomanc.tameki.core.ui.components.OneShotSnackbar
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -96,10 +98,23 @@ fun SubscriptionsRoute(
     onAddRecurring: () -> Unit,
     onReviewSubscriptions: () -> Unit,
     modifier: Modifier = Modifier,
+    onCreateFromSuggestion: (String) -> Unit = {},
+    snackbarHostState: SnackbarHostState? = null,
     viewModel: SubscriptionsViewModel = koinViewModel(),
     catalog: BrandCatalog = koinInject(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    if (snackbarHostState != null) {
+        // Ignoring a suggestion is for good: the snackbar is the way back from a stray tap.
+        OneShotSnackbar(
+            token = state.dismissToken,
+            host = snackbarHostState,
+            message = stringResource(R.string.subs_suggestion_dismissed),
+            actionLabel = stringResource(R.string.subs_suggestion_undo),
+            onAction = viewModel::undoDismiss,
+            onResolved = viewModel::acknowledgeDismiss,
+        )
+    }
     SubscriptionsScreen(
         state = state,
         catalog = catalog,
@@ -112,6 +127,8 @@ fun SubscriptionsRoute(
         onOpenSubscription = onOpenSubscription,
         onAddRecurring = onAddRecurring,
         onReview = onReviewSubscriptions,
+        onAddSuggestion = onCreateFromSuggestion,
+        onDismissSuggestion = viewModel::dismissSuggestion,
         modifier = modifier,
     )
 }
@@ -137,6 +154,8 @@ fun SubscriptionsScreen(
     onAddRecurring: () -> Unit,
     onReview: () -> Unit,
     modifier: Modifier = Modifier,
+    onAddSuggestion: (String) -> Unit = {},
+    onDismissSuggestion: (String) -> Unit = {},
 ) {
     val spacing = MaterialTheme.spacing
     val formatter = rememberMoneyFormatter(baseCurrency = state.currency)
@@ -293,6 +312,17 @@ fun SubscriptionsScreen(
                     ) {
                         Text(stringResource(R.string.subs_review))
                     }
+                }
+            }
+
+            if (state.suggestions.isNotEmpty()) {
+                item(key = "suggestions") {
+                    SuggestionsCard(
+                        suggestions = state.suggestions,
+                        onAdd = onAddSuggestion,
+                        onDismiss = onDismissSuggestion,
+                        modifier = Modifier.animateItem().padding(top = spacing.group),
+                    )
                 }
             }
 
@@ -635,6 +665,27 @@ internal fun sampleSubscriptionsState(today: LocalDate = LocalDate.of(2026, 11, 
             RecurringRowUi(7, "McFit", "mcfit", money(3900), money(46800), Cycle(1, CycleUnit.MONTH), today.plusDays(24), RecurringType.SUBSCRIPTION, RecurringStatus.ACTIVE, null, setOf(RecurringFlag.UNUSED)),
         ),
         canReview = true,
+    )
+}
+
+/** The sample with two suggestions from the journal, for the «Possible recurring» card. */
+internal fun sampleSubscriptionsStateWithSuggestions(today: LocalDate = LocalDate.of(2026, 11, 18)): SubscriptionsUiState {
+    val eur = CurrencyCode("EUR")
+    return sampleSubscriptionsState(today).copy(
+        suggestions = listOf(
+            SuggestionUi(
+                key = "palestra fitlab|1|3900|EUR",
+                name = "Palestra FitLab",
+                amount = Money(3900, eur),
+                charges = listOf(LocalDate.of(2026, 9, 5), LocalDate.of(2026, 10, 5), LocalDate.of(2026, 11, 5)),
+            ),
+            SuggestionUi(
+                key = "icloud|1|299|EUR",
+                name = "iCloud+ storage plan for the family",
+                amount = Money(299, eur),
+                charges = (6..11).map { LocalDate.of(2026, it, 30.coerceAtMost(LocalDate.of(2026, it, 1).lengthOfMonth())) },
+            ),
+        ),
     )
 }
 
