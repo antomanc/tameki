@@ -48,7 +48,7 @@
     <string name="activity_date_set">Aceptar</string>
     <string name="activity_date_cancel">Cancelar</string>
     <string name="activity_chip_account">Cuenta</string>
-    <string name="activity_chip_to_account">A</string>
+    <string name="activity_chip_to_account">Destino</string>
     <string name="activity_chip_note">Nota</string>
     <string name="activity_chip_receipt">Recibo</string>
     <string name="activity_close">Cerrar</string>
@@ -58,7 +58,7 @@
     <string name="activity_receipt_remove">Quitar recibo</string>
     <string name="activity_save">Guardar</string>
     <string name="activity_saved_splits_scaled">Guardado · se ajustaron los montos divididos</string>
-    <string name="activity_saved_splits_dropped">Guardado · se quitó la división con el tipo anterior</string>
+    <string name="activity_saved_splits_dropped">Guardado · se quitó la división al cambiar el tipo</string>
     <plurals name="activity_split_note">
         <item quantity="one">Dividido en %1$d categoría · al cambiar el monto se ajusta</item>
         <item quantity="other">Dividido en %1$d categorías · al cambiar el monto se ajustan</item>

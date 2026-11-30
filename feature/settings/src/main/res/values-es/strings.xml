@@ -32,13 +32,12 @@
     <string name="settings_lang_sr">Српски</string>
     <string name="settings_lang_hr">Hrvatski</string>
     <string name="settings_lang_es">Español</string>
-    <string name="settings_lang_es">Español</string>
     <string name="settings_lang_system">Sistema</string>
     <string name="settings_biometric_lock">Bloquear con huella</string>
-    <string name="settings_biometric_on">Bloquear con huella · Sí</string>
-    <string name="settings_biometric_off">Bloquear con huella · No</string>
-    <string name="settings_active">Sí</string>
-    <string name="settings_inactive">No</string>
+    <string name="settings_biometric_on">Bloquear con huella · Activado</string>
+    <string name="settings_biometric_off">Bloquear con huella · Desactivado</string>
+    <string name="settings_active">Activado</string>
+    <string name="settings_inactive">Desactivado</string>
     <string name="settings_renewal_reminders">Recordatorios de renovación</string>
     <string name="settings_remind_days">Días antes</string>
     <string name="settings_request_notifications">Permitir notificaciones</string>
@@ -146,7 +145,7 @@
     <string name="settings_export_failed">No se pudo exportar</string>
     <string name="settings_accounts">Cuentas</string>
     <string name="settings_categories">Categorías</string>
-    <string name="settings_silent_saves">Permitir guardados silenciosos</string>
+    <string name="settings_silent_saves">Permitir guardar sin confirmar</string>
     <string name="settings_automation_docs">Documentación de automatizaciones</string>
     <string name="settings_about_value">Acerca de · v%1$s</string>
     <string name="settings_version">Versión %1$s</string>

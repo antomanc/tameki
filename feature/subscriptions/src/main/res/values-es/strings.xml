@@ -26,7 +26,7 @@
     <string name="subs_filter_active">Activos</string>
     <string name="subs_filter_paused">En pausa</string>
     <string name="subs_state_paused">En pausa</string>
-    <string name="subs_state_cancelled">Cancelado</string>
+    <string name="subs_state_cancelled">Cancelada</string>
     <string name="subs_filter_cancelled">Cancelados</string>
     <string name="subs_status_menu">Estado</string>
     <string name="subs_detail_menu">Más acciones</string>
@@ -131,7 +131,7 @@
     <string name="subs_worth">¿Vale la pena?</string>
     <string name="subs_worth_love">Vale la pena</string>
     <string name="subs_worth_ok">Está bien</string>
-    <string name="subs_worth_rarely">Poco usada</string>
+    <string name="subs_worth_rarely">Casi no se usa</string>
     <string name="subs_worth_unused">Sin usar</string>
     <string name="subs_worth_unrated">Sin valorar</string>
     <string name="subs_status_active">Activa</string>

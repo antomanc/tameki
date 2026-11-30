@@ -17,7 +17,7 @@
     <!-- Insight cards -->
     <string name="insights_card_unused_rarely">%1$s casi no se usa</string>
     <string name="insights_card_unused_never">%1$s no se usa</string>
-    <string name="insights_card_overlap">Dos suscripciones se repiten</string>
+    <string name="insights_card_overlap">Dos suscripciones se solapan</string>
     <string name="insights_card_overlap_body">Las dos son de %1$s.</string>
     <string name="insights_card_annual">Pasa %1$s al plan anual</string>
     <string name="insights_card_annual_body">El plan anual es un %1$d%% más barato.</string>

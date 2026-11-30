@@ -3,8 +3,8 @@
     <string name="ai_title">IA</string>
     <string name="ai_navigate_up">Volver</string>
     <string name="ai_fact">Usa tu chatbot. Sin clave de API: nada sale del teléfono sin tu permiso.</string>
-    <string name="ai_copy_prompt">Copiar prompt</string>
-    <string name="ai_prompt_copied">Prompt copiado</string>
+    <string name="ai_copy_prompt">Copiar instrucciones</string>
+    <string name="ai_prompt_copied">Instrucciones copiadas</string>
     <string name="ai_open_chatbot">Abrir %1$s</string>
     <string name="ai_choose_chatbot">Abrir en</string>
     <string name="ai_prompt_receipt">Leer un recibo</string>

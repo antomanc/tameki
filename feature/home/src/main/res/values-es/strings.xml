@@ -22,7 +22,7 @@
     <string name="home_insight_marked_unused">Marcada sin usar</string>
     <string name="home_insight_rarely_used">Poco usada</string>
     <string name="home_insight_low_value">Poco valor</string>
-    <string name="home_insight_overlap">Duplicada en %1$s</string>
+    <string name="home_insight_overlap">Solapadas en %1$s</string>
     <plurals name="home_insight_active_count">
         <item quantity="one">%d activa</item>
         <item quantity="other">%d activas</item>

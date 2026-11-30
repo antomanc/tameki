@@ -30,7 +30,7 @@
     <string name="app_onboarding_tagline">Gastos y suscripciones a la vista. Para ahorrar de verdad.</string>
     <string name="app_onboarding_fact_spend">Mira cuánto puedes gastar todavía</string>
     <string name="app_onboarding_fact_save">Descubre dónde puedes ahorrar</string>
-    <string name="app_onboarding_fact_private">Se queda en tu teléfono, sin cuenta</string>
+    <string name="app_onboarding_fact_private">Se queda en tu teléfono, sin registro</string>
     <string name="app_onboarding_currency">¿Qué moneda usas?</string>
     <string name="app_onboarding_currency_search">Buscar monedas</string>
     <string name="app_onboarding_accounts">¿Dónde tienes tu dinero?</string>
