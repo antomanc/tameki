@@ -105,6 +105,26 @@ class AiExchangeFormatTest {
     }
 
     @Test
+    fun decimalJsonNumberCannotBeMistakenForGroupedYen() {
+        val result = AiExchangeFormat.parse(
+            """{"tameki":1,"transactions":[{"amount":1.234,"currency":"JPY"}]}""",
+            clock = clock,
+        )
+        assertThat(result.transactions.single().amount).isNull()
+        assertThat(result.problems.single().path).isEqualTo("transactions[0].amount")
+    }
+
+    @Test
+    fun parsesScientificNotationAsWritten() {
+        val result = AiExchangeFormat.parse(
+            """{"tameki":1,"transactions":[{"amount":1.999e1,"currency":"EUR"}]}""",
+            clock = clock,
+        )
+        assertThat(result.transactions.single().amount?.minor).isEqualTo(1999L)
+        assertThat(result.problems).isEmpty()
+    }
+
+    @Test
     fun transferReadsItsDestinationAccount() {
         val result = AiExchangeFormat.parse(
             """{"tameki":1,"transactions":[{"amount":"50","kind":"transfer","account":"Card","to_account":"Bank"}]}""",
@@ -142,5 +162,123 @@ class AiExchangeFormatTest {
         val fromModule = Path.of("").toAbsolutePath().resolve("../..").normalize()
         if (Files.exists(fromModule.resolve("docs/ai-format.md"))) return fromModule
         return Path.of("../..").toAbsolutePath().normalize()
+    }
+
+    private fun amountOf(amount: String, currency: String): AiImportResult = AiExchangeFormat.parse(
+        """{"tameki":1,"transactions":[{"amount":$amount,"currency":"$currency"}]}""",
+        clock = clock,
+    )
+
+    private fun minorOf(amount: String, currency: String): Long? =
+        amountOf(amount, currency).transactions.single().amount?.minor
+
+    @Test
+    fun theSameEuroAmountInEveryWrittenForm() {
+        for (written in listOf("\"12.34\"", "12.34", "\"12,34\"", "\"12.340000\"", "12.340", "1.234e1")) {
+            assertThat(minorOf(written, "EUR")).isEqualTo(1234L)
+        }
+        assertThat(minorOf("\"1.234,56\"", "EUR")).isEqualTo(123_456L)
+        assertThat(minorOf("\"1,234.56\"", "EUR")).isEqualTo(123_456L)
+    }
+
+    @Test
+    fun zeroAndThreeDecimalCurrencies() {
+        assertThat(minorOf("1234", "JPY")).isEqualTo(1234L)
+        assertThat(minorOf("\"1234\"", "JPY")).isEqualTo(1234L)
+        assertThat(minorOf("1.234", "KWD")).isEqualTo(1234L)
+        assertThat(minorOf("\"1.234\"", "KWD")).isEqualTo(1234L)
+    }
+
+    @Test
+    fun tooManyDecimalsIsRejectedWithItsOwnProblem() {
+        for ((amount, currency) in listOf("1.234" to "JPY", "12.345" to "EUR", "\"12.3456\"" to "EUR", "1.2345" to "KWD")) {
+            val result = amountOf(amount, currency)
+            assertThat(result.transactions.single().amount).isNull()
+            val problem = result.problems.single()
+            assertThat(problem.code).isEqualTo(ProblemCode.AMOUNT_TOO_PRECISE)
+            assertThat(problem.path).isEqualTo("transactions[0].amount")
+            assertThat(problem.arg).isEqualTo(amount.trim('"'))
+        }
+    }
+
+    @Test
+    fun ambiguousSeparatorIsAProblemNotAGuess() {
+        for (amount in listOf("\"1.234\"", "\"1,234\"", "\"12.345\"")) {
+            val result = amountOf(amount, "EUR")
+            assertThat(result.transactions.single().amount).isNull()
+            assertThat(result.problems.single().code).isEqualTo(ProblemCode.CANNOT_PARSE_AMOUNT)
+        }
+        assertThat(minorOf("\"1.234\"", "JPY")).isEqualTo(1234L)
+    }
+
+    @Test
+    fun hugeAmountsAreAnExplicitProblem() {
+        for (amount in listOf("1e30", "9223372036854775807", "\"99999999999999999999.99\"", "1e999999999")) {
+            val result = amountOf(amount, "EUR")
+            assertThat(result.transactions.single().amount).isNull()
+            assertThat(result.problems.single().code).isEqualTo(ProblemCode.AMOUNT_TOO_LARGE)
+        }
+    }
+
+    @Test
+    fun malformedAmountIsAProblem() {
+        for (amount in listOf("\"9-30\"", "\"abc\"", "\"1e3\"", "\"\"")) {
+            val result = amountOf(amount, "EUR")
+            assertThat(result.transactions.single().amount).isNull()
+            assertThat(result.problems.single().code).isEqualTo(ProblemCode.CANNOT_PARSE_AMOUNT)
+        }
+    }
+
+    @Test
+    fun negativeAmountsAreStoredAsTheirMagnitude() {
+        assertThat(minorOf("-12.34", "EUR")).isEqualTo(1234L)
+        assertThat(minorOf("\"-12,34\"", "EUR")).isEqualTo(1234L)
+    }
+
+    @Test
+    fun lineItemAndSubscriptionAmountsUseTheSameRules() {
+        val result = AiExchangeFormat.parse(
+            """{"tameki":1,"transactions":[{"amount":"20","items":[{"name":"A","amount":1.999e1},{"name":"B","amount":1.005}]}],
+              "subscriptions":[{"name":"Netflix","amount":"1.234,56","cycle":"1 month"}]}""",
+            clock = clock,
+        )
+        assertThat(result.transactions.single().items.map { it.amount.minor }).containsExactly(1999L)
+        assertThat(result.problems.map { it.code }).containsExactly(ProblemCode.AMOUNT_TOO_PRECISE)
+        assertThat(result.subscriptions.single().amount.minor).isEqualTo(123_456L)
+    }
+
+    private fun chargeOf(charged: String): AiImportResult = AiExchangeFormat.parse(
+        """{"tameki":1,"transactions":[{"amount":"10.00","currency":"USD","charged_amount":$charged,"charged_currency":"EUR"}]}""",
+        clock = clock,
+    )
+
+    @Test
+    fun chargedAmountIsReadExactly() {
+        for (written in listOf("\"9.30\"", "\"9,30\"", "9.3", "9.30", "9.3e0")) {
+            val result = chargeOf(written)
+            assertThat(result.transactions.single().chargedAmount?.minor).isEqualTo(930L)
+            assertThat(result.problems).isEmpty()
+        }
+    }
+
+    @Test
+    fun malformedChargedAmountIsIgnoredWithAProblem() {
+        for (written in listOf("\"9-30\"", "\"9.3055\"", "9.305", "\"9.305\"", "\"abc\"", "1e30")) {
+            val result = chargeOf(written)
+            assertThat(result.transactions.single().amount?.minor).isEqualTo(1000L)
+            assertThat(result.transactions.single().chargedAmount).isNull()
+            assertThat(result.problems.single().code).isEqualTo(ProblemCode.CHARGED_AMOUNT_IGNORED)
+        }
+    }
+
+    @Test
+    fun theReceiptPromptAsksForExactlyWhatTheParserReads() {
+        for (locale in listOf(java.util.Locale.ENGLISH, java.util.Locale.ITALIAN)) {
+            val prompt = AiPrompts.receiptExtraction(locale, listOf("Groceries"), listOf("Card"))
+            assertThat(prompt).contains("\"12.50\"")
+            assertThat(prompt).contains("\"1200\"")
+        }
+        assertThat(minorOf("\"12.50\"", "EUR")).isEqualTo(1250L)
+        assertThat(minorOf("\"1200\"", "JPY")).isEqualTo(1200L)
     }
 }

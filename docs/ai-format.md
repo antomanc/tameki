@@ -19,7 +19,7 @@ Settings → JSON export writes the journal in this format (with `time`, `id`, `
 
 - `tameki` (required): format version. Only `1` is accepted.
 - Unknown fields are ignored.
-- The parser is lenient: it strips Markdown code fences and surrounding prose, finds the first JSON object, accepts amounts as numbers or strings (including comma decimals), defaults missing `currency` to the user's base currency, and missing `date` to today. It never throws; problems are returned per path.
+- The parser is lenient: it strips Markdown code fences and surrounding prose, finds the first JSON object, accepts amounts as numbers or strings (including comma decimals; see [Amounts](#amounts)), defaults missing `currency` to the user's base currency, and missing `date` to today. It never throws; problems are returned per path.
 
 ## Transaction object
 
@@ -28,9 +28,9 @@ Settings → JSON export writes the journal in this format (with `time`, `id`, `
 | `date` | string | ISO-8601 date `YYYY-MM-DD`. Default: today. |
 | `time` | string | `HH:MM` or `HH:MM:SS`. Default: noon. |
 | `kind` | string | `expense` (default), `income`, `transfer`. |
-| `amount` | string or number | Always positive. `"12.50"`, `12.50`, `"12,50"` all work. |
+| `amount` | string or number | Always positive (a minus sign is dropped). `"12.50"`, `12.50`, `"12,50"` all work. See [Amounts](#amounts). |
 | `currency` | string | ISO 4217. Default: base currency. |
-| `charged_amount` | string or number | Optional positive amount actually posted to the account. Include only when known. Requires `charged_currency`. |
+| `charged_amount` | string or number | Optional positive amount (same rules as `amount`; a malformed one is ignored with a problem) actually posted to the account. Include only when known. Requires `charged_currency`. |
 | `charged_currency` | string | ISO 4217, the currency of the selected account. It must differ from `currency`. Requires `charged_amount`. |
 | `merchant` | string | Optional. |
 | `category` | string | Hint matched to a local category name/synonym. |
@@ -45,6 +45,32 @@ Settings → JSON export writes the journal in this format (with `time`, `id`, `
 For a USD 10 purchase actually charged EUR 9.30, use
 `"amount": "10.00", "currency": "USD", "charged_amount": "9.30", "charged_currency": "EUR"`.
 Transfers omit both charge fields. The import reports an invalid pair and keeps the original movement. CSV exports use the same optional column names.
+
+## Amounts
+
+Every amount (`amount`, `charged_amount`, item and subscription `amount`) is converted to the currency's minor units **exactly as written**. Nothing is rounded, and the device language never changes the result. The currency decides the decimals (ISO 4217: EUR 2, JPY 0, KWD 3).
+
+**Write amounts as a string with a dot decimal, no thousands separator, with the currency's own decimals:** `"12.50"` for EUR, `"1200"` for JPY, `"1.234"` for KWD. This is what the prompts ask for and what the JSON export writes.
+
+| Input | Read as |
+| --- | --- |
+| JSON number `12.34`, `19.99`, `1.999e1` | The literal text, as a decimal: EUR 12.34, 19.99, 19.99. Never through a binary float. A dot is always the decimal point. |
+| `"12.34"`, `"12,34"` | EUR 12.34 |
+| `"1.234,56"`, `"1,234.56"` | EUR 1234.56 (the last mark is the decimal point; the other must group by threes) |
+| `"1 234,56"`, `"1'234.56"`, `"€ 12,50"`, `"12.50 EUR"`, `"(12.50)"` | Spaces or apostrophes between groups of three, a currency symbol or code, accounting parentheses are tolerated |
+| `1234` / `"1234"` for JPY | JPY 1234 |
+| `"1.234"` / `"1,234"` for JPY | JPY 1234 (no decimals, so the mark can only be a thousands group) |
+| `1.234` (number) for JPY or EUR | **Rejected**: too many decimals. It is never read as 1234. |
+| `1.234` / `"1.234"` for KWD | KWD 1.234 |
+| `"1.234"`, `"1,000"`, `"12.345"` for EUR (a string, one mark, exactly three digits after it) | **Rejected as ambiguous**: 1234 in Italy, 1.234 in English. Write `"1234.00"`. |
+| `"9-30"`, `"1.2.3"`, `"12e3"`, `"abc"`, `""` | **Rejected**: not an amount. A string never carries an exponent; a JSON number may. |
+| `-12.34` | Negative amounts are accepted and stored as the positive magnitude (an expense is always positive). `charged_amount` must be positive, otherwise it is ignored. |
+
+Decisions:
+
+- **Too many decimals is rejected, never rounded** (`12.345` EUR, `1.5` JPY, `1.2345` KWD). A model that sends half a cent is probably wrong about something else, and rounding would hide it. Trailing zeros are fine (`12.3400`).
+- **Too large is rejected**: more than 10^14 minor units (EUR 1,000,000,000,000) gives an error, never an overflow.
+- A rejected amount is a blocking problem for that row (`transactions[0].amount`) and the row is not imported until the user fixes it. A rejected `charged_amount` is not blocking: the original amount imports and the actual charge is dropped with a problem.
 
 ## Subscription object
 

@@ -20,6 +20,10 @@ enum class ProblemCode {
     MISSING_AMOUNT,
     AMOUNT_TYPE,
     CANNOT_PARSE_AMOUNT,
+    /** The amount has more decimals than its currency; [Problem.arg] is the value as written. */
+    AMOUNT_TOO_PRECISE,
+    /** The amount is beyond what the app stores; [Problem.arg] is the value as written. */
+    AMOUNT_TOO_LARGE,
     MISSING_NAME,
     MISSING_CYCLE_DEFAULT,
     UNRECOGNIZED_CYCLE,

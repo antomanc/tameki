@@ -35,6 +35,8 @@
     <string name="ai_problem_missing_amount">Missing amount</string>
     <string name="ai_problem_amount_type">Amount must be a number</string>
     <string name="ai_problem_cannot_parse_amount">Cannot read amount: %1$s</string>
+    <string name="ai_problem_amount_too_precise">Too many decimals for this currency: %1$s</string>
+    <string name="ai_problem_amount_too_large">Amount too large: %1$s</string>
     <string name="ai_problem_missing_name">Missing name</string>
     <string name="ai_problem_missing_cycle">Cycle missing · using 1 month</string>
     <string name="ai_problem_unrecognized_cycle">Unrecognized cycle: %1$s</string>

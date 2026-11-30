@@ -5,7 +5,7 @@ import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.entity.ReceiptItem
 import dev.antomanc.tameki.core.model.entity.TransactionDraft
 import dev.antomanc.tameki.core.model.entity.TransactionKind
-import dev.antomanc.tameki.core.model.money.MoneyParser
+import dev.antomanc.tameki.core.model.money.ImportedAmount
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -23,7 +23,7 @@ object ReceiptTextParser {
         """(?i)(?:totale|total|importo\s+pagato)\s*[:\s]+([\d.,]+)""",
     )
     private val itemLine = Regex(
-        """^(.+?)\s+([€$]?\s*[\d]+[.,][\d]{2})\s*$""",
+        """^(.+?)\s+([€$]?\s*(?:\d{1,3}(?:[.,]\d{3})+|\d+)[.,]\d{2})\s*$""",
     )
     private val noise = Regex(
         """(?i)^(tel|p\.?\s*iva|iva|cf|www\.|http|scontrino|documento|cassa|operatore)\b""",
@@ -61,7 +61,7 @@ object ReceiptTextParser {
                     }
                 }
                 ?: defaultCurrency
-            amount = MoneyParser.parse(rawAmount, currency)
+            amount = (ImportedAmount.parseText(rawAmount, currency) as? ImportedAmount.Result.Success)?.money
             if (amount != null) break
         }
         val occurred = (findDate(lines) ?: today).atTime(LocalTime.NOON)
@@ -70,8 +70,10 @@ object ReceiptTextParser {
             val m = itemLine.find(line) ?: return@mapNotNull null
             val name = m.groupValues[1].trim()
             if (noise.containsMatchIn(name) || name.equals(merchant, ignoreCase = true)) return@mapNotNull null
-            val itemAmount = MoneyParser.parse(m.groupValues[2], amount?.currency ?: defaultCurrency)
-                ?: return@mapNotNull null
+            val itemAmount = (
+                ImportedAmount.parseText(m.groupValues[2], amount?.currency ?: defaultCurrency)
+                    as? ImportedAmount.Result.Success
+                )?.money ?: return@mapNotNull null
             ReceiptItem(name = name, amount = itemAmount)
         }
         return TransactionDraft(

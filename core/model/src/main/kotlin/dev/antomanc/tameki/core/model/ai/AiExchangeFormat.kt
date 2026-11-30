@@ -8,7 +8,7 @@ import dev.antomanc.tameki.core.model.entity.ReceiptItem
 import dev.antomanc.tameki.core.model.entity.TransactionDraft
 import dev.antomanc.tameki.core.model.entity.TransactionKind
 import dev.antomanc.tameki.core.model.entity.validChargeFor
-import dev.antomanc.tameki.core.model.money.MoneyParser
+import dev.antomanc.tameki.core.model.money.ImportedAmount
 import dev.antomanc.tameki.core.model.refund.ImportRefundLinks
 import dev.antomanc.tameki.core.model.refund.ImportRow
 import java.time.Clock
@@ -191,12 +191,13 @@ object AiExchangeFormat {
         path: String,
         problems: MutableList<Problem>,
     ): Money? {
-        val raw = (obj["charged_amount"] as? JsonPrimitive)?.contentOrNull
+        val raw = obj["charged_amount"] as? JsonPrimitive
+        // Same strict parsing as the main amount: "9-30" is no amount, 9.304 is not 9.30.
         val currency = obj.string("charged_currency")?.let(CurrencyCode::parse)
         if (obj["charged_amount"].let { it == null || it is JsonNull } &&
             obj["charged_currency"].let { it == null || it is JsonNull }
         ) return null
-        val charge = if (raw != null && currency != null) MoneyParser.parse(raw, currency) else null
+        val charge = if (raw != null && currency != null) (raw.toAmount(currency) as? ImportedAmount.Result.Success)?.money else null
         if (charge != null && charge.validChargeFor(kind, original, currency)) return charge
         problems += Problem("$path.charged_amount", "Actual amount ignored", ProblemCode.CHARGED_AMOUNT_IGNORED)
         return null
@@ -240,19 +241,32 @@ object AiExchangeFormat {
         path: String,
         problems: MutableList<Problem>,
     ): Money? {
-        val raw = when (el) {
-            is JsonPrimitive -> el.contentOrNull ?: el.toString()
-            else -> {
-                problems += Problem(path, "Amount must be string or number", ProblemCode.AMOUNT_TYPE)
-                return null
+        if (el !is JsonPrimitive) {
+            problems += Problem(path, "Amount must be string or number", ProblemCode.AMOUNT_TYPE)
+            return null
+        }
+        return when (val parsed = el.toAmount(currency)) {
+            is ImportedAmount.Result.Success -> if (parsed.money.minor < 0) parsed.money.negate() else parsed.money
+            is ImportedAmount.Result.Failure -> {
+                val (code, what) = when (parsed.reason) {
+                    ImportedAmount.Reason.UNREADABLE -> ProblemCode.CANNOT_PARSE_AMOUNT to "Cannot parse amount"
+                    ImportedAmount.Reason.AMBIGUOUS -> ProblemCode.CANNOT_PARSE_AMOUNT to "Ambiguous amount"
+                    ImportedAmount.Reason.TOO_MANY_DECIMALS ->
+                        ProblemCode.AMOUNT_TOO_PRECISE to "Too many decimals for ${currency.value}"
+                    ImportedAmount.Reason.TOO_LARGE -> ProblemCode.AMOUNT_TOO_LARGE to "Amount too large"
+                }
+                problems += Problem(path, "$what '${el.content}'", code, el.content)
+                null
             }
         }
-        val parsed = MoneyParser.parse(raw, currency)
-        if (parsed == null) {
-            problems += Problem(path, "Cannot parse amount '$raw'", ProblemCode.CANNOT_PARSE_AMOUNT, raw)
-        }
-        return parsed?.let { if (it.minor < 0) it.negate() else it }
     }
+
+    /**
+     * A JSON string is read as text ("12,50", "1.234,56"); a JSON number is read from its literal
+     * text as a decimal, never through binary floating point and never as a localized amount.
+     */
+    private fun JsonPrimitive.toAmount(currency: CurrencyCode): ImportedAmount.Result =
+        if (isString) ImportedAmount.parseText(content, currency) else ImportedAmount.parseNumber(content, currency)
 
     private fun parseCycle(raw: String?, path: String, problems: MutableList<Problem>): Cycle? {
         if (raw.isNullOrBlank()) {

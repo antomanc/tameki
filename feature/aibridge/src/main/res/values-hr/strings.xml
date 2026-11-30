@@ -35,6 +35,8 @@
     <string name="ai_problem_missing_amount">Nedostaje iznos</string>
     <string name="ai_problem_amount_type">Iznos mora biti broj</string>
     <string name="ai_problem_cannot_parse_amount">Nije moguće očitati iznos: %1$s</string>
+    <string name="ai_problem_amount_too_precise">Previše decimala za ovu valutu: %1$s</string>
+    <string name="ai_problem_amount_too_large">Iznos je prevelik: %1$s</string>
     <string name="ai_problem_missing_name">Nedostaje naziv</string>
     <string name="ai_problem_missing_cycle">Nedostaje ciklus · koristi se 1 mjesec</string>
     <string name="ai_problem_unrecognized_cycle">Neprepoznat ciklus: %1$s</string>

@@ -35,4 +35,24 @@ class GeminiNanoJsonTest {
             GeminiNanoJson.parseTransaction("""{"tameki":99,"transactions":[{"amount":"1"}]}""", CurrencyCode("EUR"), clock),
         ).isNull()
     }
+
+    @Test
+    fun readsAmountsExactlyWhateverTheDeviceLocale() {
+        val previous = java.util.Locale.getDefault()
+        try {
+            for (locale in listOf(java.util.Locale.ITALY, java.util.Locale.US)) {
+                java.util.Locale.setDefault(locale)
+                val draft = GeminiNanoJson.parseTransaction(
+                    """{"tameki":1,"transactions":[{"amount":"1.234,56","currency":"EUR",
+                       "items":[{"name":"Desk","amount":1.999e1}]}]}""",
+                    CurrencyCode("EUR"),
+                    clock,
+                )
+                assertThat(draft?.amount?.minor).isEqualTo(123_456L)
+                assertThat(draft?.items?.single()?.amount?.minor).isEqualTo(1999L)
+            }
+        } finally {
+            java.util.Locale.setDefault(previous)
+        }
+    }
 }

@@ -35,6 +35,8 @@
     <string name="ai_problem_missing_amount">Importo mancante</string>
     <string name="ai_problem_amount_type">L\'importo deve essere un numero</string>
     <string name="ai_problem_cannot_parse_amount">Importo non leggibile: %1$s</string>
+    <string name="ai_problem_amount_too_precise">Troppi decimali per questa valuta: %1$s</string>
+    <string name="ai_problem_amount_too_large">Importo troppo grande: %1$s</string>
     <string name="ai_problem_missing_name">Nome mancante</string>
     <string name="ai_problem_missing_cycle">Ciclo mancante · uso 1 mese</string>
     <string name="ai_problem_unrecognized_cycle">Ciclo non riconosciuto: %1$s</string>

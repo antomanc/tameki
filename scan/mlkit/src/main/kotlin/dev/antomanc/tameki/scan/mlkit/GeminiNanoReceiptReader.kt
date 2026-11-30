@@ -90,6 +90,8 @@ class GeminiNanoReceiptReader(
                 "\"kind\":\"expense\",\"amount\":\"12.50\",\"currency\":\"EUR\",\"merchant\":\"Store\"," +
                 "\"category\":\"Groceries\",\"note\":\"\",\"tags\":[]," +
                 "\"items\":[{\"name\":\"Item\",\"amount\":\"1.00\",\"quantity\":1}]}]}\n" +
+                "Write every amount as a string with a dot decimal, no thousands separator and the currency's own " +
+                "decimals (\"12.50\" for EUR, \"1200\" for JPY).\n" +
                 "Include line items when visible. If a field is unclear, omit it rather than inventing values."
     }
 }

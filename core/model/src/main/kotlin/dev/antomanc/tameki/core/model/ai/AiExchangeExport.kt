@@ -3,6 +3,7 @@ package dev.antomanc.tameki.core.model.ai
 import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.entity.Transaction
 import dev.antomanc.tameki.core.model.money.Currencies
+import java.math.BigDecimal
 import java.time.format.DateTimeFormatter
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -62,11 +63,6 @@ object AiExchangeExport {
     /** "1234.50" for EUR, "1200" for JPY: a dot decimal the importer's parser reads exactly. */
     internal fun plainAmount(money: Money): String {
         val digits = Currencies.fractionDigits(money.currency)
-        if (digits == 0) return money.minor.toString()
-        var scale = 1L
-        repeat(digits) { scale *= 10 }
-        val abs = kotlin.math.abs(money.minor)
-        val body = "${abs / scale}.${(abs % scale).toString().padStart(digits, '0')}"
-        return if (money.minor < 0) "-$body" else body
+        return BigDecimal.valueOf(money.minor, digits).toPlainString()
     }
 }

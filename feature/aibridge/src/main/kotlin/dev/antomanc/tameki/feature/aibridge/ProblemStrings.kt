@@ -19,6 +19,8 @@ internal fun localizedProblem(problem: Problem): String {
         ProblemCode.MISSING_AMOUNT -> stringResource(R.string.ai_problem_missing_amount)
         ProblemCode.AMOUNT_TYPE -> stringResource(R.string.ai_problem_amount_type)
         ProblemCode.CANNOT_PARSE_AMOUNT -> stringResource(R.string.ai_problem_cannot_parse_amount, arg)
+        ProblemCode.AMOUNT_TOO_PRECISE -> stringResource(R.string.ai_problem_amount_too_precise, arg)
+        ProblemCode.AMOUNT_TOO_LARGE -> stringResource(R.string.ai_problem_amount_too_large, arg)
         ProblemCode.MISSING_NAME -> stringResource(R.string.ai_problem_missing_name)
         ProblemCode.MISSING_CYCLE_DEFAULT -> stringResource(R.string.ai_problem_missing_cycle)
         ProblemCode.UNRECOGNIZED_CYCLE -> stringResource(R.string.ai_problem_unrecognized_cycle, arg)

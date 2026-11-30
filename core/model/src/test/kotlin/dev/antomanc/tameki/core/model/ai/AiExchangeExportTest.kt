@@ -72,4 +72,33 @@ class AiExchangeExportTest {
         assertThat(AiExchangeExport.plainAmount(Money(-123_456, eur))).isEqualTo("-1234.56")
         assertThat(AiExchangeExport.plainAmount(Money(1_200, CurrencyCode("JPY")))).isEqualTo("1200")
     }
+
+    @Test
+    fun everyExportedAmountReadsBackToTheSameMinorUnits() {
+        val cases = listOf("EUR", "USD", "JPY", "KWD", "BHD").flatMap { code ->
+            listOf(0L, 1L, 5L, 99L, 100L, 999L, 1_000L, 1_234L, 123_456L, 999_999_999L, 99_999_999_999_999L)
+                .map { Money(it, CurrencyCode(code)) }
+        }
+        for (money in cases) {
+            val written = AiExchangeExport.plainAmount(money)
+            val result = AiExchangeFormat.parse(
+                """{"tameki":1,"transactions":[{"amount":"$written","currency":"${money.currency.value}"}]}""",
+                clock = clock,
+            )
+            assertThat(result.problems).isEmpty()
+            assertThat(result.transactions.single().amount).isEqualTo(money)
+            // The same text as a bare JSON number reads back identically.
+            val asNumber = AiExchangeFormat.parse(
+                """{"tameki":1,"transactions":[{"amount":$written,"currency":"${money.currency.value}"}]}""",
+                clock = clock,
+            )
+            assertThat(asNumber.transactions.single().amount).isEqualTo(money)
+        }
+    }
+
+    @Test
+    fun plainAmountHandlesThreeDecimalsAndMinLong() {
+        assertThat(AiExchangeExport.plainAmount(Money(1_234, CurrencyCode("KWD")))).isEqualTo("1.234")
+        assertThat(AiExchangeExport.plainAmount(Money(Long.MIN_VALUE, eur))).isEqualTo("-92233720368547758.08")
+    }
 }

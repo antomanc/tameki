@@ -21,7 +21,7 @@ object AiPrompts {
             Rispondi SOLO con un oggetto JSON valido secondo lo schema tameki v1 (campo "tameki": 1).
             Categorie disponibili: $cats
             Conti disponibili: $accounts
-            Usa amount come stringa con punto decimale (es. "12.50"), currency ISO, date ISO-8601.
+            Usa amount come stringa con punto decimale, senza separatore delle migliaia e con i decimali della valuta (es. "12.50" per EUR, "1200" per JPY), currency ISO, date ISO-8601.
             Se un campo non è chiaro, omettilo invece di inventarlo.
             """.trimIndent()
         } else {
@@ -30,7 +30,7 @@ object AiPrompts {
             Reply with ONLY a valid JSON object matching the tameki v1 schema ("tameki": 1).
             Available categories: $cats
             Available accounts: $accounts
-            Use amount as a string with a dot decimal (e.g. "12.50"), ISO currency, ISO-8601 dates.
+            Use amount as a string with a dot decimal, no thousands separator and the currency's own decimals (e.g. "12.50" for EUR, "1200" for JPY), ISO currency, ISO-8601 dates.
             If a field is unclear, omit it rather than inventing values.
             """.trimIndent()
         }

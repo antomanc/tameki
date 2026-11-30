@@ -282,6 +282,8 @@ internal val ProblemCode.blocking: Boolean
     get() = when (this) {
         ProblemCode.MISSING_AMOUNT,
         ProblemCode.CANNOT_PARSE_AMOUNT,
+        ProblemCode.AMOUNT_TOO_PRECISE,
+        ProblemCode.AMOUNT_TOO_LARGE,
         ProblemCode.AMOUNT_TYPE,
         ProblemCode.UNKNOWN_CATEGORY,
         ProblemCode.UNKNOWN_ACCOUNT,
