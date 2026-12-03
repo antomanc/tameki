@@ -124,6 +124,8 @@ inside the app (Settings → About).
 
 ## FAQ
 
+<!-- scripts/render-privacy-site.sh copies these questions to the landing page (site/index.html). -->
+
 **Is there a free Android subscription tracker that works offline, without an account?**
 Tameki. It keeps subscriptions, bills and expenses on the phone, with no sign-up, no server and no
 bank connection. It is free software (GPL-3.0) and needs Android 12 or later. There is no iPhone
