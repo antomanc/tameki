@@ -3,24 +3,242 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="refresh" content="0; url=privacy.html">
   <meta name="color-scheme" content="light dark">
-  <title>Tameki</title>
-  <link rel="canonical" href="privacy.html">
+  <title>Tameki: offline subscription and expense tracker for Android, no account</title>
+  <meta name="description" content="Free, open-source Android app for expenses and subscriptions that shows where you can save. Works offline, no account, no bank connection. Renewal and free-trial reminders, savings suggestions, CSV import, receipt scanning.">
+  <link rel="canonical" href="https://antomanc.github.io/tameki/">
+  <meta property="og:title" content="Tameki: expenses, subscriptions and where to save">
+  <meta property="og:description" content="Offline Android app, no account, no server. Free software (GPL-3.0).">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://antomanc.github.io/tameki/">
+  <meta property="og:image" content="https://raw.githubusercontent.com/antomanc/tameki/main/fastlane/metadata/android/en-US/images/phoneScreenshots/1_today.png">
+  <script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "MobileApplication",
+  "name": "Tameki",
+  "operatingSystem": "Android 12+",
+  "applicationCategory": "FinanceApplication",
+  "offers": {
+   "@type": "Offer",
+   "price": "0",
+   "priceCurrency": "EUR"
+  },
+  "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+  "url": "https://antomanc.github.io/tameki/",
+  "downloadUrl": "https://github.com/antomanc/tameki/releases/latest",
+  "codeRepository": "https://github.com/antomanc/tameki",
+  "author": {
+   "@type": "Person",
+   "name": "Antonio Mancini"
+  },
+  "inLanguage": [
+   "en",
+   "it",
+   "es",
+   "hr",
+   "sr"
+  ],
+  "description": "Free, open-source, offline Android app for expenses and subscriptions that shows where you can save. No account, no server, no bank connection. Subscription tracker with renewal and free-trial reminders, savings suggestions, CSV import, receipt scanning on device, and AI chatbot import without API keys."
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Is there a free Android subscription tracker that works offline, without an account?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Tameki. It keeps subscriptions, bills and expenses on the phone, with no sign-up, no server and no bank connection. It is free software (GPL-3.0) and needs Android 12 or later. There is no iPhone version."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "How do I find out which subscriptions to cancel?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Rate each plan (worth it, fine, rarely used, unused); the question comes back after 90 days. The Save tab ranks opportunities by estimated yearly amount: unused or rarely used plans, overlapping services, cheaper annual plans, price increases, trials about to convert and spending spikes. Each one can show the arithmetic behind its figure."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Can I track spending without linking my bank account?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Yes. Add expenses with the quick-add sheet, a widget, the Quick Settings tile or a deep link; import a bank CSV with column mapping; scan a receipt; or let Tameki read payment notifications from the banking apps you choose. All of it is parsed on the phone and saved only after you confirm."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Can ChatGPT, Gemini or Claude add expenses to it?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Yes, without an API key. Tameki gives you a ready prompt; paste the chatbot's JSON answer back and preview it before importing (format). The app itself sends nothing to an AI service."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Does it remind me before a free trial ends or a subscription renews?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Yes, with a reminder before each renewal and before a trial converts."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Can I move my data in and out?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "CSV import, CSV and JSON export, and encrypted backups to a folder you pick, by hand or on a schedule."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Is it on Google Play?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Not publicly yet: it is in closed testing. Install the APK from GitHub Releases, or follow it with Obtainium."
+    }
+   }
+  ]
+ }
+]
+  </script>
   <style>
-    :root { color-scheme: light dark; --paper:#F2F0EA; --ink:#1C1D1A; --link:#1F6F5C; }
-    @media (prefers-color-scheme: dark) {
-      :root { --paper:#141513; --ink:#ECEAE3; --link:#6FCF97; }
-    }
-    body {
-      margin: 0; min-height: 100vh; display: grid; place-items: center;
-      background: var(--paper); color: var(--ink);
-      font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif;
-    }
-    a { color: var(--link); }
-  </style>
+:root {
+  color-scheme: light dark;
+  --paper: #F2F0EA;
+  --ink: #1C1D1A;
+  --muted: #5C5D58;
+  --leaf: #2E7D4F;
+  --rule: rgba(28, 29, 26, 0.12);
+  --link: #1F6F5C;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #141513;
+    --ink: #ECEAE3;
+    --muted: #A8A79F;
+    --leaf: #6FCF97;
+    --rule: rgba(236, 234, 227, 0.14);
+    --link: #6FCF97;
+  }
+}
+* { box-sizing: border-box; }
+html { font-size: 106%; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(1200px 600px at 10% -10%, rgba(31, 111, 92, 0.08), transparent 60%),
+    var(--paper);
+  color: var(--ink);
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  line-height: 1.55;
+}
+header, main, footer {
+  width: min(42rem, calc(100% - 2.5rem));
+  margin-inline: auto;
+}
+header {
+  padding: 2.75rem 0 1.25rem;
+}
+header a.brand {
+  font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  font-weight: 300;
+  font-size: 1.75rem;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  text-decoration: none;
+}
+header p {
+  margin: 0.6rem 0 0;
+  color: var(--muted);
+  font-size: 0.98rem;
+}
+main {
+  padding-bottom: 3.5rem;
+}
+h2 {
+  font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  font-weight: 500;
+  font-size: 1.35rem;
+  margin: 2.4rem 0 0.85rem;
+  letter-spacing: -0.01em;
+}
+h3 {
+  font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  font-weight: 500;
+  font-size: 1.05rem;
+  margin: 1.6rem 0 0.55rem;
+}
+p, li { color: var(--ink); }
+p { margin: 0.65rem 0; }
+ul { padding-left: 1.2rem; margin: 0.5rem 0 0.9rem; }
+li { margin: 0.28rem 0; }
+a { color: var(--link); }
+hr {
+  border: 0;
+  border-top: 1px solid var(--rule);
+  margin: 2.2rem 0;
+}
+footer {
+  padding: 0 0 2.5rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.skip {
+  position: absolute;
+  left: -999px;
+}
+.skip:focus {
+  left: 1rem;
+  top: 1rem;
+  background: var(--paper);
+  padding: 0.4rem 0.7rem;
+  z-index: 2;
+}
+
+.shots { display: flex; gap: 0.8rem; overflow-x: auto; padding: 0.5rem 0 1rem; }
+.shots img { width: 180px; height: auto; border-radius: 14px; border: 1px solid var(--rule); flex: none; }
+.cta { display: inline-block; margin: 0.4rem 0.8rem 0.4rem 0; padding: 0.6rem 1rem; border-radius: 999px; background: var(--leaf); color: var(--paper); text-decoration: none; font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif; font-weight: 500; }
+.cta.ghost { background: transparent; color: var(--link); border: 1px solid var(--rule); }
+</style>
 </head>
 <body>
-  <p><a href="privacy.html">Tameki privacy policy</a></p>
+  <a class="skip" href="#content">Skip to content</a>
+  <header>
+    <a class="brand" href="index.html">Tameki</a>
+    <p>貯め木 · Expenses, subscriptions and where to save. All on your phone, no account.</p>
+  </header>
+  <main id="content">
+<p>Tameki is a free, offline Android app that keeps your expenses and subscriptions in one place, shows what is left to spend this month, and points at the subscriptions and habits worth cutting. No account, no server, no bank connection. English, Italian, Spanish, Croatian and Serbian. Android 12 or later.</p>
+<p><a class="cta" href="https://github.com/antomanc/tameki/releases/latest">Download the APK</a><a class="cta ghost" href="https://github.com/antomanc/tameki">Source on GitHub</a></p>
+<div class="shots">
+<img src="https://raw.githubusercontent.com/antomanc/tameki/main/fastlane/metadata/android/en-US/images/phoneScreenshots/1_today.png" alt="The Today screen with the budget left for the month" width="180" loading="lazy">
+<img src="https://raw.githubusercontent.com/antomanc/tameki/main/fastlane/metadata/android/en-US/images/phoneScreenshots/3_recurring.png" alt="Subscriptions sorted by next charge" width="180" loading="lazy">
+<img src="https://raw.githubusercontent.com/antomanc/tameki/main/fastlane/metadata/android/en-US/images/phoneScreenshots/4_save.png" alt="Savings opportunities ranked by yearly amount" width="180" loading="lazy">
+</div>
+<h2>Questions</h2>
+<h3>Is there a free Android subscription tracker that works offline, without an account?</h3>
+<p>Tameki. It keeps subscriptions, bills and expenses on the phone, with no sign-up, no server and no bank connection. It is free software (GPL-3.0) and needs Android 12 or later. There is no iPhone version.</p>
+<h3>How do I find out which subscriptions to cancel?</h3>
+<p>Rate each plan (worth it, fine, rarely used, unused); the question comes back after 90 days. The Save tab ranks opportunities by estimated yearly amount: unused or rarely used plans, overlapping services, cheaper annual plans, price increases, trials about to convert and spending spikes. Each one can show the arithmetic behind its figure.</p>
+<h3>Can I track spending without linking my bank account?</h3>
+<p>Yes. Add expenses with the quick-add sheet, a widget, the Quick Settings tile or a deep link; import a bank CSV with column mapping; scan a receipt; or let Tameki read payment notifications from the banking apps you choose. All of it is parsed on the phone and saved only after you confirm.</p>
+<h3>Can ChatGPT, Gemini or Claude add expenses to it?</h3>
+<p>Yes, without an API key. Tameki gives you a ready prompt; paste the chatbot's JSON answer back and preview it before importing (<a href="https://github.com/antomanc/tameki/blob/main/docs/ai-format.md">format</a>). The app itself sends nothing to an AI service.</p>
+<h3>Does it remind me before a free trial ends or a subscription renews?</h3>
+<p>Yes, with a reminder before each renewal and before a trial converts.</p>
+<h3>Can I move my data in and out?</h3>
+<p>CSV import, CSV and JSON export, and encrypted backups to a folder you pick, by hand or on a schedule.</p>
+<h3>Is it on Google Play?</h3>
+<p>Not publicly yet: it is in closed testing. Install the APK from GitHub Releases, or follow it with Obtainium.</p>
+  </main>
+  <footer>
+    <p><a href="privacy.html">Privacy policy</a> · <a href="https://github.com/antomanc/tameki/blob/main/README.it.md">Italiano</a> · GPL-3.0 © 2026 Antonio Mancini</p>
+  </footer>
 </body>
 </html>
