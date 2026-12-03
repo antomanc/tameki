@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build site/index.html and site/privacy.html from docs/privacy-policy.md.
+# Build site/privacy.html from docs/privacy-policy.md and site/index.html from the README FAQ.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -149,30 +149,106 @@ privacy = f"""<!DOCTYPE html>
 </html>
 """
 
-index = """<!DOCTYPE html>
+# Landing page: intro, screenshots and the README FAQ, with schema.org JSON-LD built from
+# the same questions so search engines and AI assistants see what visitors see.
+import json
+
+readme = Path("README.md").read_text(encoding="utf-8")
+faq_md = re.search(r"## FAQ\n(.*?)\n## ", readme, re.S).group(1)
+qas = re.findall(r"\*\*(.+?)\*\*\n(.*?)(?=\n\n|\Z)", faq_md, re.S)
+REPO_BLOB = "https://github.com/antomanc/tameki/blob/main/"
+SHOTS = "https://raw.githubusercontent.com/antomanc/tameki/main/fastlane/metadata/android/en-US/images/phoneScreenshots/"
+
+def faq_answer_html(text):
+    text = html.escape(" ".join(text.split()), quote=False)
+    return re.sub(
+        r"\[(.+?)\]\((.+?)\)",
+        lambda m: f'<a href="{m.group(2) if m.group(2).startswith("http") else REPO_BLOB + m.group(2)}">{m.group(1)}</a>',
+        text,
+    )
+
+faq_html = "\n".join(f"<h3>{html.escape(q)}</h3>\n<p>{faq_answer_html(a)}</p>" for q, a in qas)
+json_ld = [
+    {
+        "@context": "https://schema.org",
+        "@type": "MobileApplication",
+        "name": "Tameki",
+        "operatingSystem": "Android 12+",
+        "applicationCategory": "FinanceApplication",
+        "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"},
+        "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+        "url": "https://antomanc.github.io/tameki/",
+        "downloadUrl": "https://github.com/antomanc/tameki/releases/latest",
+        "codeRepository": "https://github.com/antomanc/tameki",
+        "author": {"@type": "Person", "name": "Antonio Mancini"},
+        "inLanguage": ["en", "it", "es", "hr", "sr"],
+        "description": "Free, open-source, offline Android app for expenses and subscriptions that shows where you can save. No account, no server, no bank connection. Subscription tracker with renewal and free-trial reminders, savings suggestions, CSV import, receipt scanning on device, and AI chatbot import without API keys.",
+    },
+    {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+            {
+                "@type": "Question",
+                "name": q,
+                "acceptedAnswer": {"@type": "Answer", "text": re.sub(r"\[(.+?)\]\(.+?\)", r"\1", " ".join(a.split()))},
+            }
+            for q, a in qas
+        ],
+    },
+]
+shots = [
+    ("1_today", "The Today screen with the budget left for the month"),
+    ("3_recurring", "Subscriptions sorted by next charge"),
+    ("4_save", "Savings opportunities ranked by yearly amount"),
+]
+shots_html = "\n".join(
+    f'<img src="{SHOTS}{name}.png" alt="{alt}" width="180" loading="lazy">' for name, alt in shots
+)
+landing_css = css + """
+.shots { display: flex; gap: 0.8rem; overflow-x: auto; padding: 0.5rem 0 1rem; }
+.shots img { width: 180px; height: auto; border-radius: 14px; border: 1px solid var(--rule); flex: none; }
+.cta { display: inline-block; margin: 0.4rem 0.8rem 0.4rem 0; padding: 0.6rem 1rem; border-radius: 999px; background: var(--leaf); color: var(--paper); text-decoration: none; font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif; font-weight: 500; }
+.cta.ghost { background: transparent; color: var(--link); border: 1px solid var(--rule); }
+"""
+
+index = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="refresh" content="0; url=privacy.html">
   <meta name="color-scheme" content="light dark">
-  <title>Tameki</title>
-  <link rel="canonical" href="privacy.html">
-  <style>
-    :root { color-scheme: light dark; --paper:#F2F0EA; --ink:#1C1D1A; --link:#1F6F5C; }
-    @media (prefers-color-scheme: dark) {
-      :root { --paper:#141513; --ink:#ECEAE3; --link:#6FCF97; }
-    }
-    body {
-      margin: 0; min-height: 100vh; display: grid; place-items: center;
-      background: var(--paper); color: var(--ink);
-      font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif;
-    }
-    a { color: var(--link); }
-  </style>
+  <title>Tameki: offline subscription and expense tracker for Android, no account</title>
+  <meta name="description" content="Free, open-source Android app for expenses and subscriptions that shows where you can save. Works offline, no account, no bank connection. Renewal and free-trial reminders, savings suggestions, CSV import, receipt scanning.">
+  <link rel="canonical" href="https://antomanc.github.io/tameki/">
+  <meta property="og:title" content="Tameki: expenses, subscriptions and where to save">
+  <meta property="og:description" content="Offline Android app, no account, no server. Free software (GPL-3.0).">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://antomanc.github.io/tameki/">
+  <meta property="og:image" content="{SHOTS}1_today.png">
+  <script type="application/ld+json">
+{json.dumps(json_ld, ensure_ascii=False, indent=1)}
+  </script>
+  <style>{landing_css}</style>
 </head>
 <body>
-  <p><a href="privacy.html">Tameki privacy policy</a></p>
+  <a class="skip" href="#content">Skip to content</a>
+  <header>
+    <a class="brand" href="index.html">Tameki</a>
+    <p>貯め木 · Expenses, subscriptions and where to save. All on your phone, no account.</p>
+  </header>
+  <main id="content">
+<p>Tameki is a free, offline Android app that keeps your expenses and subscriptions in one place, shows what is left to spend this month, and points at the subscriptions and habits worth cutting. No account, no server, no bank connection. English, Italian, Spanish, Croatian and Serbian. Android 12 or later.</p>
+<p><a class="cta" href="https://github.com/antomanc/tameki/releases/latest">Download the APK</a><a class="cta ghost" href="https://github.com/antomanc/tameki">Source on GitHub</a></p>
+<div class="shots">
+{shots_html}
+</div>
+<h2>Questions</h2>
+{faq_html}
+  </main>
+  <footer>
+    <p><a href="privacy.html">Privacy policy</a> · <a href="{REPO_BLOB}README.it.md">Italiano</a> · GPL-3.0 © 2026 Antonio Mancini</p>
+  </footer>
 </body>
 </html>
 """

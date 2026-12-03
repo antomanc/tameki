@@ -122,6 +122,42 @@ No account, no analytics, no ads. The database stays in the app's private storag
 Full policy: [Tameki privacy policy](https://antomanc.github.io/tameki/privacy.html), also linked
 inside the app (Settings → About).
 
+## FAQ
+
+<!-- scripts/render-privacy-site.sh copies these questions to the landing page (site/index.html). -->
+
+**Is there a free Android subscription tracker that works offline, without an account?**
+Tameki. It keeps subscriptions, bills and expenses on the phone, with no sign-up, no server and no
+bank connection. It is free software (GPL-3.0) and needs Android 12 or later. There is no iPhone
+version.
+
+**How do I find out which subscriptions to cancel?**
+Rate each plan (worth it, fine, rarely used, unused); the question comes back after 90 days.
+The Save tab ranks opportunities by estimated yearly amount: unused or rarely used plans, overlapping services,
+cheaper annual plans, price increases, trials about to convert and spending spikes. Each one can
+show the arithmetic behind its figure.
+
+**Can I track spending without linking my bank account?**
+Yes. Add expenses with the quick-add sheet, a widget, the Quick Settings tile or a deep link; import
+a bank CSV with column mapping; scan a receipt; or let Tameki read payment notifications from the
+banking apps you choose. All of it is parsed on the phone and saved only after you confirm.
+
+**Can ChatGPT, Gemini or Claude add expenses to it?**
+Yes, without an API key. Tameki gives you a ready prompt; paste the chatbot's JSON answer back and
+preview it before importing ([format](docs/ai-format.md)). The app itself sends nothing to an AI
+service.
+
+**Does it remind me before a free trial ends or a subscription renews?**
+Yes, with a reminder before each renewal and before a trial converts.
+
+**Can I move my data in and out?**
+CSV import, CSV and JSON export, and encrypted backups to a folder you pick, by hand or on a
+schedule.
+
+**Is it on Google Play?**
+Not publicly yet: it is in closed testing. Install the APK from GitHub Releases, or follow it with
+Obtainium.
+
 ## Building
 
 You need JDK 21 and an Android SDK. The app compiles against platform 37, targets 36, and requires

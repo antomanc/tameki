@@ -131,6 +131,41 @@ dell'app.
 Informativa completa: [privacy policy di Tameki](https://antomanc.github.io/tameki/privacy.html),
 linkata anche dentro l'app (Impostazioni → Informazioni).
 
+## Domande frequenti
+
+**Esiste un'app Android gratuita per gli abbonamenti che funzioni offline e senza account?**
+Tameki. Abbonamenti, bollette e spese restano sul telefono: niente registrazione, niente server,
+niente collegamento alla banca. È software libero (GPL-3.0) e richiede Android 12 o successivo. Non
+esiste una versione per iPhone.
+
+**Come capisco quali abbonamenti disdire?**
+Dai un giudizio a ogni piano (ne vale la pena, va bene, poco usato, mai usato); la domanda torna dopo 90 giorni.
+La scheda Risparmia ordina le occasioni per risparmio annuo stimato: piani poco o mai usati,
+servizi che si sovrappongono, piani annuali più convenienti, aumenti di prezzo, prove gratuite in
+scadenza e picchi di spesa. Ognuna può mostrare il calcolo dietro la cifra.
+
+**Posso tenere traccia delle spese senza collegare il conto in banca?**
+Sì. Aggiungi le spese dal pannello rapido, da un widget, dal riquadro delle Impostazioni rapide o
+con un deep link; importa il CSV della banca scegliendo le colonne; scansiona uno scontrino; oppure
+lascia che Tameki legga le notifiche di pagamento delle app bancarie che scegli tu. Tutto viene
+letto sul telefono e salvato solo dopo la tua conferma.
+
+**ChatGPT, Gemini o Claude possono aggiungere spese?**
+Sì, senza chiave API. Tameki ti dà un prompt pronto: incolli la risposta JSON del chatbot e vedi
+un'anteprima prima dell'importazione ([formato](docs/ai-format.md)). L'app non invia nulla a servizi
+di intelligenza artificiale.
+
+**Mi avvisa prima che finisca una prova gratuita o si rinnovi un abbonamento?**
+Sì, con un promemoria prima di ogni rinnovo e prima che una prova diventi a pagamento.
+
+**Posso importare ed esportare i miei dati?**
+Importazione CSV, esportazione CSV e JSON, e backup cifrati in una cartella a tua scelta, a mano o
+programmati.
+
+**È su Google Play?**
+Non ancora in pubblico: è in test chiuso. Installa l'APK dalle release di GitHub, oppure seguilo con
+Obtainium.
+
 ## Compilazione
 
 Servono JDK 21 e un Android SDK. L'app compila contro la piattaforma 37, ha come target la 36 e
