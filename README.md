@@ -4,14 +4,18 @@
 
 貯め木 · "tree of savings"
 
-An offline Android app for expenses and subscriptions that shows where you can save. No account, no server.
+An offline Android app for expenses and subscriptions that shows where you can save. No account, no server.<br>
+A free, open-source subscription tracker and budget app with renewal reminders and no bank connection.
 
+[![Downloads](https://img.shields.io/endpoint?url=https://antomanc.github.io/stats/badges/tameki.json)](https://antomanc.github.io/stats/)
 [![CI](https://github.com/antomanc/tameki/actions/workflows/ci.yml/badge.svg)](https://github.com/antomanc/tameki/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/antomanc/tameki?include_prereleases&label=release)](https://github.com/antomanc/tameki/releases)
 [![Android 12+](https://img.shields.io/badge/Android-12%2B-3DDC84?logo=android&logoColor=white)](#install)
 [![Licence: GPL-3.0](https://img.shields.io/badge/Licence-GPL--3.0-blue)](LICENSE)
 
-[Install](#install) · [Features](#features) · [Privacy](#privacy) · [Build](#building) · [Contribute](#contributing) · [Italiano](README.it.md)
+**[Download the APK](https://github.com/antomanc/tameki/releases/latest)** · [Get updates with Obtainium](#install) · [Test it on Google Play](#install)
+
+[Install](#install) · [Features](#features) · [Privacy](#privacy) · [FAQ](#faq) · [Build](#building) · [Contribute](#contributing) · [Italiano](README.it.md)
 
 </div>
 
@@ -46,6 +50,8 @@ pre-releases while a release is marked as a pre-release).
 14 days. If you want to help, join the [tameki-testers group](https://groups.google.com/g/tameki-testers),
 then open the [testing link](https://play.google.com/apps/testing/dev.antomanc.tameki) and install.
 Feedback goes in [Issues](https://github.com/antomanc/tameki/issues).
+
+Download counts for every release are on the [stats page](https://antomanc.github.io/stats/).
 
 ## Features
 
@@ -158,6 +164,9 @@ schedule.
 Not publicly yet: it is in closed testing. Install the APK from GitHub Releases, or follow it with
 Obtainium.
 
+**Is there an iPhone version?**
+No. Tameki is Android only (Android 12 or later).
+
 ## Building
 
 You need JDK 21 and an Android SDK. The app compiles against platform 37, targets 36, and requires
@@ -210,7 +219,8 @@ Translations live in each module's `res/values/strings.xml` (English) and in
 `values-it`, `values-es`, `values-hr` and `values-sr`. A new string needs all five.
 
 More: [PRODUCT.md](PRODUCT.md) and [DESIGN.md](DESIGN.md) (scope and design rules),
-[AGENTS.md](AGENTS.md) (module boundaries and conventions), [docs/README.md](docs/README.md).
+[AGENTS.md](AGENTS.md) (module boundaries and conventions), [docs/README.md](docs/README.md),
+[llms.txt](llms.txt) (a short summary for language models).
 
 ## Sibling apps
 

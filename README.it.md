@@ -4,14 +4,18 @@
 
 貯め木 · "albero dei risparmi"
 
-Un'app Android offline per spese e abbonamenti, che mostra dove puoi risparmiare. Nessun account, nessun server.
+Un'app Android offline per spese e abbonamenti, che mostra dove puoi risparmiare. Nessun account, nessun server.<br>
+Un gestore di abbonamenti e spese gratuito e open source, con promemoria dei rinnovi e senza collegare la banca.
 
+[![Download](https://img.shields.io/endpoint?url=https://antomanc.github.io/stats/badges/tameki.json)](https://antomanc.github.io/stats/)
 [![CI](https://github.com/antomanc/tameki/actions/workflows/ci.yml/badge.svg)](https://github.com/antomanc/tameki/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/antomanc/tameki?include_prereleases&label=release)](https://github.com/antomanc/tameki/releases)
 [![Android 12+](https://img.shields.io/badge/Android-12%2B-3DDC84?logo=android&logoColor=white)](#installazione)
 [![Licenza: GPL-3.0](https://img.shields.io/badge/Licenza-GPL--3.0-blue)](LICENSE)
 
-[Installazione](#installazione) · [Funzioni](#funzioni) · [Privacy](#privacy) · [Compilazione](#compilazione) · [Contribuire](#contribuire) · [English](README.md)
+**[Scarica l'APK](https://github.com/antomanc/tameki/releases/latest)** · [Aggiornamenti con Obtainium](#installazione) · [Provala su Google Play](#installazione)
+
+[Installazione](#installazione) · [Funzioni](#funzioni) · [Privacy](#privacy) · [Domande frequenti](#domande-frequenti) · [Compilazione](#compilazione) · [Contribuire](#contribuire) · [English](README.md)
 
 </div>
 
@@ -47,6 +51,8 @@ in automatico puoi aggiungere `https://github.com/antomanc/tameki` a [Obtainium]
 14 giorni. Se vuoi dare una mano, entra nel [gruppo tameki-testers](https://groups.google.com/g/tameki-testers),
 poi apri il [link di test](https://play.google.com/apps/testing/dev.antomanc.tameki) e installa.
 Le segnalazioni vanno nelle [Issues](https://github.com/antomanc/tameki/issues).
+
+I download di ogni release sono nella [pagina delle statistiche](https://antomanc.github.io/stats/).
 
 ## Funzioni
 
@@ -166,6 +172,9 @@ programmati.
 Non ancora in pubblico: è in test chiuso. Installa l'APK dalle release di GitHub, oppure seguilo con
 Obtainium.
 
+**C'è una versione per iPhone?**
+No. Tameki è solo per Android (Android 12 o successivo).
+
 ## Compilazione
 
 Servono JDK 21 e un Android SDK. L'app compila contro la piattaforma 37, ha come target la 36 e
@@ -219,7 +228,8 @@ su un dispositivo o emulatore in esecuzione. Le traduzioni vivono in `res/values
 nuova serve in tutte e cinque.
 
 Altro: [PRODUCT.md](PRODUCT.md) e [DESIGN.md](DESIGN.md) (perimetro e regole di design),
-[AGENTS.md](AGENTS.md) (confini dei moduli e convenzioni), [docs/README.md](docs/README.md).
+[AGENTS.md](AGENTS.md) (confini dei moduli e convenzioni), [docs/README.md](docs/README.md),
+[llms.txt](llms.txt) (un breve riassunto per i modelli linguistici).
 
 ## App sorelle
 
