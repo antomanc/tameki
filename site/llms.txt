@@ -20,3 +20,8 @@ Install: APK from GitHub Releases (also via Obtainium). Google Play is in closed
 - [Automation](https://github.com/antomanc/tameki/blob/main/docs/automation.md): tameki://add deep links and intents
 - [Privacy policy](https://antomanc.github.io/tameki/privacy.html)
 - [Latest release](https://github.com/antomanc/tameki/releases/latest)
+- [Download stats](https://antomanc.github.io/stats/)
+
+## Optional
+
+- [Ameki](https://github.com/antomanc/ameki) and [Kateki](https://github.com/antomanc/kateki): sibling apps by the same author (weather widgets; calorie and macro tracking)
