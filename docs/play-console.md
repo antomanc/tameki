@@ -185,14 +185,14 @@ for it-IT and neutral ones for en-US.
 
 fastlane uploads to Play through the Google Play Developer API. Ruby is pinned in `mise.toml`; the gems install into `vendor/bundle` (`bundle install`, path set in `.bundle/config`).
 
-The service account key is `~/.config/tameki/play-service-account.json` (mode 600, outside the repo; `TAMEKI_PLAY_KEY` overrides the path). The account is a Play Console user with release rights on Tameki for testing and production, and store presence.
+The service account key is `~/.config/google-play/publisher.json` (mode 600, outside the repo; `PLAY_PUBLISHER_KEY` overrides the path). It belongs to `play-publisher@tameki-publisher-b1cd02.iam.gserviceaccount.com`, an admin of the Play developer account, so the same key publishes the owner's other apps. A new key: `gcloud iam service-accounts keys create` in project `tameki-publisher-b1cd02`.
 
 | Command | What it does |
 | --- | --- |
-| `bundle exec fastlane status` | checks the key and prints the version codes on each track |
+| `bundle exec fastlane status` | checks the key and prints every track with its releases |
 | `bundle exec fastlane closed` | builds the signed bundle with `scripts/release.sh` and releases it on closed testing, with `changelogs/<versionCode>.txt` as release notes (`validate_only:true` to dry-run, `skip_build:true` to reuse the bundle) |
 | `bundle exec fastlane production` | promotes the newest closed-testing release to production (`rollout:0.1` for a staged 10%) |
 | `bundle exec fastlane listing` | uploads the store listing, screenshots and graphics from `fastlane/metadata` |
 
-The closed-testing track is `alpha` unless `TAMEKI_PLAY_TRACK` names another one. Production is released only with the owner's explicit approval.
+The closed-testing track is `tameki-testers` (custom); `TAMEKI_PLAY_TRACK` names another one. Production is released only with the owner's explicit approval.
 
