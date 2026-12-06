@@ -221,6 +221,13 @@ nuova serve in tutte e cinque.
 Altro: [PRODUCT.md](PRODUCT.md) e [DESIGN.md](DESIGN.md) (perimetro e regole di design),
 [AGENTS.md](AGENTS.md) (confini dei moduli e convenzioni), [docs/README.md](docs/README.md).
 
+## App sorelle
+
+Tameki ha due app sorelle dello stesso autore. Anche loro tengono i dati sul telefono, non chiedono un account e sono sotto GPL-3.0.
+
+- [Ameki](https://github.com/antomanc/ameki): il meteo nella schermata home, con widget, grafici orari e previsioni a dieci giorni.
+- [Kateki](https://github.com/antomanc/kateki): un contatore di calorie e macro. Scrivi, detti o fotografi un pasto, e i numeri arrivano dalle tabelle nutrizionali.
+
 ## Crediti
 
 - Tipo di carattere: [Hanken Grotesk](https://github.com/marcologous/hanken-grotesk) (OFL), incluso.
