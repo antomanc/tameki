@@ -212,6 +212,13 @@ Translations live in each module's `res/values/strings.xml` (English) and in
 More: [PRODUCT.md](PRODUCT.md) and [DESIGN.md](DESIGN.md) (scope and design rules),
 [AGENTS.md](AGENTS.md) (module boundaries and conventions), [docs/README.md](docs/README.md).
 
+## Sibling apps
+
+Tameki has two sibling apps by the same author. They are also local-first, need no account and are licensed under GPL-3.0.
+
+- [Ameki](https://github.com/antomanc/ameki): weather on the home screen, with widgets, hourly charts and a ten-day forecast.
+- [Kateki](https://github.com/antomanc/kateki): a calorie and macro tracker. Type, say or photograph a meal, and the numbers come from food tables.
+
 ## Credits
 
 - Typeface: [Hanken Grotesk](https://github.com/marcologous/hanken-grotesk) (OFL), bundled.
