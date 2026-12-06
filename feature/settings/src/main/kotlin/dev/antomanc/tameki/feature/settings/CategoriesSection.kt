@@ -135,7 +135,11 @@ internal fun CategoriesAccountsEditor(
                             style = MaterialTheme.typography.bodyLarge,
                         )
                         Text(
-                            "${accountTypeLabel(account.type)} · ${account.currency.value}",
+                            listOfNotNull(
+                                accountTypeLabel(account.type),
+                                account.currency.value,
+                                stringResource(R.string.settings_account_not_in_total).takeUnless { account.includeInTotal },
+                            ).joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -288,14 +292,16 @@ internal fun CategoriesAccountsEditor(
             title = stringResource(R.string.settings_account_edit),
             initialName = editAcc.customName ?: editAcc.displayName(),
             initialType = editAcc.type,
+            initialIncludeInTotal = editAcc.includeInTotal,
             onDismiss = { editingAccount = null },
-            onConfirm = { name, type ->
+            onConfirm = { name, type, includeInTotal ->
                 val trimmed = name.trim()
                 onUpsertAccount(
                     editAcc.copy(
                         customName = trimmed.ifBlank { null },
                         name = trimmed.ifBlank { editAcc.name },
                         type = type,
+                        includeInTotal = includeInTotal,
                     ),
                 )
                 editingAccount = null
@@ -332,7 +338,7 @@ internal fun CategoriesAccountsEditor(
             initialName = "",
             initialType = AccountType.BANK,
             onDismiss = { addingAccount = false },
-            onConfirm = { name, type ->
+            onConfirm = { name, type, includeInTotal ->
                 val trimmed = name.trim()
                 if (trimmed.isNotEmpty()) {
                     onUpsertAccount(
@@ -342,6 +348,7 @@ internal fun CategoriesAccountsEditor(
                             type = type,
                             customName = trimmed,
                             sortOrder = state.accounts.size,
+                            includeInTotal = includeInTotal,
                         ),
                     )
                 }
@@ -370,56 +377,34 @@ private fun accountTypeLabel(type: AccountType): String = stringResource(
     },
 )
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AccountDialog(
     title: String,
     initialName: String,
     initialType: AccountType,
     onDismiss: () -> Unit,
-    onConfirm: (String, AccountType) -> Unit,
+    onConfirm: (name: String, type: AccountType, includeInTotal: Boolean) -> Unit,
+    initialIncludeInTotal: Boolean = true,
 ) {
     var name by remember(initialName) { mutableStateOf(initialName) }
     var type by remember(initialType) { mutableStateOf(initialType) }
+    var includeInTotal by remember(initialIncludeInTotal) { mutableStateOf(initialIncludeInTotal) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            Column(
-                modifier = Modifier
-                    .heightIn(max = 420.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.between),
-            ) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text(stringResource(R.string.settings_name)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text(
-                    text = stringResource(R.string.settings_account_type),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    AccountType.entries.forEach { option ->
-                        SelectableChip(
-                            selected = type == option,
-                            onClick = { type = option },
-                            label = accountTypeLabel(option),
-                        )
-                    }
-                }
-            }
+            AccountForm(
+                name = name,
+                onName = { name = it },
+                type = type,
+                onType = { type = it },
+                includeInTotal = includeInTotal,
+                onIncludeInTotal = { includeInTotal = it },
+            )
         },
         confirmButton = {
             TextButton(
-                onClick = { onConfirm(name, type) },
+                onClick = { onConfirm(name, type, includeInTotal) },
                 enabled = name.isNotBlank(),
             ) {
                 Text(stringResource(R.string.settings_save))
@@ -431,6 +416,57 @@ private fun AccountDialog(
             }
         },
     )
+}
+
+/** The account dialog's body: name, type and whether the balance counts in Today's total. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun AccountForm(
+    name: String,
+    onName: (String) -> Unit,
+    type: AccountType,
+    onType: (AccountType) -> Unit,
+    includeInTotal: Boolean,
+    onIncludeInTotal: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .heightIn(max = 420.dp)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.between),
+    ) {
+        OutlinedTextField(
+            value = name,
+            onValueChange = onName,
+            label = { Text(stringResource(R.string.settings_name)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text(
+            text = stringResource(R.string.settings_account_type),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            AccountType.entries.forEach { option ->
+                SelectableChip(
+                    selected = type == option,
+                    onClick = { onType(option) },
+                    label = accountTypeLabel(option),
+                )
+            }
+        }
+        SwitchRow(
+            label = stringResource(R.string.settings_account_include_in_total),
+            supporting = stringResource(R.string.settings_account_include_in_total_hint),
+            checked = includeInTotal,
+            onChecked = onIncludeInTotal,
+        )
+    }
 }
 
 /**

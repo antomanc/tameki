@@ -221,4 +221,7 @@
     <string name="settings_balance_no_history">No hay movimientos registrados hasta esta fecha.</string>
     <string name="settings_balance_overflow">El saldo es demasiado grande para mostrarlo.</string>
     <string name="settings_csv_problem_charged_amount">Monto real ignorado</string>
+    <string name="settings_account_include_in_total">Contar en el total</string>
+    <string name="settings_account_include_in_total_hint">Suma este saldo al total de las cuentas en Hoy.</string>
+    <string name="settings_account_not_in_total">Fuera del total</string>
 </resources>
