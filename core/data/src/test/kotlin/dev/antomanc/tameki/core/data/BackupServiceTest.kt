@@ -342,6 +342,35 @@ class BackupServiceTest : DbTestRule() {
         assertThat(db.suggestionDismissalDao().getAll()).isEmpty()
     }
 
+    @Test
+    fun anAccountLeftOutOfTheTotalStaysOutAfterARoundTrip() = runTest {
+        accounts.upsert(Account(name = "Card", currency = eur, type = AccountType.CARD))
+        accounts.upsert(Account(name = "Savings", currency = eur, type = AccountType.SAVINGS, includeInTotal = false))
+        val file = File(context.cacheDir, "include-in-total.tameki")
+        backup.export(file, password)
+        db.accountDao().deleteAll()
+
+        backup.import(file, password)
+
+        val restored = accounts.observeAll(includeArchived = true).first().associate { it.name to it.includeInTotal }
+        assertThat(restored).containsAtLeast("Card", true, "Savings", false)
+    }
+
+    @Test
+    fun anOldBackupWithoutIncludeInTotalCountsEveryAccount() = runTest {
+        accounts.upsert(Account(name = "Savings", currency = eur, type = AccountType.SAVINGS, includeInTotal = false))
+        val file = File(context.cacheDir, "old-include.tameki")
+        backup.export(file, password)
+        val oldFile = File(context.cacheDir, "old-include-stripped.tameki")
+        oldFile.writeBytes(withDataJson(file) { it.replace(Regex(",?\"includeInTotal\":(true|false)"), "") })
+        assertThat(dataJsonOf(oldFile)).doesNotContain("includeInTotal")
+        db.accountDao().deleteAll()
+
+        backup.import(oldFile, password)
+
+        assertThat(accounts.observeAll(includeArchived = true).first().map { it.includeInTotal }).doesNotContain(false)
+    }
+
     private fun dataJsonOf(backupFile: File): String {
         val zip = BackupCrypto.decrypt(backupFile.readBytes(), password)
         ZipInputStream(ByteArrayInputStream(zip)).use { input ->

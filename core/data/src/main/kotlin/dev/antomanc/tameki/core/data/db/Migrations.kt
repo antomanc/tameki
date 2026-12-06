@@ -166,3 +166,10 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
         db.execSQL("ALTER TABLE transactions ADD COLUMN chargedCurrency TEXT")
     }
 }
+
+/** Every existing account counts in Today's accounts total until the user turns it off. */
+val MIGRATION_9_10 = object : Migration(9, 10) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE accounts ADD COLUMN includeInTotal INTEGER NOT NULL DEFAULT 1")
+    }
+}

@@ -206,7 +206,7 @@ class BackupServiceImpl(
         val accounts = db.accountDao().observeAll(includeArchived = true).first().map {
             AccountDto(
                 it.id, it.name, it.currency, it.type, it.archived, it.sortOrder,
-                it.seedKey, it.customName,
+                it.seedKey, it.customName, it.includeInTotal,
             )
         }
         val categories = db.categoryDao().observeAll(includeArchived = true).first().map {
@@ -453,6 +453,7 @@ class BackupServiceImpl(
                 AccountEntity(
                     account.id, account.name, account.currency, account.type,
                     account.archived, account.sortOrder, account.seedKey, account.customName,
+                    account.includeInTotal,
                 ),
             )
         }

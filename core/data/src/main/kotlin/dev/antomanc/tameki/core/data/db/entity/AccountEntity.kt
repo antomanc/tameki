@@ -1,5 +1,6 @@
 package dev.antomanc.tameki.core.data.db.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -20,6 +21,7 @@ data class AccountEntity(
     val sortOrder: Int = 0,
     val seedKey: String? = null,
     val customName: String? = null,
+    @ColumnInfo(defaultValue = "1") val includeInTotal: Boolean = true,
 ) {
     fun toDomain(): Account = Account(
         id = id,
@@ -30,6 +32,7 @@ data class AccountEntity(
         sortOrder = sortOrder,
         seedKey = seedKey,
         customName = customName,
+        includeInTotal = includeInTotal,
     )
 
     companion object {
@@ -42,6 +45,7 @@ data class AccountEntity(
             sortOrder = account.sortOrder,
             seedKey = account.seedKey,
             customName = account.customName,
+            includeInTotal = account.includeInTotal,
         )
     }
 }
