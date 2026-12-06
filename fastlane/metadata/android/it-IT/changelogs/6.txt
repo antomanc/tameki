@@ -1,0 +1,5 @@
+Tameki 0.3.0:
+
+- Il totale dei tuoi conti in Oggi, nella valuta base
+- Scegli quali conti contano nel totale (Impostazioni → Conti)
+- I saldi in valuta sono convertiti al cambio di oggi; un cambio mancante viene indicato, mai inventato

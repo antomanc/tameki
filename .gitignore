@@ -24,3 +24,9 @@ dist/
 
 # Local release signing credentials and artifacts
 /.release/
+
+# fastlane gems (bundle install --path vendor/bundle)
+/vendor/bundle/
+
+/fastlane/report.xml
+/fastlane/README.md

@@ -1,0 +1,61 @@
+# Play Store publishing. Run through bundler: `bundle exec fastlane <lane>`.
+# Testing tracks may be released at will; production only with the owner's explicit OK.
+default_platform(:android)
+
+AAB = File.expand_path("../app/build/outputs/bundle/release/app-release.aab", __dir__)
+CLOSED_TRACK = ENV.fetch("TAMEKI_PLAY_TRACK", "alpha")
+
+platform :android do
+  desc "Check that the key works and print the version codes on each track"
+  lane :status do
+    %w[internal alpha beta production].push(CLOSED_TRACK).uniq.each do |track|
+      codes = google_play_track_version_codes(track: track)
+      UI.message("#{track}: #{codes.inspect}")
+    rescue StandardError => e
+      UI.message("#{track}: #{e.message}")
+    end
+  end
+
+  desc "Build the signed bundle and release it to closed testing, with changelogs/<versionCode>.txt"
+  lane :closed do |options|
+    sh("../scripts/release.sh") unless options[:skip_build]
+    upload_to_play_store(
+      track: CLOSED_TRACK,
+      aab: AAB,
+      release_status: "completed",
+      skip_upload_apk: true,
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true,
+      validate_only: options[:validate_only] || false,
+    )
+  end
+
+  desc "Promote the release on closed testing to production (rollout: 0.1 = 10%)"
+  lane :production do |options|
+    code = google_play_track_version_codes(track: CLOSED_TRACK).max
+    UI.user_error!("Nothing on #{CLOSED_TRACK}") unless code
+    upload_to_play_store(
+      track: CLOSED_TRACK,
+      track_promote_to: "production",
+      version_code: code,
+      rollout: options[:rollout]&.to_s,
+      release_status: options[:rollout] ? "inProgress" : "completed",
+      skip_upload_apk: true,
+      skip_upload_aab: true,
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true,
+      skip_upload_changelogs: false,
+    )
+  end
+
+  desc "Upload the store listing, screenshots and graphics from fastlane/metadata"
+  lane :listing do
+    upload_to_play_store(
+      skip_upload_apk: true,
+      skip_upload_aab: true,
+      skip_upload_changelogs: true,
+    )
+  end
+end

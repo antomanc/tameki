@@ -12,7 +12,7 @@ the current form.
 | App name (en-US) | Tameki: Budget & Subscriptions (30 characters) | `fastlane/metadata/android/en-US/title.txt` |
 | Short description | 73 characters in both languages | `short_description.txt` |
 | Full description | under 4000 characters in both languages | `full_description.txt` |
-| What's new | release notes for the version code being uploaded, under 500 characters | `changelogs/<versionCode>.txt` (1, 4 and 5 exist; the current code is 5) |
+| What's new | release notes for the version code being uploaded, under 500 characters | `changelogs/<versionCode>.txt` (1, 4, 5 and 6 exist; the current code is 6) |
 | Category | Finance |
 | Contact email | a real address, monitored | not stored in this repo |
 | Privacy policy URL | public page generated from `docs/privacy-policy.md` | see below |
@@ -175,8 +175,24 @@ for it-IT and neutral ones for en-US.
 ## Before each upload
 
 1. Privacy policy URL: https://antomanc.github.io/tameki/privacy.html (deployed from `site/` by `.github/workflows/pages.yml`). Regenerate `site/` with `scripts/render-privacy-site.sh` after editing `docs/privacy-policy.md`.
-2. Run `scripts/release.sh`. It builds `app/build/outputs/bundle/release/app-release.aab` with the upload key. A debug-signed APK must not be uploaded.
+2. Run `scripts/release.sh`. It builds `app/build/outputs/bundle/release/app-release.aab` with the upload key. A debug-signed APK must not be uploaded. `bundle exec fastlane closed` runs it for you (see «Publishing from the command line»).
 3. Run `scripts/verify.sh` and fix anything it reports.
-4. `versionCode` in `app/build.gradle.kts` is `5` and `versionName` is `0.2.0`. Bump the code before every upload, add `changelogs/<versionCode>.txt` for en-US and it-IT, and update the version named in `README.md`, `README.it.md` and `PRODUCT.md`.
+4. `versionCode` in `app/build.gradle.kts` is `6` and `versionName` is `0.3.0`. Bump the code before every upload, add `changelogs/<versionCode>.txt` for en-US and it-IT, and update the version named in `README.md`, `README.it.md` and `PRODUCT.md`.
 5. On a clean install, walk through onboarding, notification capture, a receipt scan and a backup restore.
 6. The app is in closed testing. Check whether Google's current closed-testing requirement still applies before booking a production release.
+
+## Publishing from the command line
+
+fastlane uploads to Play through the Google Play Developer API. Ruby is pinned in `mise.toml`; the gems install into `vendor/bundle` (`bundle install`, path set in `.bundle/config`).
+
+The service account key is `~/.config/tameki/play-service-account.json` (mode 600, outside the repo; `TAMEKI_PLAY_KEY` overrides the path). The account is a Play Console user with release rights on Tameki for testing and production, and store presence.
+
+| Command | What it does |
+| --- | --- |
+| `bundle exec fastlane status` | checks the key and prints the version codes on each track |
+| `bundle exec fastlane closed` | builds the signed bundle with `scripts/release.sh` and releases it on closed testing, with `changelogs/<versionCode>.txt` as release notes (`validate_only:true` to dry-run, `skip_build:true` to reuse the bundle) |
+| `bundle exec fastlane production` | promotes the newest closed-testing release to production (`rollout:0.1` for a staged 10%) |
+| `bundle exec fastlane listing` | uploads the store listing, screenshots and graphics from `fastlane/metadata` |
+
+The closed-testing track is `alpha` unless `TAMEKI_PLAY_TRACK` names another one. Production is released only with the owner's explicit approval.
+

@@ -33,7 +33,7 @@ Software libero sotto GPL-3.0.
 Tameki richiede Android 12 o successivo.
 
 **Da GitHub:** scarica l'APK dalla [release più recente](https://github.com/antomanc/tameki/releases/latest)
-e aprila. La versione attuale è la 0.2.0. È una build di anteprima. Per ricevere gli aggiornamenti
+e aprila. La versione attuale è la 0.3.0. È una build di anteprima. Per ricevere gli aggiornamenti
 in automatico puoi aggiungere `https://github.com/antomanc/tameki` a [Obtainium](https://github.com/ImranR98/Obtainium)
 (attiva le pre-release finché una release è segnata come pre-release).
 

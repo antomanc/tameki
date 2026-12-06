@@ -1,0 +1,5 @@
+Tameki 0.3.0:
+
+- The total of your accounts on Today, in your base currency
+- Choose which accounts count in the total (Settings → Accounts)
+- Foreign balances are converted at today's rate; a missing rate is named, never guessed

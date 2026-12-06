@@ -1,6 +1,6 @@
 # Tameki
 
-Open source (GPL-3.0) Android app that tracks expenses and subscriptions and, above all, shows where you can save. Local-first: no account, no server, no API keys. Closed testing on Google Play. English, Italian, Spanish, Croatian and Serbian. The current version is 0.2.0.
+Open source (GPL-3.0) Android app that tracks expenses and subscriptions and, above all, shows where you can save. Local-first: no account, no server, no API keys. Closed testing on Google Play. English, Italian, Spanish, Croatian and Serbian. The current version is 0.3.0.
 
 ## Principles
 - **Entering an expense takes under 3 seconds.** Numpad sheet, suggested category, widget, Quick Settings tile, share sheet, payment notifications.

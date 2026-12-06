@@ -1,0 +1,3 @@
+package_name("dev.antomanc.tameki")
+# Service account key for the Google Play Developer API, kept outside the repo (mode 600).
+json_key_file(ENV.fetch("TAMEKI_PLAY_KEY", File.expand_path("~/.config/tameki/play-service-account.json")))
