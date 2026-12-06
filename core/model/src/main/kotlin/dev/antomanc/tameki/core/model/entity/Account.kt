@@ -17,6 +17,9 @@ enum class AccountType {
  *
  * Seeded Cash/Card rows carry [seedKey] (`cash` / `card`). The UI localises unless [customName]
  * is set.
+ *
+ * [includeInTotal] only decides whether the account counts in Today's accounts total; its card,
+ * Balance Check, budgets and insights ignore it.
  */
 data class Account(
     val id: Long = 0L,
@@ -27,6 +30,7 @@ data class Account(
     val sortOrder: Int = 0,
     val seedKey: String? = null,
     val customName: String? = null,
+    val includeInTotal: Boolean = true,
 ) {
     fun resolvedName(): String = customName?.takeIf { it.isNotBlank() } ?: name
 }
