@@ -63,4 +63,10 @@
     <string name="home_balances_hide">Hide balances</string>
     <string name="home_hero_refunds">+%1$s refunds</string>
     <string name="home_account_balance_overflow">Balance is too large to display.</string>
+    <string name="home_accounts_total">Total</string>
+    <string name="home_accounts_total_description">Accounts total, %1$s</string>
+    <string name="home_accounts_total_estimated_description">Accounts total, about %1$s</string>
+    <string name="home_accounts_total_overflow">Total too large to display</string>
+    <string name="home_accounts_total_unavailable">Accounts total unavailable</string>
+    <string name="home_account_not_in_total">Not in total</string>
 </resources>

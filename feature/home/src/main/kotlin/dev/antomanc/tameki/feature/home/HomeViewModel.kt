@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dev.antomanc.tameki.core.model.CurrencyCode
 import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.account.AccountBalanceCalculator
+import dev.antomanc.tameki.core.model.account.AccountsTotalCalculator
 import dev.antomanc.tameki.core.model.budget.AvailableToSpendCalculator
 import dev.antomanc.tameki.core.model.budget.BudgetRefunds
 import dev.antomanc.tameki.core.model.budget.PreviousPeriod
@@ -216,9 +217,10 @@ class HomeViewModel(
             if (tx.occurredAt.toLocalDate() > day) return@mapNotNull null
             exchangeRates.postedOnAccount(tx, accountCurrencies[tx.accountId])
         }
-        val accountBalances = AccountBalanceCalculator
-            .compute(accountList, accountPostings, through = day)
-            .map { HomeAccountBalance(account = it.account, balance = it.balance) }
+        val balances = AccountBalanceCalculator.compute(accountList, accountPostings, through = day)
+        val accountBalances = balances.map { HomeAccountBalance(account = it.account, balance = it.balance) }
+        // Today's rate, like the hero's upcoming charges: a balance is what the money is worth now.
+        val accountsTotal = AccountsTotalCalculator.compute(balances, base, day, exchangeRates)
         HomeUiState(
             loading = false,
             baseCurrency = base,
@@ -226,6 +228,7 @@ class HomeViewModel(
             expectedByToday = expected,
             unconverted = unconverted,
             accountBalances = accountBalances,
+            accountsTotal = accountsTotal,
             renewals = renewals.take(3),
             hasMoreRenewals = renewals.size > 3,
             topInsight = top,

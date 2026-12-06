@@ -116,6 +116,43 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `the accounts total converts at todays rate and leaves out excluded accounts`() = runTest {
+        val usd = CurrencyCode("USD")
+        val day = LocalDate.now(clock)
+        val rates = FakeExchangeRates().apply { setManualRate(usd, eur, "0.9", day) }
+        val accounts = listOf(
+            Account(1, "Carta", eur, AccountType.CARD),
+            Account(2, "Revolut", usd, AccountType.BANK, sortOrder = 1),
+            Account(3, "Risparmi", eur, AccountType.SAVINGS, sortOrder = 2, includeInTotal = false),
+        )
+        fun income(id: Long, account: Long, amount: Money) =
+            Transaction(id = id, kind = TransactionKind.INCOME, amount = amount, accountId = account, occurredAt = day.atTime(9, 0))
+        val vm = HomeViewModel(
+            transactions = FakeTransactions(
+                MutableStateFlow(listOf(income(1, 1, Money(100_00, eur)), income(2, 2, Money(50_00, usd)), income(3, 3, Money(9_000_00, eur)))),
+            ),
+            recurrings = FakeRecurrings(),
+            budgets = FakeBudgets(MutableStateFlow(emptyList())),
+            categories = FakeCategories(),
+            accounts = FakeAccounts(accounts),
+            inbox = FakeInbox(),
+            snoozes = FakeHomeSnoozes(),
+            settings = FakeSettings(eur, hideBalances = flowOf(false)),
+            exchangeRates = rates,
+            clock = clock,
+            balanceReveal = BalanceReveal(),
+        )
+        vm.uiState.test {
+            dispatcher.scheduler.advanceUntilIdle()
+            val total = expectMostRecentItem().accountsTotal
+            assertThat(total?.amount).isEqualTo(Money(145_00, eur))
+            assertThat(total?.estimated).isTrue()
+            assertThat(total?.missingRate).isEmpty()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `balances stay visible when the option is off`() = runTest {
         val vm = privacyViewModel(hideOnOpen = false, reveal = BalanceReveal())
         vm.uiState.test {

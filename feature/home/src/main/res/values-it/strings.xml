@@ -63,4 +63,10 @@
     <string name="home_balances_hide">Nascondi saldi</string>
     <string name="home_hero_refunds">+%1$s di rimborsi</string>
     <string name="home_account_balance_overflow">Saldo troppo grande da mostrare.</string>
+    <string name="home_accounts_total">Totale</string>
+    <string name="home_accounts_total_description">Totale dei conti, %1$s</string>
+    <string name="home_accounts_total_estimated_description">Totale dei conti, circa %1$s</string>
+    <string name="home_accounts_total_overflow">Totale troppo grande da mostrare</string>
+    <string name="home_accounts_total_unavailable">Totale dei conti non disponibile</string>
+    <string name="home_account_not_in_total">Fuori dal totale</string>
 </resources>

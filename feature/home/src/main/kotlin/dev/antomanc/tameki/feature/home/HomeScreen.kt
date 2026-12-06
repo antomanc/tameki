@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -67,6 +69,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.antomanc.tameki.core.model.CurrencyCode
+import dev.antomanc.tameki.core.model.account.AccountsTotal
 import dev.antomanc.tameki.core.model.Money
 import dev.antomanc.tameki.core.model.budget.AvailableToSpend
 import dev.antomanc.tameki.core.model.budget.HeroMode
@@ -90,6 +93,7 @@ import dev.antomanc.tameki.core.ui.components.RecurringRow
 import dev.antomanc.tameki.core.ui.components.SectionHeader
 import dev.antomanc.tameki.core.ui.components.TransactionRow
 import dev.antomanc.tameki.core.ui.components.refundMeta
+import dev.antomanc.tameki.core.ui.format.MoneyFormatter
 import dev.antomanc.tameki.core.ui.format.rememberMoneyFormatter
 import dev.antomanc.tameki.core.ui.seed.displayName
 import dev.antomanc.tameki.core.ui.theme.TamekiTheme
@@ -303,8 +307,11 @@ private fun LazyListScope.homeSummaryItems(
         item(key = "accounts") {
             AccountsBalanceStrip(
                 balances = state.accountBalances,
+                total = state.accountsTotal,
+                baseCurrency = state.baseCurrency,
                 hidden = state.balancesHidden,
                 onOpenAccount = onOpenAccount,
+                onRefreshRates = onRefreshRates,
                 modifier = Modifier.animateItem().padding(top = MaterialTheme.spacing.group),
             )
         }
@@ -431,21 +438,45 @@ private fun LazyListScope.homeActivityItems(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AccountsBalanceStrip(
     balances: List<HomeAccountBalance>,
+    total: AccountsTotal?,
+    baseCurrency: CurrencyCode,
     hidden: Boolean,
     onOpenAccount: (Long) -> Unit,
+    onRefreshRates: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val spacing = MaterialTheme.spacing
+    val formatter = rememberMoneyFormatter(baseCurrency = baseCurrency)
     Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = stringResource(R.string.home_accounts),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = spacing.tight),
-        )
+        // Label left, total right; at large font sizes the total wraps under the label.
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().padding(bottom = spacing.tight),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.home_accounts),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (total != null) AccountsTotalFigure(total = total, hidden = hidden, formatter = formatter)
+        }
+        // Like the hero's notice: it names the left-out balances, so it waits until they are shown.
+        if (total != null && !hidden) {
+            PartialTotalNotice(
+                unconverted = total.missingRate,
+                formatter = formatter,
+                onRefreshRates = onRefreshRates,
+                modifier = Modifier.padding(bottom = spacing.tight),
+            )
+        }
+        // A card that leaves the total gains a line; the others keep that line empty so every card
+        // stays the same height. (Intrinsic sizing is not an option: the row's content subcomposes.)
+        val anyExcluded = balances.any { !it.account.includeInTotal }
         FadingScrollRow(
             modifier = Modifier.fillMaxWidth(),
             fadeColor = MaterialTheme.colorScheme.background,
@@ -455,7 +486,50 @@ private fun AccountsBalanceStrip(
                 AccountBalanceCard(
                     item = item,
                     hidden = hidden,
+                    reserveExclusionLine = anyExcluded,
                     onClick = { onOpenAccount(item.account.id) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccountsTotalFigure(total: AccountsTotal, hidden: Boolean, formatter: MoneyFormatter) {
+    val amount = total.amount
+    val description = when {
+        hidden -> stringResource(R.string.home_balance_hidden)
+        total.tooLarge -> stringResource(R.string.home_accounts_total_overflow)
+        amount == null -> stringResource(R.string.home_accounts_total_unavailable)
+        total.estimated -> stringResource(R.string.home_accounts_total_estimated_description, formatter.format(amount))
+        else -> stringResource(R.string.home_accounts_total_description, formatter.format(amount))
+    }
+    val ink = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .testTag("home_accounts_total")
+            .clearAndSetSemantics { contentDescription = description },
+    ) {
+        if (total.tooLarge) {
+            Text(stringResource(R.string.home_accounts_total_overflow), style = MaterialTheme.typography.bodySmall, color = ink)
+            return@Row
+        }
+        Text(stringResource(R.string.home_accounts_total), style = MaterialTheme.typography.labelLarge, color = ink)
+        when {
+            hidden -> MaskedFigure(style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+            amount == null -> Text("—", style = MaterialTheme.typography.titleSmall, color = ink)
+            else -> {
+                if (total.estimated) Text("≈", style = MaterialTheme.typography.titleSmall, color = ink)
+                AmountText(
+                    amount = amount,
+                    style = MaterialTheme.typography.titleSmall,
+                    // Neutral like the cards' ink: red stays for one account below zero.
+                    color = if (amount.minor < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                    dimMinorUnits = true,
+                    omitZeroMinorUnits = true,
+                    formatter = formatter,
                 )
             }
         }
@@ -467,6 +541,7 @@ private fun AccountBalanceCard(
     item: HomeAccountBalance,
     hidden: Boolean,
     onClick: () -> Unit,
+    reserveExclusionLine: Boolean = false,
 ) {
     Surface(
         onClick = onClick,
@@ -511,13 +586,30 @@ private fun AccountBalanceCard(
                 AmountText(
                     amount = item.balance,
                     style = MaterialTheme.typography.titleMedium,
-                    color = if (item.balance.minor < 0) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
+                    color = when {
+                        item.balance.minor < 0 -> MaterialTheme.colorScheme.error
+                        // Quieter ink: this balance is not part of the total beside «Accounts».
+                        !item.account.includeInTotal -> MaterialTheme.colorScheme.onSurfaceVariant
+                        else -> MaterialTheme.colorScheme.onSurface
                     },
                     dimMinorUnits = true,
                     omitZeroMinorUnits = true,
+                )
+            }
+            if (!item.account.includeInTotal) {
+                Text(
+                    text = stringResource(R.string.home_account_not_in_total),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            } else if (reserveExclusionLine) {
+                Text(
+                    text = " ",
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    modifier = Modifier.clearAndSetSemantics { },
                 )
             }
         }
@@ -754,6 +846,7 @@ internal fun sampleHomeState(): HomeUiState {
                 balance = Money(185_00, eur),
             ),
         ),
+        accountsTotal = AccountsTotal(Money(1_605_50, eur), estimated = false, missingRate = emptyList(), tooLarge = false),
         renewals = listOf(
             HomeRenewal(
                 recurring = Recurring(
