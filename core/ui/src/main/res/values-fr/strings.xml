@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shared components. Every name is prefixed with ui_ so resources never collide across modules. -->
+    <string name="ui_dismiss">Ignorer</string>
+    <string name="ui_backspace">Effacer</string>
+    <string name="ui_decimal_separator">Séparateur décimal</string>
+    <string name="ui_amount">Montant</string>
+
+    <!-- Expense / income / transfer -->
+    <string name="ui_kind_expense">Dépense</string>
+    <string name="ui_kind_income">Revenu</string>
+    <string name="ui_kind_transfer">Virement</string>
+
+    <!-- Pace bar -->
+    <string name="ui_pace_labels">%1$s dépensés · %2$s attendus à ce jour</string>
+    <string name="ui_pace_a11y">%1$s dépensés, %2$s attendus à ce jour. %3$s</string>
+    <string name="ui_pace_on_track">Dans les clous</string>
+    <string name="ui_pace_at_risk">En avance sur le rythme</string>
+    <string name="ui_pace_over">Budget dépassé</string>
+
+    <!-- Insight card -->
+    <string name="ui_insight_yearly_amount">%1$s/an</string>
+    <string name="ui_insight_yearly_increase">+%1$s/an</string>
+
+    <!-- Rows -->
+    <string name="ui_category_suggested">Suggérée</string>
+    <string name="ui_transaction_pending">À confirmer</string>
+    <string name="ui_transaction_delete">Supprimer</string>
+    <string name="ui_recurring_trial_ending">Fin d\'essai</string>
+    <string name="ui_recurring_price_up">Prix en hausse</string>
+    <string name="ui_recurring_rarely_used">Peu utilisé</string>
+    <string name="ui_recurring_unused">Inutilisé</string>
+
+    <!-- Charts -->
+    <string name="ui_chart_monthly_a11y">Dépenses par mois : %1$s</string>
+    <string name="ui_chart_category_a11y">%1$s, %2$s, %3$d%% des dépenses</string>
+    <string name="ui_chart_empty">Pas encore de données</string>
+
+    <!-- Debug component gallery -->
+    <string name="ui_gallery_amounts">Montants</string>
+    <string name="ui_gallery_colors">Couleurs des données</string>
+    <string name="ui_gallery_categories">Catégories</string>
+    <string name="ui_gallery_pace">Rythme</string>
+    <string name="ui_gallery_rows">Lignes</string>
+    <string name="ui_gallery_insight">Conseil</string>
+    <string name="ui_gallery_input">Saisie</string>
+    <string name="ui_gallery_charts">Graphiques</string>
+    <string name="ui_gallery_states">États vides</string>
+
+    <!-- Seed category / account labels (resolved from seedKey) -->
+    <string name="ui_seed_category_groceries">Courses</string>
+    <string name="ui_seed_category_restaurant">Restaurant</string>
+    <string name="ui_seed_category_coffee">Café</string>
+    <string name="ui_seed_category_transport">Transports</string>
+    <string name="ui_seed_category_fuel">Carburant</string>
+    <string name="ui_seed_category_home">Logement</string>
+    <string name="ui_seed_category_utilities">Charges</string>
+    <string name="ui_seed_category_phone">Téléphone</string>
+    <string name="ui_seed_category_internet">Internet</string>
+    <string name="ui_seed_category_health">Santé</string>
+    <string name="ui_seed_category_pharmacy">Pharmacie</string>
+    <string name="ui_seed_category_sport">Sport</string>
+    <string name="ui_seed_category_clothes">Vêtements</string>
+    <string name="ui_seed_category_entertainment">Loisirs</string>
+    <string name="ui_seed_category_streaming">Streaming</string>
+    <string name="ui_seed_category_other_expense">Autre</string>
+    <string name="ui_seed_category_salary">Salaire</string>
+    <string name="ui_seed_category_refund">Remboursement</string>
+    <string name="ui_seed_category_investment">Investissement</string>
+    <string name="ui_seed_category_gifts_income">Cadeaux</string>
+    <string name="ui_seed_category_other_income">Autre</string>
+    <string name="ui_seed_account_cash">Espèces</string>
+    <string name="ui_seed_account_card">Carte</string>
+    <string name="ui_unconverted_amount">+ %1$s non converti</string>
+    <string name="ui_amount_converted">≈ %1$s</string>
+    <string name="ui_refresh_rates">Actualiser les taux</string>
+    <plurals name="ui_partial_total">
+        <item quantity="one">Total partiel : %1$s non inclus, pas encore de taux de change</item>
+        <item quantity="many">Total partiel : %1$s non inclus, pas encore de taux de change</item>
+        <item quantity="other">Total partiel : %1$s non inclus, pas encore de taux de change</item>
+    </plurals>
+    <string name="ui_refund_of">Remboursement · %1$s</string>
+    <string name="ui_refund">Remboursement</string>
+    <string name="ui_money_change_sign_symbol">±</string>
+    <string name="ui_amount_charged">Débité : %1$s</string>
+    <string name="ui_amount_credited">Crédité : %1$s</string>
+</resources>

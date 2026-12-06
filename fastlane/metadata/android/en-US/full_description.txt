@@ -1,6 +1,6 @@
 Tameki keeps your expenses and subscriptions in one place and shows where you can save.
 
-No account, no server, no API keys: your data stays on the phone. Free and open source (GPL-3.0), in English and Italian.
+No account, no server, no API keys: your data stays on the phone. Free and open source (GPL-3.0), in English, Italian, French, Spanish, German, Brazilian Portuguese, Croatian and Serbian.
 
 Expenses in three seconds
 Open quick add, type the amount, tap the suggested category, save. Accounts, subcategories, notes, tags, splits and transfers are there when you need them. Foreign amounts convert with ECB rates or with a rate you enter yourself.

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_quick_add">Ajouter</string>
+    <string name="widget_quick_add_label">Ajout rapide</string>
+    <string name="widget_month_summary_label">Résumé du mois</string>
+    <string name="widget_available">Disponible</string>
+    <string name="widget_spent">Dépensé ce mois-ci</string>
+    <string name="widget_pace">Rythme %1$d%%</string>
+    <string name="widget_next_renewal">%1$s · %2$s</string>
+</resources>

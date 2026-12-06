@@ -1,0 +1,26 @@
+O Tameki reúne suas despesas e assinaturas em um só lugar e mostra onde você pode economizar.
+
+Sem conta, sem servidor, sem chaves de API: seus dados ficam no celular. Gratuito e de código aberto (GPL-3.0), em inglês, italiano, francês, espanhol, alemão, português do Brasil, croata e sérvio.
+
+Despesas em três segundos
+Abra a adição rápida, digite o valor, toque na categoria sugerida e salve. Contas, subcategorias, notas, tags, divisões e transferências estão lá quando você precisar. Valores em moeda estrangeira são convertidos com as taxas do BCE ou com uma taxa que você mesmo informa.
+
+Assinaturas e renovações
+Assinaturas, contas e receitas recorrentes em uma só lista, ordenada pela próxima cobrança, com uma faixa de renovações dos próximos 30 dias. O total aparece por mês ou por ano, qualquer que seja o ciclo de cobrança. O Tameki avisa antes de uma renovação e antes de um teste gratuito virar plano pago, guarda o histórico de preços e sinaliza os aumentos. A avaliação "vale a pena?" volta depois de 90 dias, para que um serviço que você parou de usar não continue rodando no piloto automático.
+
+Economizar
+As oportunidades são ordenadas pelo valor anual estimado: assinaturas sem uso ou pouco usadas, serviços que se sobrepõem, planos anuais, aumentos de preço, testes prestes a virar pagos, picos de gastos em relação à sua própria média, pequenas compras frequentes projetadas para um ano. Orçamentos com barra de ritmo, metas de economia e os gastos dos últimos seis meses. Uma economia só aparece quando os dados a sustentam, e as estimativas são identificadas como estimativas.
+
+Recibos
+Fotografe o recibo e anexe-o à despesa. O texto é lido no aparelho com o ML Kit e, onde houver suporte, com o Gemini Nano. Valor, data, estabelecimento e itens chegam como um rascunho que você pode corrigir antes de salvar.
+
+IA sem chaves de API
+O Tameki fala um formato JSON documentado. Copie um prompt pronto para o chatbot que você já usa, cole a resposta de volta, veja a prévia e importe o que quiser. Compartilhar um texto ou uma imagem com o Tameki também funciona. O app não envia nada a nenhum serviço de IA.
+
+Automação
+Deep links tameki://add, uma ação de intent explícita, atalhos e um bloco nas Configurações rápidas. Útil com o Tasker e com assistentes. Os salvamentos silenciosos ficam desativados até você permitir.
+
+Dados e privacidade
+O banco de dados fica no armazenamento privado do app. Sem análise de uso, sem anúncios. Backup e restauração criptografados com uma senha que você escolhe, manuais ou agendados para uma pasta que você define. Importação de CSV com mapeamento de colunas, exportação em CSV e JSON. Bloqueio opcional por impressão digital.
+
+A rede é usada apenas para as taxas de referência do BCE, quando você usa uma moeda diferente da moeda base, e para o download do modelo Gemini Nano, feito pelo sistema. O acesso às notificações é opcional e limitado aos apps de banco que você escolher. Todo o resto funciona offline.

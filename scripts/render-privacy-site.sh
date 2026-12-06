@@ -181,7 +181,7 @@ json_ld = [
         "downloadUrl": "https://github.com/antomanc/tameki/releases/latest",
         "codeRepository": "https://github.com/antomanc/tameki",
         "author": {"@type": "Person", "name": "Antonio Mancini"},
-        "inLanguage": ["en", "it", "es", "hr", "sr"],
+        "inLanguage": ["en", "it", "fr", "es", "de", "pt-BR", "hr", "sr"],
         "description": "Free, open-source, offline Android app for expenses and subscriptions that shows where you can save. No account, no server, no bank connection. Subscription tracker with renewal and free-trial reminders, savings suggestions, CSV import, receipt scanning on device, and AI chatbot import without API keys.",
     },
     {
@@ -238,7 +238,7 @@ index = f"""<!DOCTYPE html>
     <p>貯め木 · Expenses, subscriptions and where to save. All on your phone, no account.</p>
   </header>
   <main id="content">
-<p>Tameki is a free, offline Android app that keeps your expenses and subscriptions in one place, shows what is left to spend this month, and points at the subscriptions and habits worth cutting. No account, no server, no bank connection. English, Italian, Spanish, Croatian and Serbian. Android 12 or later.</p>
+<p>Tameki is a free, offline Android app that keeps your expenses and subscriptions in one place, shows what is left to spend this month, and points at the subscriptions and habits worth cutting. No account, no server, no bank connection. English, Italian, French, Spanish, German, Brazilian Portuguese, Croatian and Serbian. Android 12 or later.</p>
 <p><a class="cta" href="https://github.com/antomanc/tameki/releases/latest">Download the APK</a><a class="cta ghost" href="https://github.com/antomanc/tameki">Source on GitHub</a></p>
 <div class="shots">
 {shots_html}

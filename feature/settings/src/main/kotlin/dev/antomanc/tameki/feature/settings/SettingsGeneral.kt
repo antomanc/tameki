@@ -155,7 +155,7 @@ internal fun GeneralSection(
         LanguagePicker(
             selectedTag = selectedLangTag,
             onSelect = { tag ->
-                setAppLocales(context, tag)
+                setAppLocales(context, if (tag == "pt") "pt-BR" else tag) // the only Portuguese we ship is Brazilian
                 selectedLangTag = currentAppLocaleTag(context)
             },
         )
@@ -289,6 +289,9 @@ private fun LanguagePicker(selectedTag: String?, onSelect: (String?) -> Unit) {
         "sr" to R.string.settings_lang_sr,
         "hr" to R.string.settings_lang_hr,
         "es" to R.string.settings_lang_es,
+        "fr" to R.string.settings_lang_fr,
+        "de" to R.string.settings_lang_de,
+        "pt" to R.string.settings_lang_pt,
     )
     val selectedLabel = languages[selectedTag] ?: R.string.settings_lang_system
 

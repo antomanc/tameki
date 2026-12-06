@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="data_renewal_channel_name">Renovações</string>
+    <string name="data_renewal_channel_description">Lembretes de renovação de assinaturas e fim de período de teste</string>
+    <string name="data_renewal_title">Renovação próxima</string>
+    <string name="data_renewal_body">%1$s renova em %2$s</string>
+    <string name="data_trial_title">Fim do teste</string>
+    <string name="data_trial_body">O teste de %1$s termina em %2$s</string>
+    <string name="data_account_cash">Dinheiro</string>
+    <string name="data_account_card">Cartão</string>
+    <string name="data_auto_backup_no_folder">Nenhuma pasta de backup configurada</string>
+    <string name="data_auto_backup_no_password">Senha do backup indisponível</string>
+    <string name="data_auto_backup_permission_lost">Permissão da pasta de backup perdida</string>
+    <string name="data_auto_backup_invalid_folder">A pasta de backup não está acessível</string>
+    <string name="data_auto_backup_create_file">Não foi possível criar o arquivo de backup</string>
+    <string name="data_auto_backup_write_file">Não foi possível gravar o arquivo de backup</string>
+    <string name="data_auto_backup_failed">Falha no backup</string>
+</resources>

@@ -156,8 +156,8 @@ That runs `:app:recordStoreAssets` (gated; not part of `scripts/verify.sh` or a 
 writes into the fastlane folders below, checks pixel sizes, and strips alpha from the feature
 graphic. You can also run `./gradlew :app:recordStoreAssets` alone, then re-check sizes.
 
-The store listing is English and Italian. The app UI also ships Spanish, Croatian and Serbian;
-those locales have no Play listing of their own yet.
+The store listing is English, Italian, French, Spanish, German and Brazilian Portuguese. The app UI
+also ships Croatian and Serbian; those locales have no Play listing of their own yet.
 
 | Asset | Requirement | fastlane path |
 | --- | --- | --- |

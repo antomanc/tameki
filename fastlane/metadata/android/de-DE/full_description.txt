@@ -1,0 +1,26 @@
+Tameki hält deine Ausgaben und Abos an einem Ort und zeigt dir, wo du sparen kannst.
+
+Kein Konto, kein Server, keine API-Schlüssel: Deine Daten bleiben auf dem Handy. Kostenlos und Open Source (GPL-3.0), auf Englisch, Italienisch, Französisch, Spanisch, Deutsch, brasilianischem Portugiesisch, Kroatisch und Serbisch.
+
+Ausgaben in drei Sekunden
+Schnelleingabe öffnen, Betrag eintippen, vorgeschlagene Kategorie antippen, speichern. Konten, Unterkategorien, Notizen, Tags, Aufteilungen und Umbuchungen sind da, wenn du sie brauchst. Fremdwährungen werden mit den EZB-Kursen oder mit einem Kurs umgerechnet, den du selbst eingibst.
+
+Abos und Verlängerungen
+Abos, Rechnungen und wiederkehrende Einnahmen in einer Liste, sortiert nach der nächsten Abbuchung, mit einem Streifen der Verlängerungen der nächsten 30 Tage. Die Summe wird monatlich oder jährlich angezeigt, egal wie der Abrechnungszyklus aussieht. Tameki erinnert dich vor einer Verlängerung und bevor aus einer kostenlosen Testphase ein bezahlter Tarif wird, führt einen Preisverlauf und markiert Preiserhöhungen. Die Bewertung „Lohnt es sich?“ kommt nach 90 Tagen wieder, damit ein Dienst, den du nicht mehr nutzt, nicht einfach im Autopilot weiterläuft.
+
+Sparen
+Die Möglichkeiten sind nach geschätztem Jahresbetrag sortiert: ungenutzte oder selten genutzte Abos, sich überschneidende Dienste, Jahrestarife, Preiserhöhungen, Testphasen kurz vor der Umstellung, Ausgabenspitzen im Vergleich zu deinem eigenen Durchschnitt, kleine häufige Einkäufe aufs Jahr hochgerechnet. Budgets mit Tempoanzeige, Sparziele und die Ausgaben der letzten sechs Monate. Eine Ersparnis erscheint nur, wenn die Daten sie stützen, und Schätzungen sind als Schätzungen gekennzeichnet.
+
+Belege
+Fotografiere den Beleg und hänge ihn an die Ausgabe. Der Text wird auf dem Gerät mit ML Kit und, wo unterstützt, mit Gemini Nano gelesen. Betrag, Datum, Händler und Positionen kommen als Entwurf, den du vor dem Speichern korrigieren kannst.
+
+KI ohne API-Schlüssel
+Tameki spricht ein dokumentiertes JSON-Format. Kopiere einen fertigen Prompt in den Chatbot, den du ohnehin nutzt, füge die Antwort wieder ein, sieh dir die Vorschau an und importiere, was du willst. Auch das Teilen von Text oder Bildern an Tameki funktioniert. Die App sendet nichts an einen KI-Dienst.
+
+Automatisierung
+Deep Links tameki://add, eine explizite Intent-Aktion, Verknüpfungen und eine Schnelleinstellungs-Kachel. Praktisch mit Tasker und Assistenten. Stilles Speichern bleibt aus, bis du es erlaubst.
+
+Daten und Datenschutz
+Die Datenbank bleibt im privaten Speicher der App. Keine Analyse, keine Werbung. Backup und Wiederherstellung sind mit einem Passwort deiner Wahl verschlüsselt, manuell oder geplant in einen Ordner deiner Wahl. CSV-Import mit Spaltenzuordnung, CSV- und JSON-Export. Optionale Sperre per Fingerabdruck.
+
+Das Netzwerk wird nur für die EZB-Referenzkurse genutzt, wenn du eine andere Währung als deine Basiswährung verwendest, und für den Download des Gemini-Nano-Modells, den das System übernimmt. Der Zugriff auf Benachrichtigungen ist optional und auf die Banking-Apps beschränkt, die du auswählst. Alles andere funktioniert offline.

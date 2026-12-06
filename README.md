@@ -21,7 +21,7 @@ A free, open-source subscription tracker and budget app with renewal reminders a
 
 Tameki keeps your expenses and subscriptions in one place, shows what is left to spend this month,
 and points at the subscriptions and habits worth cutting. Everything runs on the phone: no account,
-no server, no API keys. English, Italian, Spanish, Croatian and Serbian, light and dark theme.
+no server, no API keys. English, Italian, French, Spanish, German, Brazilian Portuguese, Croatian and Serbian, light and dark theme.
 Free software under GPL-3.0.
 
 <p align="center">
@@ -216,7 +216,7 @@ For a substantial change, open an issue first to discuss scope. Keep pull reques
 `scripts/verify.sh` before calling work done. UI changes need a look at the new Roborazzi PNGs
 (they are build output, not files to commit) and a check on a running device or emulator.
 Translations live in each module's `res/values/strings.xml` (English) and in
-`values-it`, `values-es`, `values-hr` and `values-sr`. A new string needs all five.
+`values-it`, `values-es`, `values-fr`, `values-de`, `values-pt-rBR`, `values-hr` and `values-sr`. A new string needs all eight.
 
 More: [PRODUCT.md](PRODUCT.md) and [DESIGN.md](DESIGN.md) (scope and design rules),
 [AGENTS.md](AGENTS.md) (module boundaries and conventions), [docs/README.md](docs/README.md),

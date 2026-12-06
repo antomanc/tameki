@@ -21,7 +21,7 @@ Un gestore di abbonamenti e spese gratuito e open source, con promemoria dei rin
 
 Tameki tiene spese e abbonamenti in un unico posto, mostra quanto resta da spendere questo mese
 e indica gli abbonamenti e le abitudini che conviene tagliare. Tutto gira sul telefono: nessun account,
-nessun server, nessuna chiave API. Inglese, italiano, spagnolo, croato e serbo, tema chiaro e scuro.
+nessun server, nessuna chiave API. Inglese, italiano, francese, spagnolo, tedesco, portoghese brasiliano, croato e serbo, tema chiaro e scuro.
 Software libero sotto GPL-3.0.
 
 <p align="center">
@@ -224,8 +224,8 @@ Per una modifica sostanziosa, apri prima un'issue per discutere il perimetro. Ti
 focalizzate e lancia `scripts/verify.sh` prima di considerare il lavoro finito. Le modifiche alla UI
 vanno guardate nei nuovi PNG Roborazzi (sono output di build, non file da committare) e controllate
 su un dispositivo o emulatore in esecuzione. Le traduzioni vivono in `res/values/strings.xml`
-(inglese) e in `values-it`, `values-es`, `values-hr` e `values-sr` di ciascun modulo. Una stringa
-nuova serve in tutte e cinque.
+(inglese) e in `values-it`, `values-es`, `values-fr`, `values-de`, `values-pt-rBR`, `values-hr` e `values-sr` di
+ciascun modulo. Una stringa nuova serve in tutte e otto.
 
 Altro: [PRODUCT.md](PRODUCT.md) e [DESIGN.md](DESIGN.md) (perimetro e regole di design),
 [AGENTS.md](AGENTS.md) (confini dei moduli e convenzioni), [docs/README.md](docs/README.md),
