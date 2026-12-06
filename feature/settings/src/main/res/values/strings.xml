@@ -158,6 +158,9 @@
     <string name="settings_license">License GPL-3.0</string>
     <string name="settings_source">Source: github.com/antomanc/tameki</string>
     <string name="settings_privacy_policy">Privacy policy</string>
+    <string name="settings_other_apps">Other apps by the author</string>
+    <string name="settings_other_app_ameki">Weather widgets for your home screen</string>
+    <string name="settings_other_app_kateki">Calories and macros from real food tables</string>
     <string name="settings_debug_gallery">Component gallery</string>
     <string name="settings_currency_eur">Euro (€)</string>
     <string name="settings_csv_failed">This file couldn\'t be read</string>

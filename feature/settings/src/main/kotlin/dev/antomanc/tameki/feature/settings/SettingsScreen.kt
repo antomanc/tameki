@@ -86,6 +86,7 @@ import org.koin.androidx.compose.koinViewModel
 fun SettingsScreen(
     onOpenAutomationDocs: () -> Unit = {},
     onOpenPrivacyPolicy: () -> Unit = {},
+    onOpenLink: (url: String) -> Unit = {},
     onOpenDebugGallery: () -> Unit = {},
     onOpenAi: () -> Unit = {},
     onCheckBalance: (() -> Unit)? = null,
@@ -137,6 +138,7 @@ fun SettingsScreen(
         onArchiveCategory = viewModel::archiveCategory,
         onOpenAutomationDocs = onOpenAutomationDocs,
         onOpenPrivacyPolicy = onOpenPrivacyPolicy,
+        onOpenLink = onOpenLink,
         onOpenDebugGallery = onOpenDebugGallery,
         onOpenAi = onOpenAi,
         onCheckBalance = onCheckBalance,
@@ -190,6 +192,7 @@ fun SettingsScreen(
     onArchiveCategory: (Long, Boolean) -> Unit = { _, _ -> },
     onOpenAutomationDocs: () -> Unit,
     onOpenPrivacyPolicy: () -> Unit = {},
+    onOpenLink: (url: String) -> Unit = {},
     onOpenDebugGallery: () -> Unit,
     onOpenAi: () -> Unit = {},
     onCheckBalance: (() -> Unit)? = null,
@@ -323,7 +326,7 @@ fun SettingsScreen(
                     SettingsSection.AUTOMATION -> AutomationSection(
                         sectionPadding, state, onSetSilent, onOpenAutomationDocs,
                     )
-                    SettingsSection.ABOUT -> AboutSection(sectionPadding, state, onOpenDebugGallery, onOpenPrivacyPolicy)
+                    SettingsSection.ABOUT -> AboutSection(sectionPadding, state, onOpenDebugGallery, onOpenPrivacyPolicy, onOpenLink)
                     SettingsSection.EXCHANGE -> ExchangeSection(sectionPadding, state, onSetManualRate)
                 }
             }
