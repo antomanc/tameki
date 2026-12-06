@@ -219,4 +219,7 @@
     <string name="settings_balance_no_history">Nessun movimento registrato fino a questa data.</string>
     <string name="settings_balance_overflow">Saldo troppo grande da mostrare.</string>
     <string name="settings_csv_problem_charged_amount">Importo effettivo ignorato</string>
+    <string name="settings_account_include_in_total">Conta nel totale</string>
+    <string name="settings_account_include_in_total_hint">Somma questo saldo al totale dei conti nella schermata Oggi.</string>
+    <string name="settings_account_not_in_total">Fuori dal totale</string>
 </resources>

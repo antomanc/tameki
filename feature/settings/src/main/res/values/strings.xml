@@ -219,4 +219,7 @@
     <string name="settings_balance_no_history">No movements recorded through this date.</string>
     <string name="settings_balance_overflow">Balance is too large to display.</string>
     <string name="settings_csv_problem_charged_amount">Actual amount ignored</string>
+    <string name="settings_account_include_in_total">Count in total</string>
+    <string name="settings_account_include_in_total_hint">Adds this balance to the accounts total on Today.</string>
+    <string name="settings_account_not_in_total">Not in total</string>
 </resources>

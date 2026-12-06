@@ -19,7 +19,7 @@ Open source (GPL-3.0) Android app that tracks expenses and subscriptions and, ab
 7. **AI bridge**: copy a ready prompt (receipt extraction, natural-language bulk entry, month analysis), paste the chatbot's JSON back, preview and import. Share an image or text to the app.
 8. **Automation API**: `tameki://add?...` deep link and an explicit intent action for Tasker, shortcuts and assistants. Opens a prefilled sheet unless the user allows silent saves. Details in `docs/automation.md`.
 9. **Widgets** (quick add, month summary), Quick Settings tile, app shortcuts. There is no next-renewals widget.
-10. **Data**: encrypted backup/restore (manual and scheduled to a chosen folder), CSV import with column mapping (to migrate from other apps) and CSV/JSON export. App lock with a strong biometric or the device PIN or pattern. Hide balances when the app opens, including the recents screenshot. Check an account balance against a statement date.
+10. **Data**: encrypted backup/restore (manual and scheduled to a chosen folder), CSV import with column mapping (to migrate from other apps) and CSV/JSON export. App lock with a strong biometric or the device PIN or pattern. Hide balances when the app opens, including the recents screenshot. Check an account balance against a statement date. Today sums the accounts in the base currency; any account can be left out of that total.
 
 ## Out of scope (v1)
 Bank aggregation, cloud sync, multi-device, in-app LLM API keys, desktop MCP companion.

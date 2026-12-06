@@ -16,7 +16,7 @@ Arithmetic across different currencies throws `IllegalArgumentException`. Aggreg
 ## Entities (ids are `Long`, 0 = not yet stored)
 ```kotlin
 enum class AccountType { CASH, BANK, CARD, SAVINGS, OTHER }
-data class Account(id, name, currency: CurrencyCode, type, archived: Boolean, sortOrder: Int)
+data class Account(id, name, currency: CurrencyCode, type, archived: Boolean, sortOrder: Int, includeInTotal: Boolean /* default true */)
 
 enum class CategoryKind { EXPENSE, INCOME }
 data class Category(id, name, kind, icon: String /* key into core:ui icon set */, color: Long /* ARGB */, parentId: Long?, archived)
@@ -60,6 +60,15 @@ enum class InboxStatus { PENDING, ACCEPTED, DISMISSED }
 data class InboxItem(id, draft: TransactionDraft, origin: TransactionSource, rawText: String, receivedAt: Instant, status, transactionId: Long? /* movement it was booked as, or confirmed to repeat; null while pending */)
 data class TransactionDraft(kind, amount: Money?, merchant: String?, categoryHint: String?, occurredAt: LocalDateTime?, note: String?, items: List<ReceiptItem>, accountHint: String?, toAccountHint: String? /* TRANSFER only */)
 ```
+## Accounts total
+
+`AccountsTotalCalculator.compute(balances, base, on, rates): AccountsTotal?` (pure) is the figure beside «Accounts» on Today.
+
+- It shows only with at least two active accounts and at least one with `includeInTotal`. Leaving an account out changes nothing else: its card, Balance Check, budgets and insights stay the same.
+- Balances in another currency convert to the base currency at today's rate, and the total is marked as an estimate (≈). A balance with no rate is left out and listed with the partial-total notice; it is never added in its own currency.
+- A balance that exceeds Money's range, or a sum that does, gives no figure.
+- The flag travels in the encrypted backup only (older backups restore with every account counted), not in CSV/JSON export, AI exchange or automation.
+
 ## Transfers
 
 A transfer stores one amount. It is valid only between two distinct accounts that share the amount's currency.

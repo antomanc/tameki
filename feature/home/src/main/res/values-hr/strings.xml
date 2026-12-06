@@ -67,4 +67,10 @@
     <string name="home_balances_hide">Sakrij stanja</string>
     <string name="home_hero_refunds">+%1$s povrata</string>
     <string name="home_account_balance_overflow">Iznos stanja je prevelik za prikaz.</string>
+    <string name="home_accounts_total">Ukupno</string>
+    <string name="home_accounts_total_description">Ukupno na računima, %1$s</string>
+    <string name="home_accounts_total_estimated_description">Ukupno na računima, oko %1$s</string>
+    <string name="home_accounts_total_overflow">Ukupan iznos je prevelik za prikaz</string>
+    <string name="home_accounts_total_unavailable">Ukupan iznos računa nije dostupan</string>
+    <string name="home_account_not_in_total">Nije u ukupnom</string>
 </resources>

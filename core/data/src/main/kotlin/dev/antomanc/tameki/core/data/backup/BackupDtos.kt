@@ -37,6 +37,8 @@ data class AccountDto(
     val sortOrder: Int,
     val seedKey: String? = null,
     val customName: String? = null,
+    /** Absent in older backups, where every account counted in the total. */
+    val includeInTotal: Boolean = true,
 )
 
 @Serializable

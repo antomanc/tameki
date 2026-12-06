@@ -223,4 +223,7 @@
     <string name="settings_balance_no_history">Do tog datuma nema zabilježenih transakcija.</string>
     <string name="settings_balance_overflow">Iznos stanja je prevelik za prikaz.</string>
     <string name="settings_csv_problem_charged_amount">Stvarni je iznos zanemaren</string>
+    <string name="settings_account_include_in_total">Uračunaj u ukupno</string>
+    <string name="settings_account_include_in_total_hint">Dodaje ovo stanje ukupnom iznosu računa na zaslonu Danas.</string>
+    <string name="settings_account_not_in_total">Nije u ukupnom</string>
 </resources>

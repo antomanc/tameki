@@ -3,6 +3,7 @@ package dev.antomanc.tameki.feature.home
 import androidx.compose.ui.graphics.Color
 import dev.antomanc.tameki.core.model.CurrencyCode
 import dev.antomanc.tameki.core.model.Money
+import dev.antomanc.tameki.core.model.account.AccountsTotal
 import dev.antomanc.tameki.core.model.budget.AvailableToSpend
 import dev.antomanc.tameki.core.model.entity.Account
 import dev.antomanc.tameki.core.model.entity.Recurring
@@ -52,6 +53,8 @@ data class HomeUiState(
     /** Foreign amounts that could not be converted for the hero totals. */
     val unconverted: List<Money> = emptyList(),
     val accountBalances: List<HomeAccountBalance> = emptyList(),
+    /** The sum beside «Accounts»; null when Today shows none (see [AccountsTotal]). */
+    val accountsTotal: AccountsTotal? = null,
     val renewals: List<HomeRenewal> = emptyList(),
     val hasMoreRenewals: Boolean = false,
     val topInsight: HomeInsight? = null,

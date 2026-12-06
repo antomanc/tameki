@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import dev.antomanc.tameki.core.data.db.TamekiDatabase
 import java.io.File
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -197,6 +198,27 @@ class MigrationTest {
             assertThat(original.chargedCurrency).isNull()
             dao.upsert(original.copy(chargedAmountMinor = 930L, chargedCurrency = "EUR"))
             assertThat(dao.getAll().single()).isEqualTo(original.copy(chargedAmountMinor = 930L, chargedCurrency = "EUR"))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test fun v9To10CountsEveryExistingAccountInTheTotal() = runTest {
+        createFromSchema(version = 9) { db ->
+            db.execSQL(
+                "INSERT INTO accounts (id, name, currency, type, archived, sortOrder) " +
+                    "VALUES (1, 'Bank', 'EUR', 'BANK', 0, 0), (2, 'Savings', 'EUR', 'SAVINGS', 0, 1)",
+            )
+        }
+
+        val db = TamekiDatabase.build(context, name = name)
+        try {
+            val dao = db.accountDao()
+            val accounts = dao.observeAll(includeArchived = true).first()
+            assertThat(accounts.map { it.includeInTotal }).containsExactly(true, true)
+            val savings = accounts.single { it.id == 2L }
+            dao.upsert(savings.copy(includeInTotal = false))
+            assertThat(dao.get(2)?.includeInTotal).isFalse()
         } finally {
             db.close()
         }
