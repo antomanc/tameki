@@ -152,6 +152,9 @@
     <string name="settings_license">Licencia GPL-3.0</string>
     <string name="settings_source">Código: github.com/antomanc/tameki</string>
     <string name="settings_privacy_policy">Política de privacidad</string>
+    <string name="settings_other_apps">Otras apps del autor</string>
+    <string name="settings_other_app_ameki">Widgets del tiempo para la pantalla de inicio</string>
+    <string name="settings_other_app_kateki">Calorías y macros de tablas nutricionales reales</string>
     <string name="settings_debug_gallery">Galería de componentes</string>
     <string name="settings_currency_eur">Euro (€)</string>
     <string name="settings_csv_failed">No se pudo leer este archivo</string>

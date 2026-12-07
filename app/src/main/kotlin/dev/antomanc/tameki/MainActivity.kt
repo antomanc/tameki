@@ -757,6 +757,7 @@ private fun TamekiRoot(
                     onOpenPrivacyPolicy = {
                         openUrl("https://antomanc.github.io/tameki/privacy.html")
                     },
+                    onOpenLink = ::openUrl,
                     onOpenDebugGallery = {
                         if (BuildConfig.DEBUG) {
                             activity.startActivity(

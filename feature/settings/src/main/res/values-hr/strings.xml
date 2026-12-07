@@ -154,6 +154,9 @@
     <string name="settings_license">Licencija GPL-3.0</string>
     <string name="settings_source">Izvor: github.com/antomanc/tameki</string>
     <string name="settings_privacy_policy">Pravila privatnosti</string>
+    <string name="settings_other_apps">Druge aplikacije istog autora</string>
+    <string name="settings_other_app_ameki">Vremenska prognoza u widgetima na početnom zaslonu</string>
+    <string name="settings_other_app_kateki">Kalorije i makronutrijenti iz stvarnih tablica namirnica</string>
     <string name="settings_debug_gallery">Galerija komponenti</string>
     <string name="settings_currency_eur">Euro (€)</string>
     <string name="settings_csv_failed">Ovu datoteku nije bilo moguće pročitati</string>

@@ -154,6 +154,9 @@
     <string name="settings_license">Лиценца GPL-3.0</string>
     <string name="settings_source">Изворни код: github.com/antomanc/tameki</string>
     <string name="settings_privacy_policy">Политика приватности</string>
+    <string name="settings_other_apps">Друге апликације истог аутора</string>
+    <string name="settings_other_app_ameki">Временска прогноза у виџетима на почетном екрану</string>
+    <string name="settings_other_app_kateki">Калорије и макронутријенти из правих таблица намирница</string>
     <string name="settings_debug_gallery">Галерија компоненти</string>
     <string name="settings_currency_eur">Евро (€)</string>
     <string name="settings_csv_failed">Није могуће прочитати ову датотеку</string>
