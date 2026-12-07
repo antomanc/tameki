@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="capture_channel_name">Pagamentos detectados</string>
+    <string name="capture_channel_description">Sugestões de notificações de bancos e carteiras</string>
+    <string name="capture_inbox_title">A confirmar</string>
+    <string name="capture_inbox_summary_one">1 pagamento pronto para adicionar</string>
+    <string name="capture_inbox_summary_many">%d pagamentos prontos para adicionar</string>
+    <string name="capture_action_add">Adicionar</string>
+    <string name="capture_action_compare">Comparar</string>
+    <string name="capture_action_dismiss">Dispensar</string>
+    <string name="capture_transfer_no_destination">Nenhuma conta de destino</string>
+    <string name="capture_transfer_archived_destination">A conta de destino está arquivada</string>
+    <string name="capture_transfer_no_source">Nenhuma conta de origem</string>
+    <string name="capture_transfer_same_account">Origem e destino são a mesma conta</string>
+    <string name="capture_transfer_currencies_differ">As contas usam moedas diferentes: %1$s e %2$s</string>
+    <string name="capture_transfer_amount_currency">O valor está em %1$s, as contas usam %2$s</string>
+    <string name="capture_inbox_duplicate">Parece já registrado. Compare antes de adicionar.</string>
+</resources>

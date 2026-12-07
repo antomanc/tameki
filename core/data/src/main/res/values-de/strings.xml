@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="data_renewal_channel_name">Verlängerungen</string>
+    <string name="data_renewal_channel_description">Erinnerungen an Abo-Verlängerungen und das Ende von Testphasen</string>
+    <string name="data_renewal_title">Anstehende Verlängerung</string>
+    <string name="data_renewal_body">%1$s verlängert sich am %2$s</string>
+    <string name="data_trial_title">Testphase endet</string>
+    <string name="data_trial_body">Die Testphase von %1$s endet am %2$s</string>
+    <string name="data_account_cash">Bargeld</string>
+    <string name="data_account_card">Karte</string>
+    <string name="data_auto_backup_no_folder">Kein Backup-Ordner eingerichtet</string>
+    <string name="data_auto_backup_no_password">Backup-Passwort nicht verfügbar</string>
+    <string name="data_auto_backup_permission_lost">Berechtigung für den Backup-Ordner verloren</string>
+    <string name="data_auto_backup_invalid_folder">Auf den Backup-Ordner kann nicht zugegriffen werden</string>
+    <string name="data_auto_backup_create_file">Die Backup-Datei konnte nicht erstellt werden</string>
+    <string name="data_auto_backup_write_file">Die Backup-Datei konnte nicht geschrieben werden</string>
+    <string name="data_auto_backup_failed">Backup fehlgeschlagen</string>
+</resources>

@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_title">Aujourd\'hui</string>
+    <string name="home_settings">Réglages</string>
+    <string name="home_hero_available">Disponible à dépenser</string>
+    <string name="home_hero_spent">Dépensé ce mois-ci</string>
+    <string name="home_hero_of_budget">sur un budget de %1$s</string>
+    <string name="home_hero_of_income">sur %1$s de revenus</string>
+    <string name="home_hero_breakdown">%1$s dépensés · %2$s à venir</string>
+    <string name="home_set_budget">Définir un budget mensuel</string>
+    <string name="home_upcoming">À venir</string>
+    <string name="home_upcoming_support">7 prochains jours</string>
+    <string name="home_see_all">Tout voir</string>
+    <string name="home_insight">Économiser</string>
+    <string name="home_insight_support">Économie annuelle possible</string>
+    <string name="home_recent">Récents</string>
+    <string name="home_add_movement">Ajouter un mouvement</string>
+    <string name="home_empty_title">Aucun mouvement pour l\'instant</string>
+    <string name="home_empty_body">Le premier prend trois secondes.</string>
+    <string name="home_insight_fallback_subscription">Abonnement</string>
+    <string name="home_insight_fallback_category">Catégorie</string>
+    <string name="home_insight_marked_unused">Marqué comme inutilisé</string>
+    <string name="home_insight_rarely_used">Peu utilisé</string>
+    <string name="home_insight_low_value">Peu rentable</string>
+    <string name="home_insight_overlap">Doublon dans %1$s</string>
+    <plurals name="home_insight_active_count">
+        <item quantity="one">%d actif</item>
+        <item quantity="many">%d actifs</item>
+        <item quantity="other">%d actifs</item>
+    </plurals>
+    <string name="home_insight_yearly_plan">%1$s annuel</string>
+    <string name="home_insight_cheaper_monthly">Moins cher que le mensuel</string>
+    <string name="home_insight_price_up">%1$s a augmenté</string>
+    <string name="home_insight_compared_previous">Par rapport au prix précédent</string>
+    <string name="home_insight_trial_ends">L\'essai de %1$s se termine</string>
+    <string name="home_insight_ends_on">Fin le %1$s</string>
+    <string name="home_insight_category_above">%1$s au-dessus de la moyenne</string>
+    <string name="home_insight_vs_three_months">Ce mois-ci vs les 3 derniers</string>
+    <plurals name="home_insight_purchases">
+        <item quantity="one">%d× ce mois-ci</item>
+        <item quantity="many">%d× ce mois-ci</item>
+        <item quantity="other">%d× ce mois-ci</item>
+    </plurals>
+    <string name="home_insight_budget_risk">Budget en danger</string>
+    <string name="home_insight_ahead_pace">En avance sur le rythme</string>
+    <plurals name="home_insight_streak">
+        <item quantity="one">Série de %d jour</item>
+        <item quantity="many">Série de %d jours</item>
+        <item quantity="other">Série de %d jours</item>
+    </plurals>
+    <string name="home_insight_no_spending">Aucune dépense</string>
+    <string name="home_action_review">Examiner</string>
+    <string name="home_action_see_plan">Voir le plan</string>
+    <string name="home_action_decide">Décider</string>
+    <string name="home_action_see_activity">Voir l\'activité</string>
+    <string name="home_action_see_budget">Voir le budget</string>
+    <string name="home_action_keep_going">Continue</string>
+    <plurals name="home_inbox_pending">
+        <item quantity="one">%d paiement à confirmer</item>
+        <item quantity="many">%d paiements à confirmer</item>
+        <item quantity="other">%d paiements à confirmer</item>
+    </plurals>
+    <string name="home_insight_uncategorized">Sans catégorie</string>
+    <string name="home_accounts">Comptes</string>
+    <string name="home_balance_hidden">Solde masqué</string>
+    <string name="home_balances_show">Afficher les soldes</string>
+    <string name="home_balances_hide">Masquer les soldes</string>
+    <string name="home_hero_refunds">+%1$s de remboursements</string>
+    <string name="home_account_balance_overflow">Le solde est trop grand pour être affiché.</string>
+    <string name="home_accounts_total">Total</string>
+    <string name="home_accounts_total_description">Total des comptes, %1$s</string>
+    <string name="home_accounts_total_estimated_description">Total des comptes, environ %1$s</string>
+    <string name="home_accounts_total_overflow">Total trop grand pour être affiché</string>
+    <string name="home_accounts_total_unavailable">Total des comptes indisponible</string>
+    <string name="home_account_not_in_total">Hors total</string>
+</resources>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="capture_channel_name">Erkannte Zahlungen</string>
+    <string name="capture_channel_description">Vorschläge aus Benachrichtigungen von Banken und Wallets</string>
+    <string name="capture_inbox_title">Zu bestätigen</string>
+    <string name="capture_inbox_summary_one">1 Zahlung bereit zum Hinzufügen</string>
+    <string name="capture_inbox_summary_many">%d Zahlungen bereit zum Hinzufügen</string>
+    <string name="capture_action_add">Hinzufügen</string>
+    <string name="capture_action_compare">Vergleichen</string>
+    <string name="capture_action_dismiss">Verwerfen</string>
+    <string name="capture_transfer_no_destination">Kein Zielkonto</string>
+    <string name="capture_transfer_archived_destination">Das Zielkonto ist archiviert</string>
+    <string name="capture_transfer_no_source">Kein Quellkonto</string>
+    <string name="capture_transfer_same_account">Von und nach sind dasselbe Konto</string>
+    <string name="capture_transfer_currencies_differ">Die Konten haben unterschiedliche Währungen: %1$s und %2$s</string>
+    <string name="capture_transfer_amount_currency">Der Betrag ist in %1$s, die Konten nutzen %2$s</string>
+    <string name="capture_inbox_duplicate">Scheint schon erfasst zu sein. Vergleiche, bevor du es hinzufügst.</string>
+</resources>

@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Save tab -->
+    <string name="insights_title">Sparen</string>
+    <string name="insights_hero_label">Mögliche Ersparnis pro Jahr</string>
+    <string name="insights_empty_title">Noch nichts zum Einsparen</string>
+    <string name="insights_empty_body">Füge ein Abo oder ein Monatsbudget hinzu, um zu sehen, wo du sparen kannst.</string>
+    <string name="insights_empty_action">Budget festlegen</string>
+    <string name="insights_action_cancel">Kündigen</string>
+    <string name="insights_action_compare">Vergleichen</string>
+    <string name="insights_action_plan">Plan ansehen</string>
+    <string name="insights_action_review">Prüfen</string>
+    <string name="insights_action_decide">Entscheiden</string>
+    <string name="insights_action_budget">Budget ansehen</string>
+    <string name="insights_action_activity">Aktivität ansehen</string>
+
+    <!-- Insight cards -->
+    <string name="insights_card_unused_rarely">%1$s wird selten genutzt</string>
+    <string name="insights_card_unused_never">%1$s wird nicht genutzt</string>
+    <string name="insights_card_overlap">Zwei Abos überschneiden sich</string>
+    <string name="insights_card_overlap_body">Beide sind %1$s.</string>
+    <string name="insights_card_annual">Wechsle bei %1$s zum Jahrestarif</string>
+    <string name="insights_card_annual_body">Der Jahrestarif ist %1$d%% günstiger.</string>
+    <string name="insights_card_price">%1$s kostet mehr</string>
+    <string name="insights_card_price_body">%1$s → %2$s</string>
+    <string name="insights_card_trial">Die Testphase von %1$s endet heute</string>
+    <plurals name="insights_card_trial_days">
+        <item quantity="one">Die Testphase von %1$s endet morgen</item>
+        <item quantity="other">Die Testphase von %1$s endet in %2$d Tagen</item>
+    </plurals>
+    <string name="insights_card_spike">%1$s um %2$d%% gestiegen</string>
+    <string name="insights_card_spike_body">%1$s diesen Monat, im Schnitt %2$s.</string>
+    <string name="insights_card_frequent">%1$s: %2$d Einkäufe diesen Monat</string>
+    <string name="insights_card_frequent_body">Etwa %1$s pro Monat. Schätzung.</string>
+    <string name="insights_card_budget">%1$s liegt über dem Plan</string>
+    <string name="insights_card_budget_body">%1$s ausgegeben, %2$s erwartet.</string>
+    <plurals name="insights_card_streak">
+        <item quantity="one">%1$d Tag ohne Ausgaben</item>
+        <item quantity="other">%1$d Tage ohne Ausgaben</item>
+    </plurals>
+
+    <!-- Budgets -->
+    <string name="insights_budgets">Budgets</string>
+    <string name="insights_add">Hinzufügen</string>
+    <string name="insights_budget_empty">Noch keine Budgets</string>
+    <string name="insights_budget_empty_body">Lege ein Monatslimit fest und behalte dein Tempo im Blick.</string>
+    <string name="insights_budget_week">Woche</string>
+    <string name="insights_budget_month">Monat</string>
+    <string name="insights_budget_week_label">Wöchentlich</string>
+    <string name="insights_budget_month_label">Monatlich</string>
+    <string name="insights_budget_rollover">Nicht ausgegebenen Teil übertragen</string>
+    <string name="insights_budget_name">Name</string>
+    <string name="insights_budget_limit">Limit</string>
+    <string name="insights_budget_categories">Kategorien</string>
+    <string name="insights_budget_all">Alle Ausgaben</string>
+    <string name="insights_budget_new">Neues Budget</string>
+    <string name="insights_budget_edit">Budget bearbeiten</string>
+
+    <!-- Goals -->
+    <string name="insights_goals">Ziele</string>
+    <string name="insights_goal_empty">Noch keine Ziele</string>
+    <string name="insights_goal_empty_body">Spare auf etwas hin und sieh zu, wie es wächst.</string>
+    <string name="insights_goal_progress">%1$s von %2$s</string>
+    <string name="insights_goal_add_money">Geld hinzufügen</string>
+    <string name="insights_goal_new">Neues Ziel</string>
+    <string name="insights_goal_edit">Ziel bearbeiten</string>
+    <string name="insights_goal_name">Name</string>
+    <string name="insights_goal_target">Zielbetrag</string>
+    <string name="insights_goal_deadline">Frist</string>
+    <string name="insights_goal_no_deadline">Keine Frist</string>
+    <string name="insights_goal_amount">Betrag</string>
+    <string name="insights_goal_saved">Gespart</string>
+
+    <!-- Trends and common actions -->
+    <string name="insights_trends_months">Letzte 6 Monate</string>
+    <string name="insights_trends_so_far">Dieser Monat bisher</string>
+    <string name="insights_budget_limit_amount">Limit %1$s</string>
+    <string name="insights_trends_categories">Diesen Monat</string>
+    <string name="insights_uncategorized">Ohne Kategorie</string>
+    <string name="insights_save">Speichern</string>
+    <string name="insights_delete">Löschen</string>
+    <string name="insights_deleted">Gelöscht</string>
+    <string name="insights_undo">Rückgängig</string>
+    <string name="insights_cancel">Abbrechen</string>
+    <string name="insights_breakdown_open">Aufschlüsselung anzeigen</string>
+    <string name="insights_breakdown_not_counted">Nicht gezählt</string>
+    <string name="insights_breakdown_cancel">%1$s kündigen</string>
+    <string name="insights_breakdown_trial">Testphase von %1$s beenden</string>
+    <string name="insights_breakdown_annual">%1$s auf den Jahrestarif umstellen</string>
+    <string name="insights_breakdown_overlap">Überschneidung auflösen: %1$s</string>
+    <string name="insights_breakdown_overlap_unnamed">Eines der sich überschneidenden Abos entfernen</string>
+    <string name="insights_breakdown_habit">Weniger Kleinkäufe: %1$s</string>
+    <string name="insights_breakdown_increase">+%1$s</string>
+    <string name="insights_breakdown_estimate">%1$s · Schätzung</string>
+    <string name="insights_breakdown_reason_larger">„%1$s“ spart beim selben Abo mehr</string>
+    <string name="insights_breakdown_reason_same">Dasselbe Abo wie „%1$s“, nur einmal gezählt</string>
+    <string name="insights_breakdown_reason_ended">„%1$s“ beendet diese Überschneidung bereits</string>
+    <string name="insights_breakdown_reason_warning">Eine Warnung, keine Ersparnis: Sie zählt, sobald du kündigst oder den Tarif wechselst</string>
+    <string name="insights_breakdown_reason_rate">Noch kein Wechselkurs</string>
+    <string name="insights_calc_habit">12 × %1$s × %2$d%%</string>
+    <!-- Calculation notation, identical in every language. -->
+    <string name="insights_budget_refunds">+%1$s Erstattungen</string>
+</resources>

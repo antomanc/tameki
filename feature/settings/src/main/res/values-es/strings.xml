@@ -32,6 +32,9 @@
     <string name="settings_lang_sr">Српски</string>
     <string name="settings_lang_hr">Hrvatski</string>
     <string name="settings_lang_es">Español</string>
+    <string name="settings_lang_fr">Français</string>
+    <string name="settings_lang_de">Deutsch</string>
+    <string name="settings_lang_pt">Português (Brasil)</string>
     <string name="settings_lang_system">Sistema</string>
     <string name="settings_biometric_lock">Bloquear con huella</string>
     <string name="settings_biometric_on">Bloquear con huella · Activado</string>

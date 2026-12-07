@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="data_renewal_channel_name">Renouvellements</string>
+    <string name="data_renewal_channel_description">Rappels de renouvellement d\'abonnements et de fin d\'essai</string>
+    <string name="data_renewal_title">Renouvellement à venir</string>
+    <string name="data_renewal_body">%1$s se renouvelle le %2$s</string>
+    <string name="data_trial_title">Fin d\'essai</string>
+    <string name="data_trial_body">L\'essai de %1$s se termine le %2$s</string>
+    <string name="data_account_cash">Espèces</string>
+    <string name="data_account_card">Carte</string>
+    <string name="data_auto_backup_no_folder">Aucun dossier de sauvegarde configuré</string>
+    <string name="data_auto_backup_no_password">Mot de passe de sauvegarde indisponible</string>
+    <string name="data_auto_backup_permission_lost">Permission du dossier de sauvegarde perdue</string>
+    <string name="data_auto_backup_invalid_folder">Le dossier de sauvegarde n\'est pas accessible</string>
+    <string name="data_auto_backup_create_file">Impossible de créer le fichier de sauvegarde</string>
+    <string name="data_auto_backup_write_file">Impossible d\'écrire le fichier de sauvegarde</string>
+    <string name="data_auto_backup_failed">Échec de la sauvegarde</string>
+</resources>

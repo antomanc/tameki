@@ -1,0 +1,221 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Recurring tab -->
+    <string name="subs_title">Récurrents</string>
+    <string name="subs_period_month">Mensuel</string>
+    <string name="subs_period_year">Annuel</string>
+    <string name="subs_period_switch_yearly">Coût mensuel. Touche pour voir le total annuel.</string>
+    <string name="subs_period_switch_monthly">Coût annuel. Touche pour voir le total mensuel.</string>
+    <plurals name="subs_count_subscriptions">
+        <item quantity="one">%d abonnement</item>
+        <item quantity="many">%d abonnements</item>
+        <item quantity="other">%d abonnements</item>
+    </plurals>
+    <plurals name="subs_count_bills">
+        <item quantity="one">%d facture</item>
+        <item quantity="many">%d factures</item>
+        <item quantity="other">%d factures</item>
+    </plurals>
+    <plurals name="subs_count_income">
+        <item quantity="one">%d revenu</item>
+        <item quantity="many">%d revenus</item>
+        <item quantity="other">%d revenus</item>
+    </plurals>
+    <string name="subs_upcoming">À venir</string>
+    <string name="subs_filter_all">Tous</string>
+    <string name="subs_filter_subscriptions">Abonnements</string>
+    <string name="subs_filter_bills">Factures</string>
+    <string name="subs_filter_income">Revenus</string>
+    <string name="subs_filter_active">Actifs</string>
+    <string name="subs_filter_paused">En pause</string>
+    <string name="subs_state_paused">En pause</string>
+    <string name="subs_state_cancelled">Résilié</string>
+    <string name="subs_filter_cancelled">Résiliés</string>
+    <string name="subs_status_menu">Statut</string>
+    <string name="subs_detail_menu">Plus d\'actions</string>
+    <string name="subs_status_reset">Afficher les actifs</string>
+    <string name="subs_add">Ajouter un abonnement</string>
+    <string name="subs_review">Passer les abonnements en revue</string>
+    <string name="subs_strip_a11y">30 prochains jours, %1$d jours de renouvellement</string>
+    <string name="subs_day_a11y">%1$s</string>
+    <string name="subs_day_renewal_a11y">%1$s, renouvellement</string>
+    <string name="subs_empty_title">Aucun paiement récurrent</string>
+    <string name="subs_empty_body">Ajoute Netflix, la salle de sport ou la facture de téléphone.</string>
+    <string name="subs_empty_action">Ajouter un abonnement</string>
+    <string name="subs_empty_filtered">Rien dans ce filtre</string>
+    <string name="subs_clear_filters">Effacer les filtres</string>
+    <string name="subs_shared_decrease">Retirer une personne</string>
+    <string name="subs_shared_increase">Ajouter une personne</string>
+    <string name="subs_relative_today">aujourd\'hui</string>
+    <string name="subs_relative_tomorrow">demain</string>
+    <string name="subs_relative_overdue">en retard</string>
+    <plurals name="subs_relative_in_days">
+        <item quantity="one">dans %d jour</item>
+        <item quantity="many">dans %d jours</item>
+        <item quantity="other">dans %d jours</item>
+    </plurals>
+    <plurals name="subs_relative_days_late">
+        <item quantity="one">%d jour de retard</item>
+        <item quantity="many">%d jours de retard</item>
+        <item quantity="other">%d jours de retard</item>
+    </plurals>
+    <string name="subs_cycle_every_month">chaque mois</string>
+    <string name="subs_cycle_every_year">chaque année</string>
+    <string name="subs_cycle_every_week">chaque semaine</string>
+    <string name="subs_cycle_every_day">chaque jour</string>
+    <plurals name="subs_cycle_every_months" tools:ignore="ImpliedQuantity">
+        <item quantity="one">chaque mois</item>
+        <item quantity="many">tous les %d mois</item>
+        <item quantity="other">tous les %d mois</item>
+    </plurals>
+    <plurals name="subs_cycle_every_years" tools:ignore="ImpliedQuantity">
+        <item quantity="one">chaque année</item>
+        <item quantity="many">tous les %d ans</item>
+        <item quantity="other">tous les %d ans</item>
+    </plurals>
+    <plurals name="subs_cycle_every_weeks" tools:ignore="ImpliedQuantity">
+        <item quantity="one">chaque semaine</item>
+        <item quantity="many">toutes les %d semaines</item>
+        <item quantity="other">toutes les %d semaines</item>
+    </plurals>
+    <plurals name="subs_cycle_every_days" tools:ignore="ImpliedQuantity">
+        <item quantity="one">chaque jour</item>
+        <item quantity="many">tous les %d jours</item>
+        <item quantity="other">tous les %d jours</item>
+    </plurals>
+    <string name="subs_detail_year">%1$s par an</string>
+    <string name="subs_detail_cycle">%1$s · %2$s</string>
+
+    <!-- Add / edit -->
+    <string name="subs_edit_title_new">Nouvelle récurrence</string>
+    <string name="subs_edit_title_edit">Modifier</string>
+    <string name="subs_dialog_cancel">Annuler</string>
+    <string name="subs_name">Nom</string>
+    <string name="subs_name_hint">Netflix, loyer, téléphone…</string>
+    <string name="subs_amount">Montant</string>
+    <string name="subs_enter_amount">Saisis un montant</string>
+    <string name="subs_repeats">Répétition</string>
+    <string name="subs_every">Tous les</string>
+    <string name="subs_unit_month">Mois</string>
+    <string name="subs_unit_year">Année</string>
+    <string name="subs_unit_week">Semaine</string>
+    <string name="subs_unit_day">Jour</string>
+    <string name="subs_dates">Dates</string>
+    <string name="subs_start_date">Premier prélèvement</string>
+    <string name="subs_next_date">Prochain prélèvement</string>
+    <string name="subs_trial_end">Fin de l\'essai</string>
+    <string name="subs_trial_none">Pas d\'essai</string>
+    <string name="subs_account">Compte</string>
+    <string name="subs_category">Catégorie</string>
+    <string name="subs_type">Type</string>
+    <string name="subs_type_subscription">Abonnement</string>
+    <string name="subs_type_bill">Facture</string>
+    <string name="subs_type_income">Revenu</string>
+    <string name="subs_reminder">Rappel</string>
+    <string name="subs_reminder_off">Pas de rappel</string>
+    <plurals name="subs_reminder_days">
+        <item quantity="one">%d jour avant</item>
+        <item quantity="many">%d jours avant</item>
+        <item quantity="other">%d jours avant</item>
+    </plurals>
+    <string name="subs_auto_log">Enregistrer chaque prélèvement</string>
+    <string name="subs_auto_log_hint">Ajoute le prélèvement à l\'Activité quand il a lieu.</string>
+    <string name="subs_annual_alternative">Prix du plan annuel</string>
+    <string name="subs_shared_with">Partagé avec</string>
+    <plurals name="subs_people">
+        <item quantity="one">%d personne</item>
+        <item quantity="many">%d personnes</item>
+        <item quantity="other">%d personnes</item>
+    </plurals>
+    <string name="subs_cancel_url">Lien de résiliation</string>
+    <string name="subs_note">Note</string>
+    <string name="subs_save">Enregistrer</string>
+    <string name="subs_delete">Supprimer</string>
+    <string name="subs_brand_suggestions">Suggestions</string>
+
+    <!-- Detail -->
+    <string name="subs_cost_month">Coût par mois</string>
+    <string name="subs_cost_year">Coût par an</string>
+    <string name="subs_your_share">Ta part : %1$s</string>
+    <string name="subs_price_history">Historique des prix</string>
+    <string name="subs_next_charges">Prochains prélèvements</string>
+    <string name="subs_worth">Ça vaut le coup ?</string>
+    <string name="subs_worth_love">Ça vaut le coup</string>
+    <string name="subs_worth_ok">Correct</string>
+    <string name="subs_worth_rarely">Peu utilisé</string>
+    <string name="subs_worth_unused">Inutilisé</string>
+    <string name="subs_worth_unrated">Non évalué</string>
+    <string name="subs_status_active">Actif</string>
+    <string name="subs_status_trial">Essai</string>
+    <string name="subs_pause">Mettre en pause</string>
+    <string name="subs_resume">Reprendre</string>
+    <string name="subs_cancel_subscription">Résilier l\'abonnement</string>
+    <string name="subs_status_cancelled">Résilié</string>
+    <string name="subs_status_paused">En pause</string>
+    <string name="subs_trial_ends_on">Fin de l\'essai : %1$s</string>
+    <string name="subs_edit">Modifier</string>
+    <string name="subs_open_cancel_page">Ouvre la page de résiliation</string>
+    <string name="subs_not_found">Ce paiement récurrent n\'existe plus.</string>
+    <string name="subs_back">Retour</string>
+    <string name="subs_delete_title">Supprimer %1$s ?</string>
+    <string name="subs_delete_message">Son historique de prix et ses rappels sont aussi supprimés. Les mouvements passés restent.</string>
+
+    <!-- Review -->
+    <string name="subs_review_title">Passer les abonnements en revue</string>
+    <string name="subs_review_progress">%1$d sur %2$d</string>
+    <string name="subs_review_question">%1$s, ça vaut le coup ?</string>
+    <string name="subs_review_keep">Garder</string>
+    <string name="subs_review_rarely">Peu utilisé</string>
+    <string name="subs_review_cancel">Résilier</string>
+    <string name="subs_review_cancelled">Abonnement résilié</string>
+    <string name="subs_review_undo">Annuler</string>
+    <string name="subs_review_summary_title">Terminé</string>
+    <plurals name="subs_review_summary_cancelled">
+        <item quantity="one">%d résilié</item>
+        <item quantity="many">%d résiliés</item>
+        <item quantity="other">%d résiliés</item>
+    </plurals>
+    <plurals name="subs_review_summary_kept">
+        <item quantity="one">%d gardé</item>
+        <item quantity="many">%d gardés</item>
+        <item quantity="other">%d gardés</item>
+    </plurals>
+    <string name="subs_review_summary_none">Rien n\'a été résilié cette fois.</string>
+    <string name="subs_review_finish">Terminé</string>
+    <string name="subs_review_saving">Économie possible par an</string>
+    <plurals name="subs_review_rarely_summary">
+        <item quantity="one">%d peu utilisé</item>
+        <item quantity="many">%d peu utilisés</item>
+        <item quantity="other">%d peu utilisés</item>
+    </plurals>
+    <string name="subs_review_empty_title">Rien à examiner</string>
+    <string name="subs_review_empty_body">Tous les abonnements sont déjà évalués.</string>
+    <string name="subs_reactivate">Réactiver</string>
+    <string name="subs_cancel_confirm_title">As-tu résilié %1$s ?</string>
+    <string name="subs_cancel_final_charge">Un dernier prélèvement à venir</string>
+    <string name="subs_cancel_final_charge_on">Dernier prélèvement le</string>
+    <string name="subs_cancel_confirm">Marquer comme résilié</string>
+    <string name="subs_cancel_not_yet">Pas encore</string>
+    <string name="subs_cancel_closes_after">Se termine après %1$s</string>
+    <string name="subs_cancel_closes_now">Se termine aujourd\'hui</string>
+    <string name="subs_state_final_charge">Dernier prélèvement %1$s</string>
+    <string name="subs_final_charge_on">Dernier prélèvement le %1$s</string>
+    <string name="subs_final_charge">Dernier prélèvement</string>
+    <plurals name="subs_state_final_charge_late">
+        <item quantity="one">Dernier prélèvement : %d jour de retard</item>
+        <item quantity="many">Dernier prélèvement : %d jours de retard</item>
+        <item quantity="other">Dernier prélèvement : %d jours de retard</item>
+    </plurals>
+    <string name="subs_suggestions_title">Paiements récurrents possibles</string>
+    <string name="subs_suggestion_add">Ajouter</string>
+    <string name="subs_suggestion_dismiss">Ignorer</string>
+    <string name="subs_suggestion_dismissed">Suggestion masquée</string>
+    <string name="subs_suggestion_undo">Annuler</string>
+    <string name="subs_suggestion_monthly">%1$s par mois</string>
+    <string name="subs_suggestion_latest">Trois derniers prélèvements · %1$s</string>
+    <string name="subs_suggestion_add_target">Ajouter %1$s</string>
+    <string name="subs_suggestion_dismiss_target">Ignorer %1$s</string>
+    <string name="subs_suggestion_unavailable">Cette suggestion n\'est plus disponible.</string>
+    <string name="subs_cancel_below_refunds">Ce prélèvement a déjà %1$s de remboursements. Le montant ne peut pas être inférieur.</string>
+    <string name="subs_suggestion_target_account">%1$s · %2$s</string>
+</resources>

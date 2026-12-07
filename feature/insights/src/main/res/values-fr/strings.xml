@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Save tab -->
+    <string name="insights_title">Économiser</string>
+    <string name="insights_hero_label">Économie annuelle possible</string>
+    <string name="insights_empty_title">Rien à réduire pour l\'instant</string>
+    <string name="insights_empty_body">Ajoute un abonnement ou un budget mensuel pour voir où économiser.</string>
+    <string name="insights_empty_action">Définir un budget</string>
+    <string name="insights_action_cancel">Résilier</string>
+    <string name="insights_action_compare">Comparer</string>
+    <string name="insights_action_plan">Voir le plan</string>
+    <string name="insights_action_review">Examiner</string>
+    <string name="insights_action_decide">Décider</string>
+    <string name="insights_action_budget">Voir le budget</string>
+    <string name="insights_action_activity">Voir l\'activité</string>
+
+    <!-- Insight cards -->
+    <string name="insights_card_unused_rarely">%1$s est peu utilisé</string>
+    <string name="insights_card_unused_never">%1$s n\'est pas utilisé</string>
+    <string name="insights_card_overlap">Deux abonnements font doublon</string>
+    <string name="insights_card_overlap_body">Les deux sont du type %1$s.</string>
+    <string name="insights_card_annual">Passe %1$s au plan annuel</string>
+    <string name="insights_card_annual_body">Le plan annuel coûte %1$d%% de moins.</string>
+    <string name="insights_card_price">%1$s coûte plus cher</string>
+    <string name="insights_card_price_body">%1$s → %2$s</string>
+    <string name="insights_card_trial">L\'essai de %1$s se termine aujourd\'hui</string>
+    <plurals name="insights_card_trial_days">
+        <item quantity="one">L\'essai de %1$s se termine demain</item>
+        <item quantity="many">L\'essai de %1$s se termine dans %2$d jours</item>
+        <item quantity="other">L\'essai de %1$s se termine dans %2$d jours</item>
+    </plurals>
+    <string name="insights_card_spike">%1$s en hausse de %2$d%%</string>
+    <string name="insights_card_spike_body">%1$s ce mois-ci, %2$s en moyenne.</string>
+    <string name="insights_card_frequent">%1$s : %2$d achats ce mois-ci</string>
+    <string name="insights_card_frequent_body">Environ %1$s par mois. Estimation.</string>
+    <string name="insights_card_budget">%1$s est en avance sur le rythme</string>
+    <string name="insights_card_budget_body">%1$s dépensés, %2$s attendus.</string>
+    <plurals name="insights_card_streak">
+        <item quantity="one">%1$d jour sans dépense</item>
+        <item quantity="many">%1$d jours sans dépense</item>
+        <item quantity="other">%1$d jours sans dépense</item>
+    </plurals>
+
+    <!-- Budgets -->
+    <string name="insights_budgets">Budgets</string>
+    <string name="insights_add">Ajouter</string>
+    <string name="insights_budget_empty">Aucun budget pour l\'instant</string>
+    <string name="insights_budget_empty_body">Fixe une limite mensuelle et suis ton rythme.</string>
+    <string name="insights_budget_week">Semaine</string>
+    <string name="insights_budget_month">Mois</string>
+    <string name="insights_budget_week_label">Hebdomadaire</string>
+    <string name="insights_budget_month_label">Mensuel</string>
+    <string name="insights_budget_rollover">Reporter la part non dépensée</string>
+    <string name="insights_budget_name">Nom</string>
+    <string name="insights_budget_limit">Limite</string>
+    <string name="insights_budget_categories">Catégories</string>
+    <string name="insights_budget_all">Toutes les dépenses</string>
+    <string name="insights_budget_new">Nouveau budget</string>
+    <string name="insights_budget_edit">Modifier le budget</string>
+
+    <!-- Goals -->
+    <string name="insights_goals">Objectifs</string>
+    <string name="insights_goal_empty">Aucun objectif pour l\'instant</string>
+    <string name="insights_goal_empty_body">Mets de l\'argent de côté pour un projet et regarde-le grossir.</string>
+    <string name="insights_goal_progress">%1$s sur %2$s</string>
+    <string name="insights_goal_add_money">Ajouter de l\'argent</string>
+    <string name="insights_goal_new">Nouvel objectif</string>
+    <string name="insights_goal_edit">Modifier l\'objectif</string>
+    <string name="insights_goal_name">Nom</string>
+    <string name="insights_goal_target">Cible</string>
+    <string name="insights_goal_deadline">Échéance</string>
+    <string name="insights_goal_no_deadline">Sans échéance</string>
+    <string name="insights_goal_amount">Montant</string>
+    <string name="insights_goal_saved">Épargné</string>
+
+    <!-- Trends and common actions -->
+    <string name="insights_trends_months">6 derniers mois</string>
+    <string name="insights_trends_so_far">Ce mois-ci jusqu\'à présent</string>
+    <string name="insights_budget_limit_amount">Limite de %1$s</string>
+    <string name="insights_trends_categories">Ce mois-ci</string>
+    <string name="insights_uncategorized">Sans catégorie</string>
+    <string name="insights_save">Enregistrer</string>
+    <string name="insights_delete">Supprimer</string>
+    <string name="insights_deleted">Supprimé</string>
+    <string name="insights_undo">Annuler</string>
+    <string name="insights_cancel">Annuler</string>
+    <string name="insights_breakdown_open">Afficher le détail</string>
+    <string name="insights_breakdown_not_counted">Non compté</string>
+    <string name="insights_breakdown_cancel">Résilier %1$s</string>
+    <string name="insights_breakdown_trial">Arrêter l\'essai de %1$s</string>
+    <string name="insights_breakdown_annual">Passer %1$s au plan annuel</string>
+    <string name="insights_breakdown_overlap">Supprimer le doublon : %1$s</string>
+    <string name="insights_breakdown_overlap_unnamed">Supprimer l\'un des abonnements en doublon</string>
+    <string name="insights_breakdown_habit">Moins de petits achats : %1$s</string>
+    <string name="insights_breakdown_increase">+%1$s</string>
+    <string name="insights_breakdown_estimate">%1$s · estimation</string>
+    <string name="insights_breakdown_reason_larger">« %1$s » économise davantage sur le même abonnement</string>
+    <string name="insights_breakdown_reason_same">Même abonnement que « %1$s », compté une seule fois</string>
+    <string name="insights_breakdown_reason_ended">« %1$s » met déjà fin à ce doublon</string>
+    <string name="insights_breakdown_reason_warning">Un avertissement, pas une économie : elle compte quand tu résilies ou changes de plan</string>
+    <string name="insights_breakdown_reason_rate">Pas encore de taux de change</string>
+    <string name="insights_calc_habit">12 × %1$s × %2$d%%</string>
+    <!-- Calculation notation, identical in every language. -->
+    <string name="insights_budget_refunds">+%1$s de remboursements</string>
+</resources>

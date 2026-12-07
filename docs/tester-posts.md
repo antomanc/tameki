@@ -11,7 +11,7 @@ Hi! I need testers for Tameki, an Android app for expenses and subscriptions.
 
 - Shows what you can still spend this month, and where you could save (unused subscriptions, annual plans, price increases).
 - Everything stays on the phone: no account, no server, no ads, no tracking.
-- Open source (GPL-3.0). English, Italian, Spanish, Croatian and Serbian. Needs Android 12 or later.
+- Open source (GPL-3.0). English, Italian, French, Spanish, German, Brazilian Portuguese, Croatian and Serbian. Needs Android 12 or later.
 
 To join:
 1. Join the group: https://groups.google.com/g/tameki-testers

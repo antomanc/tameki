@@ -1,6 +1,6 @@
 Tameki tiene insieme spese e abbonamenti, e mostra dove puoi risparmiare.
 
-Nessun account, nessun server, nessuna chiave API: i dati restano sul telefono. Gratuita e open source (GPL-3.0), in italiano e in inglese.
+Nessun account, nessun server, nessuna chiave API: i dati restano sul telefono. Gratuita e open source (GPL-3.0), in italiano, inglese, francese, spagnolo, tedesco, portoghese brasiliano, croato e serbo.
 
 Spese in tre secondi
 Apri l'aggiunta rapida, scrivi l'importo, tocca la categoria suggerita e salva. Conti, sottocategorie, note, tag, divisioni e trasferimenti ci sono quando servono, non prima. Gli importi in valuta estera si convertono con il cambio BCE o con quello che inserisci tu.
